@@ -76,7 +76,7 @@ export function metaLine(m: SheetModel): string {
 const PL: Record<string, string> = { ą: "a", ć: "c", ę: "e", ł: "l", ń: "n", ó: "o", ś: "s", ź: "z", ż: "z" };
 
 /** Bezpieczna nazwa pliku: "Klasówka: Fotosynteza 7b" -> "klasowka-fotosynteza-7b". */
-export function fileBaseName(title: string): string {
+export function fileBaseName(title: string, fallback = "klasowka"): string {
   const base = title
     .toLowerCase()
     .replace(/[ąćęłńóśźż]/g, (c) => PL[c])
@@ -86,7 +86,7 @@ export function fileBaseName(title: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 60)
     .replace(/-+$/g, "");
-  return base || "klasowka";
+  return base || fallback;
 }
 
 export function fileName(m: SheetModel, variant: SheetVariant, ext: "pdf" | "docx"): string {

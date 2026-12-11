@@ -1,4 +1,12 @@
-import type { OutlineDraft, SlideDraft, TaskDraft, TaskType, TeacherProfile } from "../types";
+import type {
+  OutlineDraft,
+  SceneDraft,
+  SlideDraft,
+  StoryboardDraft,
+  TaskDraft,
+  TaskType,
+  TeacherProfile,
+} from "../types";
 
 /** Informacja zwrotna od nauczyciela, którą AI ma uwzględnić przy kolejnej propozycji. */
 export interface RejectionFeedback<T = TaskDraft> {
@@ -37,6 +45,27 @@ export interface ProposeSlideInput {
   rejected?: RejectionFeedback<SlideDraft>[];
 }
 
+export interface ProposeStoryboardInput {
+  topic: string;
+  /** Ile scen (razem z planszą tytułową). */
+  count: number;
+  profile: TeacherProfile;
+  context?: string;
+}
+
+export interface ProposeSceneInput {
+  topic: string;
+  /** Scena ze scenariusza zatwierdzonego przez nauczyciela (rodzaj, tytuł, cel). */
+  item: StoryboardDraft;
+  /** Cały zatwierdzony scenariusz, żeby sceny się nie powtarzały. */
+  storyboard: StoryboardDraft[];
+  index: number;
+  profile: TeacherProfile;
+  context?: string;
+  /** Odrzucone wersje tej sceny z powodami. */
+  rejected?: RejectionFeedback<SceneDraft>[];
+}
+
 /**
  * Kontrakt "pracownika". Dostawca AI może tylko PROPONOWAĆ.
  * Nie ma tu żadnej metody, która cokolwiek zatwierdza albo zapisuje:
@@ -49,4 +78,8 @@ export interface AIProvider {
   proposeTasks(input: ProposeTasksInput): Promise<TaskDraft[]>;
   proposeOutline(input: ProposeOutlineInput): Promise<OutlineDraft[]>;
   proposeSlide(input: ProposeSlideInput): Promise<SlideDraft>;
+  /** Scenariusz filmiku: jakie sceny, w jakiej kolejności i po co. */
+  proposeStoryboard(input: ProposeStoryboardInput): Promise<StoryboardDraft[]>;
+  /** Kod jednej sceny w języku scen (lib/animation/code.ts). Aplikacja sprawdza go przed pokazaniem. */
+  proposeScene(input: ProposeSceneInput): Promise<SceneDraft>;
 }

@@ -1,40 +1,55 @@
 # Nauczyciel Plus
 
-Aplikacja dla nauczycieli: klasówki i prezentacje przygotowywane razem z AI.
+Aplikacja dla nauczycieli: klasówki, prezentacje i krótkie filmiki przygotowywane razem z AI.
 Zasada: **AI proponuje i wykonuje, nauczyciel decyduje.** Każda propozycja
-(zadanie, slajd) czeka na akceptację, poprawkę albo odrzucenie.
+(zadanie, slajd, scena filmiku) czeka na akceptację, poprawkę albo odrzucenie.
 
 ## Uruchomienie
 
 ```bash
 npm install
 npm run dev     # aplikacja na http://localhost:3000
-npm test        # testy logiki i eksportu
+npm test        # testy logiki, silnika animacji i eksportu
 ```
 
 ## Jak to jest zbudowane (od dołu)
 
 1. `src/lib/types.ts`: typy. `Proposal<T>` to propozycja AI plus decyzja nauczyciela.
-   `Exam` to klasówka, `Presentation` to prezentacja (konspekt i propozycje slajdów).
+   `Exam` to klasówka, `Presentation` to prezentacja (konspekt i propozycje slajdów),
+   `Video` to filmik (scenariusz i propozycje scen).
 2. `src/lib/ai/provider.ts`: kontrakt `AIProvider`. Ma tylko metody „zaproponuj”
-   (zadania, konspekt, slajd), nic nie zatwierdza. `src/lib/ai/mock.ts` to udawane AI
-   (bez klucza API), `src/lib/ai/index.ts` wybiera dostawcę.
-3. `src/lib/exams/ops.ts`, `src/lib/presentations/ops.ts`: czyste funkcje decyzji nauczyciela
-   (akceptuj, popraw, odrzuć, przywróć, zmień kolejność, zatwierdź konspekt).
-   Wywołuje je tylko interfejs, nigdy AI.
+   (zadania, konspekt, slajd, scenariusz, scena), nic nie zatwierdza. `src/lib/ai/mock.ts`
+   i `mockVideo.ts` to udawane AI (bez klucza API), `src/lib/ai/index.ts` wybiera dostawcę.
+3. `src/lib/exams/ops.ts`, `src/lib/presentations/ops.ts`, `src/lib/videos/ops.ts`: czyste funkcje
+   decyzji nauczyciela (akceptuj, popraw, odrzuć, przywróć, zmień kolejność, zatwierdź konspekt
+   albo scenariusz). Wywołuje je tylko interfejs, nigdy AI.
 4. `src/lib/store.ts`, `src/lib/collection.ts`: zapis w localStorage przeglądarki
-   (profil, klasówki, prezentacje).
+   (profil, klasówki, prezentacje, filmiki).
 5. `src/lib/export/`: jeden model dokumentu, z którego powstają pliki.
    `sheet.ts` → `pdf.ts` (pdfmake) i `docx.ts` (docx): arkusz dla ucznia i klucz odpowiedzi.
    `deck.ts` → `pptx.ts` (pptxgenjs): prezentacja z notatkami dla nauczyciela.
    Do plików trafia tylko to, o czym zdecydował nauczyciel.
-6. `src/components/`: karty propozycji, formularze, podgląd slajdu, edytor konspektu.
-7. `src/app/*`: strony. `/klasowki/[id]`: po lewej propozycje AI, po prawej „Twoja klasówka”.
-   `/prezentacje/[id]`: najpierw konspekt do ułożenia i zatwierdzenia, potem decyzja o każdym slajdzie.
+6. `src/lib/animation/`: filmiki animowane kodem, warstwa po warstwie:
+   - `expr.ts`: bezpieczny kalkulator wzorów (`2x + 1`, `x² − 4`, `sin(x)`), bez `eval`.
+   - `scene.ts`: 7 rodzajów scen (plansza, punkty, kroki, wykres, schemat, oś czasu, pytanie).
+   - `code.ts`: język scen. Scena zapisana jako krótki kod (`rodzaj: wykres`, `funkcja: 2x + 1`…).
+     Parser sprawdza każdą linię i zwraca błędy po polsku z numerem linii.
+   - `render.ts`: silnik. Czysta funkcja (scena, chwila t) → lista kształtów. Bez przeglądarki,
+     więc da się go testować.
+   - `paint.ts`: rysuje kształty na płótnie (canvas). To samo daje podgląd i plik wideo.
+   - `encode.ts`: zapis do MP4 (H.264) albo WebM klatka po klatce, w przeglądarce
+     (WebCodecs + mediabunny), bez serwera.
+7. `src/components/`: karty propozycji, formularze, podgląd slajdu, edytor konspektu,
+   odtwarzacz scen, edytor kodu sceny z podglądem na żywo, edytor scenariusza.
+8. `src/app/*`: strony. `/klasowki/[id]`: po lewej propozycje AI, po prawej „Twoja klasówka”.
+   `/prezentacje/[id]`: najpierw konspekt, potem decyzja o każdym slajdzie.
+   `/filmiki/[id]`: najpierw scenariusz, potem decyzja o każdej scenie, na końcu zapis filmiku.
 
 ## Plan
 
 1. Szkielet, profil nauczyciela, udawane AI, przegląd propozycji ✓
 2. Generator klasówek z eksportem PDF/DOCX i kluczem odpowiedzi ✓
-3. Generator prezentacji: konspekt → zatwierdzenie → slajdy → eksport PPTX ← **tu jesteśmy**
+3. Generator prezentacji: konspekt → zatwierdzenie → slajdy → eksport PPTX ✓
 4. Podłączenie prawdziwego modelu AI
+
+Dodatkowo (poza planem, na prośbę): filmiki animowane kodem, scenariusz → sceny → MP4 ✓ ← **tu jesteśmy**

@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "docx": "9.16.2",
+    "mediabunny": "1.66.7",
     "next": "16.5.1",
     "pdfmake": "0.3.15",
     "pptxgenjs": "4.0.1",

@@ -5,6 +5,7 @@ const LINKS = [
   { href: "/profil", label: "Mój profil" },
   { href: "/klasowki", label: "Klasówki" },
   { href: "/prezentacje", label: "Prezentacje" },
+  { href: "/filmiki", label: "Filmiki" },
 ];
 
 const isActive = (href: string, path?: string) =>
