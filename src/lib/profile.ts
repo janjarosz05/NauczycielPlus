@@ -12,7 +12,10 @@ export const DEFAULT_PROFILE: TeacherProfile = {
   notes: "",
 };
 
-const profileStore = createLocalStore<TeacherProfile>("np.profile", DEFAULT_PROFILE);
+const profileStore = createLocalStore<TeacherProfile>("np.profile", DEFAULT_PROFILE, (raw) => ({
+  ...DEFAULT_PROFILE,
+  ...(raw as Partial<TeacherProfile>),
+}));
 
 export function useProfile() {
   return useLocalStore(profileStore);

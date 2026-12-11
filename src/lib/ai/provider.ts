@@ -1,8 +1,8 @@
-import type { TaskDraft, TaskType, TeacherProfile } from "../types";
+import type { OutlineDraft, SlideDraft, TaskDraft, TaskType, TeacherProfile } from "../types";
 
 /** Informacja zwrotna od nauczyciela, którą AI ma uwzględnić przy kolejnej propozycji. */
-export interface RejectionFeedback {
-  draft: TaskDraft;
+export interface RejectionFeedback<T = TaskDraft> {
+  draft: T;
   reason?: string;
 }
 
@@ -11,7 +11,30 @@ export interface ProposeTasksInput {
   count: number;
   types: TaskType[];
   profile: TeacherProfile;
+  /** Odrzucone propozycje z powodami: AI ma się z nich uczyć. */
   rejected?: RejectionFeedback[];
+  /** Zadania, które nauczyciel już ma w klasówce: AI nie powinno ich powtarzać. */
+  existing?: TaskDraft[];
+}
+
+export interface ProposeOutlineInput {
+  topic: string;
+  /** Ile slajdów z treścią (bez slajdu tytułowego). */
+  count: number;
+  profile: TeacherProfile;
+  context?: string;
+}
+
+export interface ProposeSlideInput {
+  topic: string;
+  /** Punkt konspektu zatwierdzony przez nauczyciela. */
+  item: OutlineDraft;
+  /** Cały zatwierdzony konspekt, żeby slajdy się nie powtarzały. */
+  outline: OutlineDraft[];
+  index: number;
+  profile: TeacherProfile;
+  context?: string;
+  rejected?: RejectionFeedback<SlideDraft>[];
 }
 
 /**
@@ -24,4 +47,6 @@ export interface ProposeTasksInput {
 export interface AIProvider {
   readonly name: string;
   proposeTasks(input: ProposeTasksInput): Promise<TaskDraft[]>;
+  proposeOutline(input: ProposeOutlineInput): Promise<OutlineDraft[]>;
+  proposeSlide(input: ProposeSlideInput): Promise<SlideDraft>;
 }

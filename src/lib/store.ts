@@ -2,8 +2,11 @@
 
 import { useSyncExternalStore } from "react";
 
-/** Mały magazyn w localStorage. Dane zostają w przeglądarce nauczyciela. */
-export function createLocalStore<T>(key: string, fallback: T) {
+/**
+ * Mały magazyn w localStorage. Dane zostają w przeglądarce nauczyciela.
+ * `revive` zamienia surowy JSON na poprawną wartość (np. uzupełnia brakujące pola).
+ */
+export function createLocalStore<T>(key: string, fallback: T, revive: (raw: unknown) => T) {
   const listeners = new Set<() => void>();
   let cachedRaw: string | null = null;
   let cachedValue: T = fallback;
@@ -15,7 +18,7 @@ export function createLocalStore<T>(key: string, fallback: T) {
     if (raw !== cachedRaw) {
       cachedRaw = raw;
       try {
-        cachedValue = { ...fallback, ...JSON.parse(raw) };
+        cachedValue = revive(JSON.parse(raw));
       } catch {
         cachedValue = fallback;
       }
@@ -28,6 +31,11 @@ export function createLocalStore<T>(key: string, fallback: T) {
     listeners.forEach((l) => l());
   }
 
+  /** Zmiana na podstawie najświeższej wartości (bez ryzyka nadpisania starszym stanem). */
+  function update(fn: (current: T) => T) {
+    set(fn(get()));
+  }
+
   function subscribe(listener: () => void) {
     listeners.add(listener);
     const onStorage = (e: StorageEvent) => e.key === key && listener();
@@ -38,10 +46,23 @@ export function createLocalStore<T>(key: string, fallback: T) {
     };
   }
 
-  return { get, set, subscribe, fallback };
+  return { get, set, update, subscribe, fallback };
 }
 
-export function useLocalStore<T>(store: ReturnType<typeof createLocalStore<T>>) {
+export type LocalStore<T> = ReturnType<typeof createLocalStore<T>>;
+
+export function useLocalStore<T>(store: LocalStore<T>) {
   const value = useSyncExternalStore(store.subscribe, store.get, () => store.fallback);
   return [value, store.set] as const;
+}
+
+const noopSubscribe = () => () => {};
+
+/** false podczas renderowania na serwerze, true w przeglądarce (po wczytaniu danych). */
+export function useHydrated() {
+  return useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
 }

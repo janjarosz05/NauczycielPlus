@@ -1,6 +1,6 @@
-import type { TaskDraft, TaskType } from "../types";
+import type { OutlineDraft, SlideDraft, TaskDraft, TaskType, TeacherProfile } from "../types";
 import { STYLE_LABELS } from "../types";
-import type { AIProvider, ProposeTasksInput } from "./provider";
+import type { AIProvider, ProposeOutlineInput, ProposeSlideInput, ProposeTasksInput } from "./provider";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -66,9 +66,24 @@ function makeTask(type: TaskType, input: ProposeTasksInput, n: number): TaskDraf
   }
 }
 
+const OUTLINE: ((topic: string) => OutlineDraft)[] = [
+  (t) => ({ title: `${t}: o czym dziś porozmawiamy?`, goal: "Uczniowie wiedzą, czego dotyczy lekcja i po co się jej uczą." }),
+  (t) => ({ title: "Najważniejsze pojęcia", goal: `Uczniowie znają i rozumieją kluczowe pojęcia tematu „${t}”.` }),
+  () => ({ title: "Jak to działa? Krok po kroku", goal: "Uczniowie potrafią opisać przebieg zjawiska w kolejnych krokach." }),
+  () => ({ title: "Przykład z życia codziennego", goal: "Uczniowie łączą temat z własnym doświadczeniem." }),
+  () => ({ title: "Częste błędy", goal: "Uczniowie wiedzą, czego unikać i dlaczego." }),
+  () => ({ title: "Sprawdź się: pytania do klasy", goal: "Uczniowie samodzielnie odpowiadają na pytania kontrolne." }),
+  () => ({ title: "Podsumowanie", goal: "Uczniowie potrafią w trzech zdaniach powtórzyć najważniejsze wnioski." }),
+];
+
+function profileNote(profile: TeacherProfile) {
+  return `styl: ${STYLE_LABELS[profile.style].toLowerCase()}, poziom: ${profile.level || "dowolny poziom"}`;
+}
+
 /** Udawane AI: zwraca przewidywalne, szablonowe propozycje bez klucza API. */
 export const mockProvider: AIProvider = {
   name: "Udawane AI (bez klucza API)",
+
   async proposeTasks(input) {
     await wait(500);
     const types = input.types.length ? input.types : (["otwarte"] as TaskType[]);
@@ -76,5 +91,34 @@ export const mockProvider: AIProvider = {
       counter += 1;
       return makeTask(types[i % types.length], input, counter);
     });
+  },
+
+  async proposeOutline({ topic, count }: ProposeOutlineInput) {
+    await wait(500);
+    const t = topic.trim() || "Temat lekcji";
+    const capitalized = t.charAt(0).toUpperCase() + t.slice(1);
+    return Array.from({ length: count }, (_, i) =>
+      i < OUTLINE.length
+        ? OUTLINE[i](capitalized)
+        : { title: `Pogłębienie ${i - OUTLINE.length + 2}`, goal: "Uczniowie poznają dodatkowy aspekt tematu." },
+    );
+  },
+
+  async proposeSlide({ topic, item, outline, index, profile, rejected }: ProposeSlideInput) {
+    await wait(400 + index * 80);
+    counter += 1;
+    const lastReason = rejected?.at(-1)?.reason;
+    return {
+      title: item.title,
+      bullets: [
+        `Główna myśl slajdu „${item.title}” [wariant ${counter}]`,
+        `Przykład związany z tematem „${topic}”`,
+        "Pytanie do klasy, które sprawdza zrozumienie",
+      ],
+      notes: `Cel slajdu: ${item.goal} Zacznij od pytania, co uczniowie już wiedzą.`,
+      rationale:
+        `Przykładowa treść (udawane AI). Slajd ${index + 1} z ${outline.length}, ${profileNote(profile)}.` +
+        (lastReason ? ` Uwzględniam Twoją uwagę: „${lastReason}”.` : ""),
+    } satisfies SlideDraft;
   },
 };

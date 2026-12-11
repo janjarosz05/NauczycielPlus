@@ -1,0 +1,174 @@
+"use client";
+
+import { useState } from "react";
+import type { OutlineItem, SlideDraft, SlideProposal } from "@/lib/types";
+import { SlideForm } from "./SlideForm";
+import { SlidePreview } from "./SlidePreview";
+
+const BADGE = {
+  pending: { label: "Czeka na Twoją decyzję", cls: "text-amber-600" },
+  accepted: { label: "W prezentacji (z AI, zaakceptowany)", cls: "text-accent" },
+  edited: { label: "W prezentacji (poprawiony przez Ciebie)", cls: "text-accent" },
+  rejected: { label: "Odrzucony", cls: "text-muted" },
+} as const;
+
+interface Props {
+  no: number;
+  item: OutlineItem;
+  slide?: SlideProposal;
+  rejectedCount: number;
+  generating: boolean;
+  onRequest: () => void;
+  onAccept: () => void;
+  onSaveEdit: (draft: SlideDraft) => void;
+  onReject: (reason: string) => void;
+  onUndo: () => void;
+  onRevertToAi: () => void;
+}
+
+/** Jeden slajd (dla jednego punktu konspektu) i decyzje nauczyciela. */
+export function SlideCard(props: Props) {
+  const { no, item, slide, rejectedCount, generating } = props;
+  const [mode, setMode] = useState<"view" | "edit" | "reject">("view");
+  const [reason, setReason] = useState("");
+
+  const header = (
+    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+      <span>
+        <strong className="text-sm">Slajd {no}.</strong>{" "}
+        <span className="text-muted">Punkt konspektu: {item.title}</span>
+      </span>
+      {slide && !generating && <span className={BADGE[slide.decision].cls}>{BADGE[slide.decision].label}</span>}
+    </div>
+  );
+
+  if (generating) {
+    return (
+      <div className="space-y-2 rounded-lg border border-border bg-card p-4" data-testid="slide-card">
+        {header}
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="flex aspect-video w-full items-center justify-center rounded-md border border-dashed border-border text-sm text-muted">
+            AI przygotowuje propozycję slajdu…
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!slide) {
+    return (
+      <div className="space-y-2 rounded-lg border border-dashed border-border bg-card p-4" data-testid="slide-card">
+        {header}
+        <p className="text-sm text-muted">
+          Ten punkt nie ma jeszcze slajdu{rejectedCount > 0 ? ` (odrzucone propozycje: ${rejectedCount})` : ""}.
+        </p>
+        <button className="btn" onClick={props.onRequest}>
+          Poproś AI o propozycję slajdu
+        </button>
+      </div>
+    );
+  }
+
+  const { draft } = slide;
+  const kept = slide.decision === "accepted" || slide.decision === "edited";
+
+  return (
+    <div className="space-y-3 rounded-lg border border-border bg-card p-4" data-testid="slide-card">
+      {header}
+      {mode === "edit" ? (
+        <SlideForm
+          initial={draft}
+          saveLabel={kept ? "Zapisz" : "Zapisz moją wersję"}
+          onSave={(d) => {
+            props.onSaveEdit(d);
+            setMode("view");
+          }}
+          onCancel={() => setMode("view")}
+        />
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          <SlidePreview title={draft.title} bullets={draft.bullets} />
+          <div className="space-y-3 text-sm">
+            {draft.notes && (
+              <p>
+                <span className="text-muted">Notatki dla Ciebie:</span> {draft.notes}
+              </p>
+            )}
+            {!kept && draft.rationale && (
+              <details className="text-muted">
+                <summary className="cursor-pointer">Dlaczego AI to proponuje?</summary>
+                <p className="mt-1">{draft.rationale}</p>
+              </details>
+            )}
+            {slide.decision === "edited" && (
+              <details className="rounded-md bg-background p-2">
+                <summary className="cursor-pointer text-muted">Pokaż wersję zaproponowaną przez AI</summary>
+                <div className="mt-2 space-y-2">
+                  <SlidePreview title={slide.original.title} bullets={slide.original.bullets} muted />
+                  <button className="btn" onClick={props.onRevertToAi}>
+                    Wróć do wersji AI
+                  </button>
+                </div>
+              </details>
+            )}
+
+            {mode === "reject" && (
+              <form
+                className="space-y-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  props.onReject(reason.trim());
+                  setMode("view");
+                  setReason("");
+                }}
+              >
+                <input
+                  className="input"
+                  autoFocus
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder="Dlaczego odrzucasz? (opcjonalnie, AI weźmie to pod uwagę)"
+                />
+                <div className="flex flex-wrap gap-2">
+                  <button type="submit" className="btn-primary">
+                    Odrzuć i poproś o inny
+                  </button>
+                  <button type="button" className="btn" onClick={() => setMode("view")}>
+                    Anuluj
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {mode === "view" && (
+              <div className="flex flex-wrap gap-2">
+                {kept ? (
+                  <>
+                    <button className="btn" onClick={() => setMode("edit")}>
+                      ✎ Popraw
+                    </button>
+                    <button className="btn" onClick={props.onUndo}>
+                      Cofnij decyzję
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button className="btn" onClick={props.onAccept}>
+                      ✓ Akceptuj
+                    </button>
+                    <button className="btn" onClick={() => setMode("edit")}>
+                      ✎ Edytuj
+                    </button>
+                    <button className="btn" onClick={() => setMode("reject")}>
+                      ✗ Odrzuć
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

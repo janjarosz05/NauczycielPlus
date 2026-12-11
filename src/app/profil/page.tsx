@@ -20,7 +20,7 @@ export default function ProfilPage() {
 
   return (
     <form
-      className="space-y-5"
+      className="mx-auto max-w-3xl space-y-5"
       onSubmit={(e) => {
         e.preventDefault();
         save(p);
