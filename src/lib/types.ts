@@ -49,6 +49,9 @@ export interface TaskDraft {
 /** Decyzja nauczyciela. AI nigdy jej nie ustawia. */
 export type Decision = "pending" | "accepted" | "edited" | "rejected";
 
+/** Kto jest autorem: AI (propozycja) czy nauczyciel (własne zadanie). */
+export type Source = "ai" | "teacher";
+
 export interface Proposal<T> {
   id: string;
   /** Wersja aktualna (po ewentualnej edycji nauczyciela). */
@@ -57,4 +60,26 @@ export interface Proposal<T> {
   original: T;
   decision: Decision;
   rejectionReason?: string;
+  /** Brak pola oznacza propozycję AI (zgodność z krokiem 1). */
+  source?: Source;
+}
+
+/** Klasówka (sprawdzian) zapisana w przeglądarce nauczyciela. */
+export interface Exam {
+  id: string;
+  title: string;
+  subject: string;
+  level: string;
+  /** Temat, o który nauczyciel prosi AI. */
+  topic: string;
+  /** Polecenie dla uczniów, drukowane pod tytułem. */
+  instructions: string;
+  durationMin: number | null;
+  createdAt: number;
+  updatedAt: number;
+  /**
+   * Wszystkie zadania: propozycje AI (każda z decyzją nauczyciela) i zadania nauczyciela.
+   * Kolejność w tablicy to kolejność w arkuszu.
+   */
+  items: Proposal<TaskDraft>[];
 }

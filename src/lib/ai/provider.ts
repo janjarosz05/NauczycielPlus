@@ -11,7 +11,10 @@ export interface ProposeTasksInput {
   count: number;
   types: TaskType[];
   profile: TeacherProfile;
+  /** Odrzucone propozycje z powodami: AI ma się z nich uczyć. */
   rejected?: RejectionFeedback[];
+  /** Zadania, które nauczyciel już ma w klasówce: AI nie powinno ich powtarzać. */
+  existing?: TaskDraft[];
 }
 
 /**

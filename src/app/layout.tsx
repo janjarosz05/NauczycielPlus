@@ -12,7 +12,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="pl" className="h-full antialiased">
       <body className="flex min-h-full flex-col">
         <Nav />
-        <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">{children}</main>
+        <main className="w-full flex-1 px-4 py-8">{children}</main>
       </body>
     </html>
   );

@@ -1,0 +1,94 @@
+"use client";
+
+import { useState } from "react";
+import type { Item } from "@/lib/exams/ops";
+import { TASK_TYPE_LABELS, type TaskDraft } from "@/lib/types";
+import { TaskForm } from "./TaskForm";
+import { TaskView } from "./TaskView";
+
+interface Props {
+  item: Item;
+  onAccept: () => void;
+  onSaveEdit: (draft: TaskDraft) => void;
+  onReject: (reason: string) => void;
+}
+
+/** Propozycja AI, która czeka na decyzję nauczyciela. */
+export function InboxCard({ item, onAccept, onSaveEdit, onReject }: Props) {
+  const [mode, setMode] = useState<"view" | "edit" | "reject">("view");
+  const [reason, setReason] = useState("");
+  const { draft } = item;
+
+  return (
+    <div className="space-y-3 rounded-lg border border-border bg-card p-4" data-testid="inbox-card">
+      <div className="flex items-center justify-between text-xs">
+        <span className="text-muted">
+          Propozycja AI · {TASK_TYPE_LABELS[draft.type]} · {draft.points} pkt
+        </span>
+        <span className="text-amber-600">Czeka na Twoją decyzję</span>
+      </div>
+
+      {mode === "edit" ? (
+        <TaskForm
+          initial={draft}
+          saveLabel="Zapisz moją wersję"
+          onSave={(d) => {
+            onSaveEdit(d);
+            setMode("view");
+          }}
+          onCancel={() => setMode("view")}
+        />
+      ) : (
+        <>
+          <TaskView draft={draft} />
+          {draft.rationale && (
+            <details className="text-sm text-muted">
+              <summary className="cursor-pointer">Dlaczego AI to proponuje?</summary>
+              <p className="mt-1">{draft.rationale}</p>
+            </details>
+          )}
+        </>
+      )}
+
+      {mode === "reject" && (
+        <form
+          className="space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onReject(reason.trim());
+          }}
+        >
+          <input
+            className="input"
+            autoFocus
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Dlaczego odrzucasz? (opcjonalnie, AI weźmie to pod uwagę)"
+          />
+          <div className="flex gap-2">
+            <button type="submit" className="btn-primary">
+              Odrzuć i poproś o inne
+            </button>
+            <button type="button" className="btn" onClick={() => setMode("view")}>
+              Anuluj
+            </button>
+          </div>
+        </form>
+      )}
+
+      {mode === "view" && (
+        <div className="flex flex-wrap gap-2">
+          <button className="btn" onClick={onAccept}>
+            ✓ Akceptuj
+          </button>
+          <button className="btn" onClick={() => setMode("edit")}>
+            ✎ Edytuj
+          </button>
+          <button className="btn" onClick={() => setMode("reject")}>
+            ✗ Odrzuć
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

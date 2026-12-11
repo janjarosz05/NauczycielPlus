@@ -9,7 +9,7 @@ export default function Home() {
   const configured = Boolean(profile.subject);
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-3xl space-y-6">
       <h1 className="text-2xl font-semibold">
         {profile.name ? `Dzień dobry, ${profile.name}` : "Witaj w Nauczyciel Plus"}
       </h1>
@@ -28,7 +28,7 @@ export default function Home() {
       <div className="grid gap-4 sm:grid-cols-2">
         <Link href="/klasowki" className="rounded-lg border border-border bg-card p-4 hover:border-accent">
           <div className="font-medium">Klasówki</div>
-          <div className="text-sm text-muted">AI proponuje zadania, Ty wybierasz.</div>
+          <div className="text-sm text-muted">AI proponuje zadania, Ty wybierasz. Eksport do PDF i Worda.</div>
         </Link>
         <Link href="/prezentacje" className="rounded-lg border border-border bg-card p-4 hover:border-accent">
           <div className="font-medium">Prezentacje</div>
