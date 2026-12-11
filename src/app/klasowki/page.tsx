@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { DocList } from "@/components/DocList";
 import { summary } from "@/lib/exams/ops";
 import { createExam, deleteExam, useExams } from "@/lib/exams/store";
 import { plural } from "@/lib/pl";
@@ -14,7 +13,6 @@ export default function KlasowkiPage() {
   const exams = useExams();
   const [profile] = useProfile();
   const router = useRouter();
-  const [confirmId, setConfirmId] = useState<string | null>(null);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -34,39 +32,21 @@ export default function KlasowkiPage() {
         </div>
       )}
 
-      <ul className="space-y-3">
-        {exams.map((e) => {
+      <DocList
+        onDelete={deleteExam}
+        items={exams.map((e) => {
           const s = summary(e);
-          return (
-            <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card p-4">
-              <Link href={`/klasowki/${e.id}`} className="min-w-0 flex-1 hover:text-accent">
-                <div className="truncate font-medium">{e.title || "Bez tytułu"}</div>
-                <div className="text-sm text-muted">
-                  {[e.subject, e.level].filter(Boolean).join(" · ") || "bez przedmiotu"} · {s.kept}{" "}
-                  {plural(s.kept, "zadanie", "zadania", "zadań")}, {s.points} pkt
-                  {s.pending > 0 && ` · ${s.pending} ${plural(s.pending, "czeka", "czekają", "czeka")} na decyzję`}
-                </div>
-                <div className="text-xs text-muted">Zmieniono: {new Date(e.updatedAt).toLocaleString("pl-PL")}</div>
-              </Link>
-              {confirmId === e.id ? (
-                <div className="flex items-center gap-2 text-sm">
-                  Usunąć na zawsze?
-                  <button className="btn" onClick={() => deleteExam(e.id)}>
-                    Tak, usuń
-                  </button>
-                  <button className="btn" onClick={() => setConfirmId(null)}>
-                    Nie
-                  </button>
-                </div>
-              ) : (
-                <button className="btn" onClick={() => setConfirmId(e.id)}>
-                  Usuń
-                </button>
-              )}
-            </li>
-          );
+          const where = [e.subject, e.level].filter(Boolean).join(" · ") || "bez przedmiotu";
+          const waiting = s.pending > 0 ? ` · ${s.pending} ${plural(s.pending, "czeka", "czekają", "czeka")} na decyzję` : "";
+          return {
+            id: e.id,
+            href: `/klasowki/${e.id}`,
+            title: e.title,
+            details: `${where} · ${s.kept} ${plural(s.kept, "zadanie", "zadania", "zadań")}, ${s.points} pkt${waiting}`,
+            updatedAt: e.updatedAt,
+          };
         })}
-      </ul>
+      />
     </div>
   );
 }

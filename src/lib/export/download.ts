@@ -1,18 +1,9 @@
+import type { Exam, Presentation } from "../types";
+import { buildDeck, deckFileName } from "./deck";
+import { saveBlob } from "./save";
 import { buildSheet, fileName, type SheetVariant } from "./sheet";
-import type { Exam } from "../types";
 
 export type ExportFormat = "pdf" | "docx";
-
-function saveBlob(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-}
 
 /** Buduje arkusz z klasówki i pobiera go jako plik. Biblioteki ładują się dopiero tutaj. */
 export async function downloadExam(exam: Exam, variant: SheetVariant, format: ExportFormat) {
@@ -22,4 +13,11 @@ export async function downloadExam(exam: Exam, variant: SheetVariant, format: Ex
       ? await (await import("./pdf")).sheetToPdf(model, variant)
       : await (await import("./docx")).sheetToDocx(model, variant);
   saveBlob(blob, fileName(model, variant, format));
+}
+
+/** Buduje prezentację z zaakceptowanych slajdów i pobiera ją jako plik PPTX. */
+export async function downloadPresentation(p: Presentation) {
+  const model = buildDeck(p);
+  const blob = await (await import("./pptx")).deckToPptx(model);
+  saveBlob(blob, deckFileName(model));
 }

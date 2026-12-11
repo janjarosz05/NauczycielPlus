@@ -32,7 +32,7 @@ export default function Home() {
         </Link>
         <Link href="/prezentacje" className="rounded-lg border border-border bg-card p-4 hover:border-accent">
           <div className="font-medium">Prezentacje</div>
-          <div className="text-sm text-muted">Najpierw konspekt, potem slajdy. Wkrótce.</div>
+          <div className="text-sm text-muted">Najpierw konspekt, potem slajdy. Eksport do PowerPointa.</div>
         </Link>
       </div>
 
