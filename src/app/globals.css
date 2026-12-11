@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f7f7f5;
+  --foreground: #1c1c1a;
+  --card: #ffffff;
+  --muted: #6b6b66;
+  --border: #e2e1dc;
+  --accent: #2f5d50;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #141413;
+    --foreground: #ececea;
+    --card: #1e1e1c;
+    --muted: #a3a39c;
+    --border: #33332f;
+    --accent: #7fb8a6;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.input {
+  @apply w-full rounded-md border border-border bg-card px-3 py-2 text-sm outline-none focus:border-accent;
+}
+.btn {
+  @apply inline-flex items-center gap-1 rounded-md border border-border bg-card px-3 py-1.5 text-sm font-medium hover:border-accent disabled:opacity-50;
+}
+.btn-primary {
+  @apply inline-flex items-center gap-1 rounded-md border border-accent bg-accent px-3 py-1.5 text-sm font-medium text-background hover:opacity-90 disabled:opacity-50;
+}
