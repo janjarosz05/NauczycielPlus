@@ -383,7 +383,7 @@ function ExportPanel({ v }: { v: Video }) {
     <div className="space-y-3 rounded-lg border border-border bg-card p-4" data-testid="export-panel">
       <h3 className="font-medium">Zapis filmiku</h3>
       <p className="text-sm text-muted">
-        Do filmiku trafia {s.kept} {plural(s.kept, "scena", "sceny", "scen")} z Twoją decyzją, w kolejności scenariusza.
+        Do filmiku {plural(s.kept, "trafia", "trafiają", "trafia")} {s.kept} {plural(s.kept, "scena", "sceny", "scen")} z Twoją decyzją, w kolejności scenariusza.
         Długość: {ops.formatDuration(s.duration)}. Obraz 1280×720, 30 klatek na sekundę, na razie bez dźwięku.
         {left > 0 && ` ${left} ${plural(left, "scena bez decyzji nie trafi", "sceny bez decyzji nie trafią", "scen bez decyzji nie trafi")} do filmiku.`}
       </p>
