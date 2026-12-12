@@ -89,6 +89,7 @@ function profileNote(profile: TeacherProfile) {
 /** Udawane AI: zwraca przewidywalne, szablonowe propozycje bez klucza API. */
 export const mockProvider: AIProvider = {
   name: "Udawane AI (bez klucza API)",
+  mode: "mock",
 
   async proposeTasks(input) {
     await wait(500);
