@@ -45,6 +45,8 @@ export type Op =
       ref?: string;
       /** Tekst się nie zmieścił i jego koniec zastąpiło „…”. */
       cut?: boolean;
+      /** Obwódka liter w tym kolorze (zwykle kolor tła): podpis zostaje czytelny, gdy przechodzi przez niego wykres. */
+      halo?: string;
     }
   | {
       op: "line";
@@ -442,22 +444,29 @@ function wykres(s: Extract<SceneSpec, { kind: "wykres" }>, c: Ctx) {
   const a = appear(c.t, 0.2, 0.8);
   c.ops.push({ op: "line", pts: [[box.x - 10, axisY], [box.x - 10 + (box.w + 34) * a, axisY]], color: THEME.ink, lw: 3, head: a > 0.98, alpha: g });
   c.ops.push({ op: "line", pts: [[axisX, box.y + box.h + 10], [axisX, box.y + box.h + 10 - (box.h + 34) * a]], color: THEME.ink, lw: 3, head: a > 0.98, alpha: g });
-  textOp(c, { x: box.x + box.w + 24, y: axisY + 12, text: "x", size: 24, italic: true, weight: 600, color: THEME.ink, alpha: a });
-  textOp(c, { x: axisX - 30, y: box.y - 30, text: "y", size: 24, italic: true, weight: 600, color: THEME.ink, alpha: a });
+  // Nazwy osi stoją tam, gdzie nie ma podpisów podziałki: „x” nad osią (podpisy są pod nią, a ostatni,
+  // np. „360°”, sięga końca strzałki), „y” na prawo od strzałki (podpisy są na lewo od osi).
+  textOp(c, { x: box.x + box.w + 18, y: axisY - 38, text: "x", size: 24, italic: true, weight: 600, color: THEME.ink, alpha: a });
+  textOp(c, { x: axisX + 12, y: box.y - 30, text: "y", size: 24, italic: true, weight: 600, color: THEME.ink, alpha: a });
 
-  const tickAlpha = appear(c.t, 0.6, 0.6);
-  const labelBelow = axisY + 30 < box.y + box.h + 34;
-  for (const v of xs) {
-    if (Math.abs(v) < 1e-9 && axisX === sx(0)) continue;
-    textOp(c, { x: sx(v), y: labelBelow ? axisY + 10 : axisY - 30, text: xText(v), size: 20, color: THEME.muted, align: "center", alpha: tickAlpha });
-  }
-  for (const v of ys) {
-    if (Math.abs(v) < 1e-9) continue;
-    textOp(c, { x: axisX - 10, y: sy(v), text: formatNumber(v), size: 20, color: THEME.muted, align: "right", baseline: "middle", alpha: tickAlpha });
-  }
-  if (x0 <= 0 && x1 >= 0 && y0 <= 0 && y1 >= 0) {
-    textOp(c, { x: sx(0) - 10, y: sy(0) + 10, text: "0", size: 20, color: THEME.muted, align: "right", alpha: tickAlpha });
-  }
+  // Podpisy podziałki rysujemy dopiero na wykresie, z obwódką w kolorze tła. Sinus przecina oś dokładnie
+  // przy π, 2π…, więc bez tego krzywa przechodziłaby przez środek podpisów.
+  const tickLabels = () => {
+    const tickAlpha = appear(c.t, 0.6, 0.6);
+    const halo = THEME.bg;
+    const labelBelow = axisY + 30 < box.y + box.h + 34;
+    for (const v of xs) {
+      if (Math.abs(v) < 1e-9 && axisX === sx(0)) continue;
+      textOp(c, { x: sx(v), y: labelBelow ? axisY + 10 : axisY - 30, text: xText(v), size: 20, color: THEME.muted, align: "center", alpha: tickAlpha, halo });
+    }
+    for (const v of ys) {
+      if (Math.abs(v) < 1e-9) continue;
+      textOp(c, { x: axisX - 10, y: sy(v), text: formatNumber(v), size: 20, color: THEME.muted, align: "right", baseline: "middle", alpha: tickAlpha, halo });
+    }
+    if (x0 <= 0 && x1 >= 0 && y0 <= 0 && y1 >= 0) {
+      textOp(c, { x: sx(0) - 10, y: sy(0) + 10, text: "0", size: 20, color: THEME.muted, align: "right", alpha: tickAlpha, halo });
+    }
+  };
 
   // Wykres rysuje się od lewej do prawej. W krótszej scenie rysuje się szybciej, żeby zdążyły wszystkie punkty.
   const n = s.points.length;
@@ -487,6 +496,7 @@ function wykres(s: Extract<SceneSpec, { kind: "wykres" }>, c: Ctx) {
     prev = v;
   }
   flush();
+  tickLabels();
 
   // Punkty pojawiają się po narysowaniu wykresu. Opisy układamy z góry, żeby na siebie nie wchodziły.
   const pointsAt = drawStart + drawLen + GRAPH.pointsPause;
