@@ -88,8 +88,9 @@ function graphIdeas(topic: string): GraphIdea[] {
   }
   if (/sinus|cosinus|trygonometr/.test(t)) {
     return [
-      { fn: "sin(x)", x: [-6.28, 6.28], y: [-1.5, 1.5], points: [pt(1.571, 1, "maksimum"), pt(0, 0)], caption: "Sinus powtarza się co 2π." },
-      { fn: "cos(x)", x: [-6.28, 6.28], y: [-1.5, 1.5], points: [pt(0, 1, "maksimum")], caption: "Cosinus to sinus przesunięty o π/2." },
+      { fn: "sin(x)", x: [-2 * Math.PI, 2 * Math.PI], y: [-1.5, 1.5], points: [pt(Math.PI / 2, 1, "maksimum"), pt(0, 0)], caption: "Sinus powtarza się co 2π." },
+      { fn: "cos(x)", x: [-2 * Math.PI, 2 * Math.PI], y: [-1.5, 1.5], points: [pt(0, 1, "maksimum")], caption: "Cosinus to sinus przesunięty o π/2." },
+      { fn: "sin(x°)", x: [0, 360], y: [-1.5, 1.5], points: [pt(90, 1, "maksimum"), pt(180, 0, "miejsce zerowe")], caption: "W stopniach: sinus ma maksimum przy 90°." },
     ];
   }
   if (/wykladn/.test(t)) {

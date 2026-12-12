@@ -25,6 +25,17 @@ describe("strażnik prawdy: wykres", () => {
     expect(c.message).toBe("Punkt (1; 5) nie leży na wykresie y = 2x + 1: dla x = 1 wychodzi y = 3.");
   });
 
+  it("przy sinusie mówi o punktach językiem π, a przy stopniach w stopniach", () => {
+    const rad = scene("rodzaj: wykres\nfunkcja: sin(x)\nx: 0..2π\npunkt: π/2; 1 | maksimum\npunkt: π; 1");
+    expect(checkScene(rad).map((c) => c.message)).toEqual([
+      "Punkt (π/2; 1) leży na wykresie.",
+      "Punkt (π; 1) nie leży na wykresie y = sin(x): dla x = π wychodzi y = 0.",
+    ]);
+    const deg = scene("rodzaj: wykres\nfunkcja: sin(x°)\nx: 0..360\npunkt: 30; 0,5\npunkt: 180; 0 | miejsce zerowe");
+    expect(statuses(deg)).toEqual(["ok point:0", "ok point:1"]);
+    expect(checkScene(deg)[0].message).toBe("Punkt (30°; 0,5) leży na wykresie.");
+  });
+
   it("opis punktu musi pasować do wykresu: miejsce zerowe, oś y, maksimum, wierzchołek", () => {
     const s = scene(
       "rodzaj: wykres\nfunkcja: x^2 - 4\nx: -4..4\npunkt: 1; -3 | miejsce zerowe\npunkt: 2; 0 | przecięcie z osią y\npunkt: 0; -4 | maksimum\npunkt: 0; -4 | wierzchołek",

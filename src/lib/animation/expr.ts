@@ -1,5 +1,5 @@
 /**
- * Bezpieczny kalkulator wzorów funkcji, np. „2x + 1”, „x² − 4”, „sin(x)”, „|x − 2|”.
+ * Bezpieczny kalkulator wzorów funkcji, np. „2x + 1”, „x² − 4”, „sin(x)”, „|x − 2|”, „sin(30°)”.
  *
  * Wzór NIE jest wykonywany jako kod JavaScript (żadnego eval). Parser buduje z niego
  * drzewo małych funkcji, które umieją wyłącznie liczyć. Dzięki temu ani AI, ani nikt inny
@@ -10,7 +10,7 @@ export type Fn = (x: number) => number;
 
 export type ExprResult = { ok: true; fn: Fn } | { ok: false; error: string };
 
-type Op = "+" | "-" | "*" | "/" | "^" | "(" | ")" | "|" | "√";
+type Op = "+" | "-" | "*" | "/" | "^" | "(" | ")" | "|" | "√" | "°";
 type Tok = { t: "num"; v: number } | { t: "id"; v: string } | { t: "op"; v: Op };
 
 const FUNCS: Record<string, (v: number) => number> = {
@@ -45,7 +45,8 @@ function prepare(input: string): string {
     .replace(/[÷:]/g, "/")
     .replace(/²/g, "^2")
     .replace(/³/g, "^3")
-    .replace(/π/g, "pi");
+    .replace(/π/g, "pi")
+    .replace(/º/g, "°");
 }
 
 function tokenize(src: string): Tok[] {
@@ -70,7 +71,7 @@ function tokenize(src: string): Tok[] {
         const name = NAMES.find((n) => w.startsWith(n));
         if (!name) {
           throw new ExprError(
-            `Nie znam nazwy „${w}”. We wzorze mogą być: x, liczby, pi, e i funkcje sin, cos, tg, ctg, sqrt, abs, ln, log, exp.`,
+            `Nie znam nazwy „${w}”. We wzorze mogą być: x, liczby, pi, e, stopnie (30°) i funkcje sin, cos, tg, ctg, sqrt, abs, ln, log, exp.`,
           );
         }
         out.push({ t: "id", v: name });
@@ -79,7 +80,7 @@ function tokenize(src: string): Tok[] {
       i += word[0].length;
       continue;
     }
-    if ("+-*/^()|√".includes(rest[0])) {
+    if ("+-*/^()|√°".includes(rest[0])) {
       out.push({ t: "op", v: rest[0] as Op });
       i += 1;
       continue;
@@ -169,11 +170,19 @@ class Parser {
   }
 
   private power(): Fn {
-    const base = this.primary();
+    const base = this.degrees(this.primary());
     if (!this.isOp("^")) return base;
     this.next();
     const exp = this.unary();
     return (x) => Math.pow(base(x), exp(x));
+  }
+
+  /** Stopnie jak w szkole: „30°” albo „x°” to kąt w stopniach, a sin, cos i tg liczą w radianach. */
+  private degrees(f: Fn): Fn {
+    if (!this.isOp("°")) return f;
+    this.next();
+    if (this.isOp("°")) throw new ExprError("Znak stopnia „°” stoi dwa razy z rzędu.");
+    return (x) => (f(x) * Math.PI) / 180;
   }
 
   private primary(): Fn {

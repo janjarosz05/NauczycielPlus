@@ -23,6 +23,31 @@ const ALL: SceneSpec[] = [
 const visibleText = (ops: Op[]) =>
   ops.filter((o): o is Extract<Op, { op: "text" }> => o.op === "text" && (o.alpha ?? 1) > 0.5).map((o) => o.text);
 
+describe("oś x wykresu", () => {
+  const labels = (code: string) => {
+    const s = scene(code);
+    return visibleText(renderScene(s, s.duration, approxMeasure));
+  };
+
+  it("sinus ma podziałkę π/2, π, 3π/2, 2π, a punkt podpis z π", () => {
+    const t = labels("rodzaj: wykres\nfunkcja: sin(x)\nx: 0..2π\npunkt: π/2; 1 | maksimum");
+    expect(t).toEqual(expect.arrayContaining(["π/2", "π", "3π/2", "2π", "(π/2; 1) maksimum"]));
+    expect(t).not.toContain("1,5");
+    expect(t).not.toContain("(1,57; 1) maksimum");
+  });
+
+  it("wzór w stopniach ma podziałkę 90°, 180°, 270°, 360°", () => {
+    const t = labels("rodzaj: wykres\nfunkcja: sin(x°)\nx: 0..360\npunkt: 90; 1 | maksimum");
+    expect(t).toEqual(expect.arrayContaining(["90°", "180°", "270°", "360°", "(90°; 1) maksimum"]));
+  });
+
+  it("zwykła funkcja zostaje przy zwykłych liczbach", () => {
+    const t = labels("rodzaj: wykres\nfunkcja: 2x + 1\nx: -5..5");
+    expect(t).toEqual(expect.arrayContaining(["−4", "−2", "2", "4"]));
+    expect(t.some((l) => l.includes("π") || l.includes("°"))).toBe(false);
+  });
+});
+
 describe("silnik animacji", () => {
   it("jest deterministyczny: ta sama scena i chwila dają ten sam obraz", () => {
     for (const s of ALL) expect(renderScene(s, 1.7, approxMeasure)).toEqual(renderScene(s, 1.7, approxMeasure));

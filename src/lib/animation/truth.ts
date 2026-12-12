@@ -7,6 +7,7 @@
  * ma dobrą odpowiedź, czy daty stoją po kolei. Niczego nie poprawia i niczego nie blokuje.
  * Decyzję zawsze podejmuje nauczyciel.
  */
+import { angleText, xAxisMode } from "./angles";
 import { plNumber, type Check } from "./checks";
 import { checkChronology } from "./dates";
 import { checkSteps } from "./equations";
@@ -31,19 +32,21 @@ function checkGraph(s: WykresScene): Check[] {
   const tol = Math.max(1e-9, (hi - lo) * 0.005);
   const h = (s.x[1] - s.x[0]) / 400;
   const name = `y = ${prettyFormula(s.fn)}`;
+  const mode = xAxisMode(s.fn);
+  const xText = (v: number) => angleText(v, mode, plNumber);
   const out: Check[] = [];
 
   s.points.forEach((p, i) => {
     const ref = `point:${i}`;
-    const at = `(${plNumber(p.x)}; ${plNumber(p.y)})`;
+    const at = `(${xText(p.x)}; ${plNumber(p.y)})`;
     const y = f(p.x);
     if (!Number.isFinite(y)) {
-      out.push(problem(ref, `Punkt ${at}: funkcja ${name} nie ma wartości dla x = ${plNumber(p.x)}.`));
+      out.push(problem(ref, `Punkt ${at}: funkcja ${name} nie ma wartości dla x = ${xText(p.x)}.`));
       return;
     }
     if (Math.abs(y - p.y) > tol) {
       out.push(
-        problem(ref, `Punkt ${at} nie leży na wykresie ${name}: dla x = ${plNumber(p.x)} wychodzi y = ${plNumber(y)}.`),
+        problem(ref, `Punkt ${at} nie leży na wykresie ${name}: dla x = ${xText(p.x)} wychodzi y = ${plNumber(y)}.`),
       );
       return;
     }

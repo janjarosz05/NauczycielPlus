@@ -153,8 +153,8 @@ export const SCENE_KINDS: Record<SceneKind, SceneKindInfo> = {
     description: "Osie, rysowanie wykresu i zaznaczone punkty.",
     help: [
       ["tytuł: …", "nagłówek sceny (domyślnie wzór funkcji)"],
-      ["funkcja: 2x + 1", "wzór z x, np. x^2 - 4, sin(x), |x|, sqrt(x)"],
-      ["x: -5..5", "zakres osi x"],
+      ["funkcja: 2x + 1", "wzór z x, np. x^2 - 4, sin(x), sin(x°), |x|, sqrt(x)"],
+      ["x: -5..5", "zakres osi x, np. -2π..2π, a przy x° w stopniach: 0..360"],
       ["y: -4..10", "zakres osi y (opcjonalnie, inaczej dobrany sam)"],
       ["punkt: 0; 1 | opis", `punkt na wykresie z opisem (najwyżej ${LIMITS.maxPoints})`],
     ],

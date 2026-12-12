@@ -4,6 +4,7 @@
  * Silnik niczego nie rysuje sam i nie zna przeglądarki: kształty maluje paint.ts na płótnie
  * (canvas). Dzięki temu ten sam kod daje podgląd w edytorze, plik wideo i testy bez przeglądarki.
  */
+import { angleText, degStep, piStep, xAxisMode } from "./angles";
 import { parseExpr, prettyFormula } from "./expr";
 import { LETTERS, totalDuration, type SceneContent, type SceneSpec } from "./scene";
 
@@ -425,7 +426,12 @@ function wykres(s: Extract<SceneSpec, { kind: "wykres" }>, c: Ctx) {
   const sy = (y: number) => box.y + box.h - ((y - y0) / (y1 - y0)) * box.h;
 
   const g = appear(c.t, 0, 0.6);
-  const xs = ticks(x0, x1, niceStep(x1 - x0, 10));
+  // Oś x jak w szkole: przy sinusie podziałka π/2, π, 3π/2…, przy wzorze z x° stopnie 90°, 180°…
+  const mode = xAxisMode(s.fn);
+  const spanX = x1 - x0;
+  const xStep = mode === "pi" ? piStep(spanX) : mode === "deg" ? (degStep(spanX) ?? niceStep(spanX, 6)) : niceStep(spanX, 10);
+  const xText = (v: number) => angleText(v, mode, formatNumber);
+  const xs = ticks(x0, x1, xStep);
   const ys = ticks(y0, y1, niceStep(y1 - y0, 6));
   for (const v of xs) c.ops.push({ op: "line", pts: [[sx(v), box.y], [sx(v), box.y + box.h]], color: THEME.grid, lw: 1.5, alpha: g });
   for (const v of ys) c.ops.push({ op: "line", pts: [[box.x, sy(v)], [box.x + box.w, sy(v)]], color: THEME.grid, lw: 1.5, alpha: g });
@@ -443,7 +449,7 @@ function wykres(s: Extract<SceneSpec, { kind: "wykres" }>, c: Ctx) {
   const labelBelow = axisY + 30 < box.y + box.h + 34;
   for (const v of xs) {
     if (Math.abs(v) < 1e-9 && axisX === sx(0)) continue;
-    textOp(c, { x: sx(v), y: labelBelow ? axisY + 10 : axisY - 30, text: formatNumber(v), size: 20, color: THEME.muted, align: "center", alpha: tickAlpha });
+    textOp(c, { x: sx(v), y: labelBelow ? axisY + 10 : axisY - 30, text: xText(v), size: 20, color: THEME.muted, align: "center", alpha: tickAlpha });
   }
   for (const v of ys) {
     if (Math.abs(v) < 1e-9) continue;
@@ -489,7 +495,7 @@ function wykres(s: Extract<SceneSpec, { kind: "wykres" }>, c: Ctx) {
     s.points.map((pt) => ({
       x: sx(pt.x),
       y: sy(pt.y),
-      w: c.m(`(${formatNumber(pt.x)}; ${formatNumber(pt.y)})${pt.label ? ` ${pt.label}` : ""}`, 22, 600) + 20,
+      w: c.m(`(${xText(pt.x)}; ${formatNumber(pt.y)})${pt.label ? ` ${pt.label}` : ""}`, 22, 600) + 20,
     })),
     box,
   );
@@ -501,7 +507,7 @@ function wykres(s: Extract<SceneSpec, { kind: "wykres" }>, c: Ctx) {
     c.ops.push({ op: "line", pts: [[px, py], [px, axisY]], color: THEME.muted, lw: 2, dash: [6, 6], alpha: p * 0.8 });
     c.ops.push({ op: "line", pts: [[px, py], [axisX, py]], color: THEME.muted, lw: 2, dash: [6, 6], alpha: p * 0.8 });
     c.ops.push({ op: "circle", x: px, y: py, r: 10 * p, fill: THEME.highlight, stroke: THEME.white, lw: 3 });
-    const label = `(${formatNumber(pt.x)}; ${formatNumber(pt.y)})${pt.label ? ` ${pt.label}` : ""}`;
+    const label = `(${xText(pt.x)}; ${formatNumber(pt.y)})${pt.label ? ` ${pt.label}` : ""}`;
     const { x: lx, y: ly, w: lw } = labels[i];
     c.ops.push({ op: "rect", x: lx, y: ly, w: lw, h: LABEL_H, r: 8, fill: THEME.white, stroke: THEME.grid, lw: 1.5, alpha: p });
     textOp(c, { x: lx + 10, y: ly + LABEL_H / 2, text: label, size: 22, weight: 600, color: THEME.ink, baseline: "middle", alpha: p, ref: `point:${i}` });
