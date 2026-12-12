@@ -160,6 +160,8 @@ export interface SceneDraft {
 /** Propozycja sceny przypisana do punktu scenariusza. */
 export interface SceneProposal extends Proposal<SceneDraft> {
   itemId: string;
+  /** Punkt scenariusza taki, jaki był, gdy AI pisało tę scenę. Brak pola: stare dane, bez sprawdzenia. */
+  forItem?: StoryboardDraft;
 }
 
 /** Filmik animowany kodem, zapisany w przeglądarce nauczyciela. */

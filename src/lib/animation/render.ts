@@ -5,7 +5,7 @@
  * (canvas). Dzięki temu ten sam kod daje podgląd w edytorze, plik wideo i testy bez przeglądarki.
  */
 import { parseExpr, prettyFormula } from "./expr";
-import { LETTERS, totalDuration, type SceneSpec } from "./scene";
+import { LETTERS, totalDuration, type SceneContent, type SceneSpec } from "./scene";
 
 export const W = 1280;
 export const H = 720;
@@ -40,6 +40,10 @@ export type Op =
       align?: "left" | "center" | "right";
       baseline?: "top" | "middle";
       alpha?: number;
+      /** Który element treści to jest (np. „option:2”). Strażnik opisuje nim problemy z miejscem. */
+      ref?: string;
+      /** Tekst się nie zmieścił i jego koniec zastąpiło „…”. */
+      cut?: boolean;
     }
   | {
       op: "line";
@@ -59,6 +63,46 @@ export type Op =
 export type Measure = (text: string, size: number, weight?: Weight) => number;
 
 export const approxMeasure: Measure = (text, size, weight = 400) => text.length * size * (weight >= 600 ? 0.56 : 0.52);
+/** Ostrożna miara, szersza od zwykłych czcionek. Strażnik sprawdza nią, czy tekst zmieści się na każdym komputerze. */
+export const safeMeasure: Measure = (text, size, weight) => approxMeasure(text, size, weight) * 1.1;
+
+// ---------- Tempo ----------
+
+/** Ile sekund cała treść sceny zostaje na ekranie przed końcem (razem z wygaszaniem). */
+export const HOLD = 1.5;
+/** Najkrótszy odstęp między kolejnymi elementami listy, żeby nie wskakiwały naraz. */
+const MIN_ITEM_GAP = 0.4;
+const GRAPH = { drawStart: 1, minDraw: 1.5, pointsPause: 0.3, pointIn: 0.45, minPointGap: 0.35 };
+const QUIZ = { firstOption: 0.8, optionGap: 0.35, optionIn: 0.45, pause: 0.6, think: 2, revealIn: 0.5 };
+const roundUpHalf = (v: number) => Math.ceil(v * 2 - 1e-9) / 2;
+
+/**
+ * Najkrótszy czas sceny, przy którym cała treść zdąży się pojawić i zostać na ekranie przez HOLD sekund.
+ * Liczony z tych samych stałych, których używa animacja, więc parser i silnik się nie rozjadą.
+ */
+export function minDuration(s: SceneContent): number {
+  const list = (start: number, n: number, tail: number) => start + tail + 0.5 + MIN_ITEM_GAP * Math.max(0, n - 1);
+  switch (s.kind) {
+    case "plansza":
+      return roundUpHalf((s.subtitle ? 1.4 : 1.1) + HOLD);
+    case "punkty":
+    case "schemat":
+      return roundUpHalf(list(0.8, s.items.length, HOLD));
+    case "os-czasu":
+      return roundUpHalf(list(1.2, s.events.length, HOLD));
+    case "kroki":
+      return roundUpHalf(list(0.8, s.steps.length, 2));
+    case "wykres": {
+      const n = s.points.length;
+      const points = n ? GRAPH.pointsPause + GRAPH.pointIn + (n - 1) * GRAPH.minPointGap : 0;
+      return roundUpHalf(GRAPH.drawStart + GRAPH.minDraw + points + HOLD);
+    }
+    case "pytanie": {
+      const thinkFrom = QUIZ.firstOption + (s.options.length - 1) * QUIZ.optionGap + QUIZ.pause;
+      return roundUpHalf(thinkFrom + QUIZ.think + QUIZ.revealIn + HOLD);
+    }
+  }
+}
 
 // ---------- Czas i ruch ----------
 
@@ -106,7 +150,10 @@ export function wrap(text: string, max: number, size: number, weight: Weight, m:
   return lines.length ? lines : [""];
 }
 
-/** Dobiera rozmiar liter tak, żeby tekst zmieścił się w `maxLines` liniach. W ostateczności skraca go „…”. */
+/**
+ * Dobiera rozmiar liter tak, żeby tekst zmieścił się w `maxLines` liniach. W ostateczności skraca go „…”
+ * i zaznacza to w `cut`, żeby strażnik mógł o tym powiedzieć (nic nie znika po cichu).
+ */
 export function fit(
   text: string,
   max: number,
@@ -115,20 +162,19 @@ export function fit(
   maxLines: number,
   weight: Weight,
   m: Measure,
-): { lines: string[]; size: number } {
+): { lines: string[]; size: number; cut: boolean } {
   let s = size;
   let lines = wrap(text, max, s, weight, m);
   while (lines.length > maxLines && s > minSize) {
     s = Math.max(minSize, s - 2);
     lines = wrap(text, max, s, weight, m);
   }
-  if (lines.length > maxLines) {
-    lines = lines.slice(0, maxLines);
-    let last = lines[maxLines - 1];
-    while (last.length > 1 && m(`${last}…`, s, weight) > max) last = last.slice(0, -1);
-    lines[maxLines - 1] = `${last.trimEnd()}…`;
-  }
-  return { lines, size: s };
+  if (lines.length <= maxLines) return { lines, size: s, cut: false };
+  lines = lines.slice(0, maxLines);
+  let last = lines[maxLines - 1];
+  while (last.length > 1 && m(`${last}…`, s, weight) > max) last = last.slice(0, -1);
+  lines[maxLines - 1] = `${last.trimEnd()}…`;
+  return { lines, size: s, cut: true };
 }
 
 /** Liczba na osi: polski przecinek i prawdziwy minus. */
@@ -157,14 +203,20 @@ function textOp(c: Ctx, o: Omit<Extract<Op, { op: "text" }>, "op">) {
   c.ops.push({ op: "text", ...o });
 }
 
+/** Oznaczenie linii tekstu dla strażnika: który to element i czy ta linia kończy się ucięciem. */
+function tag(ref: string, f?: { lines: string[]; cut: boolean }, line = 0): { ref: string; cut?: boolean } {
+  return f?.cut && line === f.lines.length - 1 ? { ref, cut: true } : { ref };
+}
+
 /** Nagłówek sceny z akcentem pod spodem. Zwraca, od jakiej wysokości zaczyna się treść. */
 function header(c: Ctx, title: string | undefined): number {
   if (!title) return 72;
   const p = appear(c.t, 0, 0.6);
-  const { lines, size } = fit(title, RIGHT - LEFT, 46, 30, 2, 700, c.m);
+  const f = fit(title, RIGHT - LEFT, 46, 30, 2, 700, c.m);
+  const { lines, size } = f;
   const lh = size * 1.2;
   lines.forEach((ln, i) =>
-    textOp(c, { x: LEFT, y: 52 + i * lh + (1 - p) * 14, text: ln, size, weight: 700, color: THEME.ink, alpha: p }),
+    textOp(c, { x: LEFT, y: 52 + i * lh + (1 - p) * 14, text: ln, size, weight: 700, color: THEME.ink, alpha: p, ...tag("title", f, i) }),
   );
   const y = 52 + lines.length * lh + 12;
   c.ops.push({ op: "rect", x: LEFT, y, w: 120 * appear(c.t, 0.2, 0.7), h: 6, r: 3, fill: THEME.highlight });
@@ -174,7 +226,8 @@ function header(c: Ctx, title: string | undefined): number {
 /** Napis na dole ekranu. Liczony najpierw (żeby treść go omijała), rysowany na końcu (na wierzchu). */
 function caption(out: Op[], text: string | undefined, t: number, m: Measure): number {
   if (!text) return H - 56;
-  const { lines, size } = fit(text, W - 260, 28, 20, 2, 500, m);
+  const f = fit(text, W - 260, 28, 20, 2, 500, m);
+  const { lines, size } = f;
   const lh = size * 1.3;
   const width = Math.max(...lines.map((l) => m(l, size, 500))) + 64;
   const h = lines.length * lh + 30;
@@ -192,6 +245,7 @@ function caption(out: Op[], text: string | undefined, t: number, m: Measure): nu
       color: THEME.white,
       align: "center",
       alpha: p,
+      ...tag("caption", f, i),
     }),
   );
   return y - 24;
@@ -216,6 +270,7 @@ function plansza(s: Extract<SceneSpec, { kind: "plansza" }>, c: Ctx) {
       color: THEME.white,
       align: "center",
       alpha: p,
+      ...tag("title", title, i),
     }),
   );
   const lineY = top + title.lines.length * lh + 16;
@@ -232,6 +287,7 @@ function plansza(s: Extract<SceneSpec, { kind: "plansza" }>, c: Ctx) {
         color: THEME.accentSoft,
         align: "center",
         alpha: q,
+        ...tag("subtitle", sub, i),
       }),
     );
   }
@@ -254,7 +310,7 @@ function punkty(s: Extract<SceneSpec, { kind: "punkty" }>, c: Ctx) {
     const p = appear(c.t, times[i], 0.5);
     c.ops.push({ op: "circle", x: LEFT + 14, y: y + size * 0.6, r: 10 * (0.4 + 0.6 * p), fill: THEME.accent, alpha: p });
     lines.forEach((ln, j) =>
-      textOp(c, { x: textX + (1 - p) * 24, y: y + j * size * 1.25, text: ln, size, color: THEME.ink, alpha: p }),
+      textOp(c, { x: textX + (1 - p) * 24, y: y + j * size * 1.25, text: ln, size, color: THEME.ink, alpha: p, ref: `item:${i}` }),
     );
     y += lines.length * size * 1.25 + size * 0.8;
   });
@@ -307,6 +363,7 @@ function kroki(s: Extract<SceneSpec, { kind: "kroki" }>, c: Ctx) {
         weight: 600,
         color: THEME.ink,
         alpha: p * (active > i ? 0.78 : 1),
+        ref: `step:${i}`,
       }),
     );
     if (r.note) {
@@ -314,7 +371,7 @@ function kroki(s: Extract<SceneSpec, { kind: "kroki" }>, c: Ctx) {
       const q = appear(c.t, times[i] + 0.3, 0.5);
       const noteTop = cy - (nt.lines.length * nt.size * 1.25) / 2;
       nt.lines.forEach((ln, j) =>
-        textOp(c, { x: noteX, y: noteTop + j * nt.size * 1.25, text: ln, size: nt.size, italic: true, color: THEME.muted, alpha: q }),
+        textOp(c, { x: noteX, y: noteTop + j * nt.size * 1.25, text: ln, size: nt.size, italic: true, color: THEME.muted, alpha: q, ...tag(`note:${i}`, nt, j) }),
       );
     }
     y += h + 10;
@@ -396,9 +453,11 @@ function wykres(s: Extract<SceneSpec, { kind: "wykres" }>, c: Ctx) {
     textOp(c, { x: sx(0) - 10, y: sy(0) + 10, text: "0", size: 20, color: THEME.muted, align: "right", alpha: tickAlpha });
   }
 
-  // Wykres rysuje się od lewej do prawej.
-  const drawStart = 1;
-  const drawLen = Math.max(1.5, c.d * 0.4);
+  // Wykres rysuje się od lewej do prawej. W krótszej scenie rysuje się szybciej, żeby zdążyły wszystkie punkty.
+  const n = s.points.length;
+  const drawStart = GRAPH.drawStart;
+  const pointsTail = n ? GRAPH.pointsPause + GRAPH.pointIn + (n - 1) * GRAPH.minPointGap : 0;
+  const drawLen = Math.max(GRAPH.minDraw, Math.min(c.d * 0.4, c.d - HOLD - drawStart - pointsTail));
   const prog = easeInOut((c.t - drawStart) / drawLen);
   const N = 400;
   const upto = Math.floor(N * prog);
@@ -424,7 +483,8 @@ function wykres(s: Extract<SceneSpec, { kind: "wykres" }>, c: Ctx) {
   flush();
 
   // Punkty pojawiają się po narysowaniu wykresu. Opisy układamy z góry, żeby na siebie nie wchodziły.
-  const pointsAt = drawStart + drawLen + 0.3;
+  const pointsAt = drawStart + drawLen + GRAPH.pointsPause;
+  const pointGap = n > 1 ? Math.min(0.7, Math.max(GRAPH.minPointGap, (c.d - HOLD - GRAPH.pointIn - pointsAt) / (n - 1))) : 0;
   const labels = placeLabels(
     s.points.map((pt) => ({
       x: sx(pt.x),
@@ -434,7 +494,7 @@ function wykres(s: Extract<SceneSpec, { kind: "wykres" }>, c: Ctx) {
     box,
   );
   s.points.forEach((pt, i) => {
-    const p = appear(c.t, pointsAt + i * 0.7, 0.45);
+    const p = appear(c.t, pointsAt + i * pointGap, GRAPH.pointIn);
     if (p <= 0) return;
     const px = sx(pt.x);
     const py = sy(pt.y);
@@ -444,7 +504,7 @@ function wykres(s: Extract<SceneSpec, { kind: "wykres" }>, c: Ctx) {
     const label = `(${formatNumber(pt.x)}; ${formatNumber(pt.y)})${pt.label ? ` ${pt.label}` : ""}`;
     const { x: lx, y: ly, w: lw } = labels[i];
     c.ops.push({ op: "rect", x: lx, y: ly, w: lw, h: LABEL_H, r: 8, fill: THEME.white, stroke: THEME.grid, lw: 1.5, alpha: p });
-    textOp(c, { x: lx + 10, y: ly + LABEL_H / 2, text: label, size: 22, weight: 600, color: THEME.ink, baseline: "middle", alpha: p });
+    textOp(c, { x: lx + 10, y: ly + LABEL_H / 2, text: label, size: 22, weight: 600, color: THEME.ink, baseline: "middle", alpha: p, ref: `point:${i}` });
   });
 }
 
@@ -503,20 +563,29 @@ function partial(pts: [number, number][], q: number): [number, number][] {
 function schemat(s: Extract<SceneSpec, { kind: "schemat" }>, c: Ctx) {
   const top = header(c, s.title);
   const n = s.items.length;
-  const rows = n <= 4 ? 1 : 2;
-  const perRow = Math.ceil(n / rows);
   const gap = 84;
-  const boxW = (RIGHT - LEFT - (perRow - 1) * gap) / perRow;
   const rowGap = 70;
-  let size = 30;
-  let fitted = s.items.map((it) => fit(it, boxW - 36, size, size, 4, 600, c.m));
-  const maxLines = () => Math.max(...fitted.map((f) => f.lines.length));
-  const tooTall = () => rows * (maxLines() * size * 1.25 + 44) + (rows - 1) * rowGap > c.bottom - top;
-  while ((fitted.some((f) => f.lines.at(-1)?.endsWith("…")) || tooTall()) && size > 18) {
-    size -= 2;
-    fitted = s.items.map((it) => fit(it, boxW - 36, size, size, 4, 600, c.m));
+  // Etapy w jednym rzędzie (do 4) albo w dwóch, a przy długich tekstach po 2 w rzędzie.
+  // Wygrywa układ z największymi literami, w którym żaden tekst nie jest ucięty i wszystko mieści się w kadrze.
+  const layout = (perRow: number, size: number) => {
+    const rows = Math.ceil(n / perRow);
+    const boxW = (RIGHT - LEFT - (perRow - 1) * gap) / perRow;
+    const fitted = s.items.map((it) => fit(it, boxW - 36, size, size, 4, 600, c.m));
+    const boxH = Math.max(...fitted.map((f) => f.lines.length)) * size * 1.25 + 44;
+    const ok = !fitted.some((f) => f.cut) && rows * boxH + (rows - 1) * rowGap <= c.bottom - top;
+    return { perRow, rows, boxW, boxH, size, fitted, ok };
+  };
+  const candidates = [...new Set([n <= 4 ? n : Math.ceil(n / 2), Math.min(2, n)])];
+  let best: ReturnType<typeof layout> | undefined;
+  for (const perRow of candidates) {
+    for (let size = 30; size >= 20; size -= 2) {
+      const l = layout(perRow, size);
+      if (!l.ok) continue;
+      if (!best || l.size > best.size) best = l;
+      break;
+    }
   }
-  const boxH = maxLines() * size * 1.25 + 44;
+  const { perRow, rows, boxW, boxH, size, fitted } = best ?? layout(candidates[candidates.length - 1], 20);
   const totalH = rows * boxH + (rows - 1) * rowGap;
   const y0 = top + Math.max(0, (c.bottom - top - totalH) / 2);
   const pos = s.items.map((_, i) => {
@@ -551,7 +620,7 @@ function schemat(s: Extract<SceneSpec, { kind: "schemat" }>, c: Ctx) {
     const lh = size * 1.25;
     const ty = b.y + lift + boxH / 2 - (f.lines.length * lh) / 2 + size * 0.1;
     f.lines.forEach((ln, j) =>
-      textOp(c, { x: b.x + boxW / 2, y: ty + j * lh, text: ln, size, weight: 600, color: THEME.ink, align: "center", alpha: p }),
+      textOp(c, { x: b.x + boxW / 2, y: ty + j * lh, text: ln, size, weight: 600, color: THEME.ink, align: "center", alpha: p, ...tag(`item:${i}`, f, j) }),
     );
   });
 }
@@ -561,29 +630,63 @@ function osCzasu(s: Extract<SceneSpec, { kind: "os-czasu" }>, c: Ctx) {
   const n = s.events.length;
   const x0 = LEFT + 20;
   const x1 = RIGHT - 20;
-  const lineY = top + Math.max(90, (c.bottom - top) * 0.36);
+  const slot = (x1 - x0) / n;
+  // Daty nad osią: wspólna wielkość liter, najwyżej 2 linie.
+  const datesAt = (sz: number) => s.events.map((e) => fit(e.date, slot - 16, sz, sz, 2, 700, c.m));
+  let dateSize = 36;
+  let dates = datesAt(dateSize);
+  while (dates.some((f) => f.cut) && dateSize > 20) {
+    dateSize -= 2;
+    dates = datesAt(dateSize);
+  }
+  const dateLines = Math.max(...dates.map((f) => f.lines.length));
+  const lineY = top + Math.max(90, 40 + dateLines * dateSize * 1.1, (c.bottom - top) * 0.36);
+  // Opisy pod osią: wspólna wielkość liter i tyle linii, ile zmieści się do dołu kadru.
+  const labelTop = lineY + 36;
+  const labelsAt = (sz: number) => {
+    const maxLines = Math.max(1, Math.floor((c.bottom - labelTop) / (sz * 1.3)));
+    return s.events.map((e) => fit(e.label, slot - 20, sz, sz, maxLines, 400, c.m));
+  };
+  let labelSize = 28;
+  let labels = labelsAt(labelSize);
+  while (labels.some((f) => f.cut) && labelSize > 18) {
+    labelSize -= 2;
+    labels = labelsAt(labelSize);
+  }
+
   const lp = appear(c.t, 0.3, 1);
   c.ops.push({ op: "line", pts: [[x0, lineY], [x0 + (x1 - x0) * lp, lineY]], color: THEME.accent, lw: 6, head: lp > 0.98 });
-  const slot = (x1 - x0) / n;
   const times = stagger(n, 1.2, c.d);
-  s.events.forEach((e, i) => {
+  s.events.forEach((_, i) => {
     const p = appear(c.t, times[i], 0.5);
     const cx = x0 + slot * (i + 0.5);
     c.ops.push({ op: "circle", x: cx, y: lineY, r: 14 * (0.5 + 0.5 * p), fill: THEME.highlight, stroke: THEME.white, lw: 4, alpha: p });
-    const date = fit(e.date, slot - 16, 36, 18, 1, 700, c.m);
-    textOp(c, { x: cx, y: lineY - 34 - date.size * 1.1 - (1 - p) * 10, text: date.lines[0], size: date.size, weight: 700, color: THEME.accent, align: "center", alpha: p });
-    const label = fit(e.label, slot - 20, 28, 16, 4, 400, c.m);
-    const maxLabelH = c.bottom - (lineY + 36);
-    const lines = label.lines.slice(0, Math.max(1, Math.floor(maxLabelH / (label.size * 1.3))));
-    lines.forEach((ln, j) =>
+    const date = dates[i];
+    const dateTop = lineY - 34 - date.lines.length * dateSize * 1.1 - (1 - p) * 10;
+    date.lines.forEach((ln, j) =>
       textOp(c, {
         x: cx,
-        y: lineY + 36 + j * label.size * 1.3 + (1 - p) * 10,
+        y: dateTop + j * dateSize * 1.1,
         text: ln,
-        size: label.size,
+        size: dateSize,
+        weight: 700,
+        color: THEME.accent,
+        align: "center",
+        alpha: p,
+        ...tag(`date:${i}`, date, j),
+      }),
+    );
+    const label = labels[i];
+    label.lines.forEach((ln, j) =>
+      textOp(c, {
+        x: cx,
+        y: labelTop + j * labelSize * 1.3 + (1 - p) * 10,
+        text: ln,
+        size: labelSize,
         color: THEME.ink,
         align: "center",
         alpha: p,
+        ...tag(`event:${i}`, label, j),
       }),
     );
   });
@@ -591,15 +694,24 @@ function osCzasu(s: Extract<SceneSpec, { kind: "os-czasu" }>, c: Ctx) {
 
 function pytanie(s: Extract<SceneSpec, { kind: "pytanie" }>, c: Ctx) {
   const p0 = appear(c.t, 0, 0.5);
-  const tag = "PYTANIE DO KLASY";
-  const tagW = c.m(tag, 18, 700) + 36;
-  c.ops.push({ op: "rect", x: LEFT, y: 44, w: tagW, h: 38, r: 19, fill: THEME.accent, alpha: p0 });
-  textOp(c, { x: LEFT + 18, y: 63, text: tag, size: 18, weight: 700, color: THEME.white, baseline: "middle", alpha: p0 });
+  const pill = "PYTANIE DO KLASY";
+  const pillW = c.m(pill, 18, 700) + 36;
+  c.ops.push({ op: "rect", x: LEFT, y: 44, w: pillW, h: 38, r: 19, fill: THEME.accent, alpha: p0 });
+  textOp(c, { x: LEFT + 18, y: 63, text: pill, size: 18, weight: 700, color: THEME.white, baseline: "middle", alpha: p0 });
 
-  const q = fit(s.question || " ", RIGHT - LEFT - 150, 42, 26, 3, 700, c.m);
+  const q = fit(s.question || " ", RIGHT - LEFT - 40, 42, 26, 3, 700, c.m);
   const qa = appear(c.t, 0.1, 0.6);
   q.lines.forEach((ln, i) =>
-    textOp(c, { x: LEFT, y: 104 + i * q.size * 1.2 + (1 - qa) * 12, text: ln, size: q.size, weight: 700, color: THEME.ink, alpha: qa }),
+    textOp(c, {
+      x: LEFT,
+      y: 104 + i * q.size * 1.2 + (1 - qa) * 12,
+      text: ln,
+      size: q.size,
+      weight: 700,
+      color: THEME.ink,
+      alpha: qa,
+      ...tag("question", q, i),
+    }),
   );
 
   const n = s.options.length;
@@ -609,22 +721,25 @@ function pytanie(s: Extract<SceneSpec, { kind: "pytanie" }>, c: Ctx) {
   const optW = grid ? (RIGHT - LEFT - gap) / 2 : RIGHT - LEFT;
   const startY = 104 + q.lines.length * q.size * 1.2 + 34;
   const rowsCount = Math.ceil(n / cols);
+  // Tekst odpowiedzi stoi między literą (z lewej) a znakiem ✓ (z prawej).
+  const textW = optW - 150;
+  const optionsAt = (sz: number) => s.options.map((o) => fit(o, textW, sz, sz, 3, 400, c.m));
+  const heightAt = (f: { lines: string[] }[], sz: number) => Math.max(...f.map((x) => x.lines.length)) * sz * 1.25 + 40;
   let size = 34;
-  let fitted = s.options.map((o) => fit(o, optW - 120, size, size, 2, 400, c.m));
-  const optH = () => Math.max(...fitted.map((f) => f.lines.length)) * size * 1.25 + 48;
-  while (rowsCount * (optH() + gap) - gap > c.bottom - startY && size > 18) {
+  let fitted = optionsAt(size);
+  while ((fitted.some((f) => f.cut) || rowsCount * (heightAt(fitted, size) + gap) - gap > c.bottom - startY) && size > 22) {
     size -= 2;
-    fitted = s.options.map((o) => fit(o, optW - 120, size, size, 2, 400, c.m));
+    fitted = optionsAt(size);
   }
-  const h = optH();
+  const h = heightAt(fitted, size);
 
-  const optsAt = (i: number) => 0.8 + i * 0.35;
-  const thinkFrom = optsAt(n - 1) + 0.6;
-  const reveal = Math.max(thinkFrom + 2, c.d - 2.5);
-  const r = appear(c.t, reveal, 0.5);
+  const optsAt = (i: number) => QUIZ.firstOption + i * QUIZ.optionGap;
+  const thinkFrom = optsAt(n - 1) + QUIZ.pause;
+  const reveal = Math.max(thinkFrom + QUIZ.think, c.d - 2.5);
+  const r = appear(c.t, reveal, QUIZ.revealIn);
 
   s.options.forEach((o, i) => {
-    const p = appear(c.t, optsAt(i), 0.45);
+    const p = appear(c.t, optsAt(i), QUIZ.optionIn);
     const x = LEFT + (i % cols) * (optW + gap);
     const y = startY + Math.floor(i / cols) * (h + gap) + (1 - p) * 14;
     const correct = i === s.answer;
@@ -636,9 +751,11 @@ function pytanie(s: Extract<SceneSpec, { kind: "pytanie" }>, c: Ctx) {
     const f = fitted[i];
     const ty = y + h / 2 - (f.lines.length * size * 1.25) / 2 + size * 0.1;
     f.lines.forEach((ln, j) =>
-      textOp(c, { x: x + 86, y: ty + j * size * 1.25, text: ln, size, color: THEME.ink, alpha: p * fade }),
+      textOp(c, { x: x + 86, y: ty + j * size * 1.25, text: ln, size, color: THEME.ink, alpha: p * fade, ...tag(`option:${i}`, f, j) }),
     );
-    if (correct) textOp(c, { x: x + optW - 22, y: y + h / 2, text: "✓", size: 34, weight: 700, color: THEME.good, align: "right", baseline: "middle", alpha: r });
+    if (correct) {
+      textOp(c, { x: x + optW - 22, y: y + h / 2, text: "✓", size: 34, weight: 700, color: THEME.good, align: "right", baseline: "middle", alpha: r, ref: "answer" });
+    }
   });
 
   // Czas do namysłu: odliczanie w rogu.
@@ -709,4 +826,35 @@ export function renderFrame(scenes: SceneSpec[], t: number, m: Measure, opts: { 
   const f = clamp01(Math.min(local / FADE, (s.duration - local) / FADE));
   if (f >= 1) return ops;
   return [{ op: "rect", x: 0, y: 0, w: W, h: H, fill: THEME.bg }, ...ops.map((o) => ({ ...o, alpha: (o.alpha ?? 1) * f }))];
+}
+
+export interface LayoutProblem {
+  /** Element treści, np. „option:2” albo „title”. */
+  ref: string;
+  /** cut: tekst skrócony „…”; overflow: tekst wychodzi poza kadr albo wchodzi na napis na dole. */
+  kind: "cut" | "overflow";
+}
+
+/**
+ * Sprawdza ostatnią klatkę sceny: czy jakiś tekst został ucięty albo wychodzi poza kadr.
+ * Z ostrożną miarą (safeMeasure) to strażnik w parserze, z prawdziwą miarą przeglądarki: kontrola podglądu.
+ */
+export function layoutProblems(s: SceneSpec, m: Measure): LayoutProblem[] {
+  const ops = renderScene(s, s.duration, m);
+  const limit = s.caption ? caption([], s.caption, s.duration, m) + 24 : H - 8;
+  const found = new Map<string, LayoutProblem>();
+  for (const o of ops) {
+    if (o.op !== "text" || !o.ref || found.has(o.ref)) continue;
+    if (o.cut) {
+      found.set(o.ref, { ref: o.ref, kind: "cut" });
+      continue;
+    }
+    const w = m(o.text, o.size, o.weight);
+    const left = o.align === "center" ? o.x - w / 2 : o.align === "right" ? o.x - w : o.x;
+    const top = o.baseline === "middle" ? o.y - o.size * 0.6 : o.y;
+    const bottom = top + o.size * 1.2;
+    const floor = o.ref === "caption" ? H : limit;
+    if (left < -1 || left + w > W + 1 || top < -1 || bottom > floor + 1) found.set(o.ref, { ref: o.ref, kind: "overflow" });
+  }
+  return [...found.values()];
 }

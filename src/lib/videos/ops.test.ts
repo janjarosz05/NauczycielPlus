@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { parseScene } from "../animation/code";
 import { CODE, sampleVideo, sceneDraft } from "./fixtures";
 import * as ops from "./ops";
 
@@ -32,10 +33,75 @@ describe("scenariusz filmiku", () => {
   });
 });
 
+/** Kod, który parser odrzuca (sprawdza to test poniżej). Taki kod mógł trafić do zapisu ze starszą wersją parsera. */
+const BROKEN = "rodzaj: punkty\nczas: 2\n- a\n- b";
+
+describe("sceny a zmiany punktów scenariusza", () => {
+  /** Scena i2 napisana dla punktu w obecnej wersji (z polem forItem). */
+  function withItemScene() {
+    const v = ops.approveStoryboard(sampleVideo());
+    return ops.addScene(v, ops.newSceneProposal("s2", "i2", sceneDraft(CODE.punkty), v.storyboard[1]));
+  }
+
+  it("scena jest nieaktualna po zmianie tytułu, a po zostawieniu wraca do aktualnej", () => {
+    const v = withItemScene();
+    const scene = ops.currentScene(v, "i2");
+    expect(scene && ops.isStale(scene, v.storyboard[1])).toBe(false);
+
+    const changed = ops.updateStoryboardItem(v, "i2", { title: "Nowy tytuł" });
+    const staleScene = ops.currentScene(changed, "i2");
+    expect(staleScene && ops.isStale(staleScene, changed.storyboard[1])).toBe(true);
+    expect(ops.summary(changed).stale).toBe(1);
+
+    const kept = ops.keepSceneForItem(changed, "s2");
+    const keptScene = ops.currentScene(kept, "i2");
+    expect(keptScene && ops.isStale(keptScene, kept.storyboard[1])).toBe(false);
+    expect(keptScene?.decision).toBe("pending");
+    expect(ops.summary(kept).stale).toBe(0);
+  });
+
+  it("zmiana samych białych znaków wokół tytułu nie czyni sceny nieaktualną, zmiana rodzaju czyni", () => {
+    const v = withItemScene();
+    const spaced = ops.updateStoryboardItem(v, "i2", { title: " Pojęcia " });
+    expect(ops.summary(spaced).stale).toBe(0);
+
+    const kindChanged = ops.updateStoryboardItem(v, "i2", { kind: "schemat" });
+    expect(ops.summary(kindChanged).stale).toBe(1);
+  });
+
+  it("scena bez forItem (stare dane) nigdy nie jest nieaktualna", () => {
+    const v = ops.updateStoryboardItem(withScenes(), "i2", { title: "Zupełnie nowy" });
+    const scene = ops.currentScene(v, "i2");
+    expect(scene && ops.isStale(scene, v.storyboard[1])).toBe(false);
+    expect(ops.summary(v).stale).toBe(0);
+  });
+
+  it("podsumowanie liczy nieaktualne i błędne sceny, a w filmiku tylko poprawne zaakceptowane", () => {
+    let v = ops.approveStoryboard(sampleVideo());
+    v = ops.addScene(v, ops.newSceneProposal("s1", "i1", sceneDraft(CODE.plansza), v.storyboard[0]));
+    v = ops.addScene(v, ops.newSceneProposal("s2", "i2", sceneDraft(CODE.punkty), v.storyboard[1]));
+    v = ops.addScene(v, ops.newSceneProposal("s3", "i3", sceneDraft(CODE.pytanie), v.storyboard[2]));
+    v = ops.acceptScene(ops.acceptScene(ops.acceptScene(v, "s1"), "s2"), "s3");
+    // Zaakceptowana scena s3 dostaje kod, którego parser już nie przyjmuje.
+    v = { ...v, scenes: v.scenes.map((s) => (s.id === "s3" ? { ...s, draft: sceneDraft(BROKEN) } : s)) };
+    v = ops.updateStoryboardItem(v, "i2", { title: "Inny tytuł" });
+
+    expect(ops.summary(v)).toEqual({ storyboard: 3, kept: 2, pending: 0, missing: 0, stale: 1, invalid: 1, duration: 10 });
+  });
+
+  it("zaakceptowana scena, której kod przestał być poprawny, nie trafia do filmiku ani do licznika", () => {
+    expect(parseScene(BROKEN).ok).toBe(false);
+    let v = ops.acceptScene(withScenes(), "s3");
+    v = { ...v, scenes: v.scenes.map((s) => (s.id === "s3" ? { ...s, draft: sceneDraft(BROKEN) } : s)) };
+    expect(ops.summary(v)).toMatchObject({ kept: 0, invalid: 1 });
+    expect(ops.film(v)).toEqual([]);
+  });
+});
+
 describe("decyzje o scenach", () => {
   it("nowa scena czeka na decyzję i nie trafia do filmiku", () => {
     const v = withScenes();
-    expect(ops.summary(v)).toEqual({ storyboard: 3, kept: 0, pending: 3, missing: 0, duration: 0 });
+    expect(ops.summary(v)).toEqual({ storyboard: 3, kept: 0, pending: 3, missing: 0, stale: 0, invalid: 0, duration: 0 });
     expect(ops.film(v)).toEqual([]);
   });
 

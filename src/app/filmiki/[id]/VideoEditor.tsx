@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
+import { NumberField } from "@/components/NumberField";
 import { SceneCard } from "@/components/video/SceneCard";
 import { ScenePlayer } from "@/components/video/ScenePlayer";
 import { StoryboardEditor } from "@/components/video/StoryboardEditor";
@@ -42,11 +43,14 @@ type Up = (fn: (v: Video) => Video) => void;
 function Editor({ v, profile }: { v: Video; profile: TeacherProfile }) {
   const up: Up = (fn) => updateVideo(v.id, fn);
   const [generating, setGenerating] = useState<string[]>([]);
+  /** Błędy ostatniej próby dla punktu scenariusza (itemId -> komunikat). */
+  const [failed, setFailed] = useState<Record<string, string>>({});
 
   /** Prosi AI o kod scen dla wskazanych punktów scenariusza (każda scena osobno, równolegle). */
   async function requestScenes(items: StoryboardItem[], base: Video) {
     const ids = items.map((o) => o.id);
     setGenerating((g) => [...g, ...ids]);
+    setFailed((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !ids.includes(k))));
     await Promise.all(
       items.map(async (item) => {
         try {
@@ -59,7 +63,9 @@ function Editor({ v, profile }: { v: Video; profile: TeacherProfile }) {
             context: base.context,
             rejected: ops.rejectedScenes(base, item.id).map((s) => ({ draft: s.draft, reason: s.rejectionReason })),
           });
-          up((x) => ops.addScene(x, ops.newSceneProposal(newId(), item.id, draft)));
+          up((x) => ops.addScene(x, ops.newSceneProposal(newId(), item.id, draft, item)));
+        } catch {
+          setFailed((f) => ({ ...f, [item.id]: "AI nie przygotowało tej sceny. Spróbuj jeszcze raz." }));
         } finally {
           setGenerating((g) => g.filter((x) => x !== item.id));
         }
@@ -83,7 +89,7 @@ function Editor({ v, profile }: { v: Video; profile: TeacherProfile }) {
       {v.stage === "storyboard" ? (
         <StoryboardStage v={v} profile={profile} up={up} onApprove={approve} />
       ) : (
-        <ScenesStage v={v} up={up} generating={generating} requestScenes={requestScenes} />
+        <ScenesStage v={v} up={up} generating={generating} failed={failed} requestScenes={requestScenes} />
       )}
     </div>
   );
@@ -200,14 +206,7 @@ function StoryboardStage({
       <div className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-4">
         <label className="block text-sm">
           Ile scen?
-          <input
-            type="number"
-            min={2}
-            max={10}
-            className="input max-w-24"
-            value={count}
-            onChange={(e) => setCount(Math.min(10, Math.max(2, Number(e.target.value))))}
-          />
+          <NumberField min={2} max={10} className="input max-w-24" value={count} onChange={(n) => setCount(n ?? count)} />
         </label>
         {confirmReplace ? (
           <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -257,14 +256,18 @@ function ScenesStage({
   v,
   up,
   generating,
+  failed,
   requestScenes,
 }: {
   v: Video;
   up: Up;
   generating: string[];
+  failed: Record<string, string>;
   requestScenes: (items: StoryboardItem[], base: Video) => void;
 }) {
   const s = ops.summary(v);
+  /** Punkty bez sceny, których AI właśnie nie pisze (np. po odświeżeniu strony w trakcie pisania). */
+  const missing = ops.missingScenes(v).filter((o) => !generating.includes(o.id));
 
   return (
     <section className="space-y-4" aria-labelledby="scenes-heading">
@@ -275,6 +278,7 @@ function ScenesStage({
           </h2>
           <p className="text-sm text-muted" data-testid="scenes-summary">
             W filmiku: {s.kept} z {s.storyboard} ({ops.formatDuration(s.duration)}) · czeka na decyzję: {s.pending}
+            {s.stale > 0 && ` · do sprawdzenia: ${s.stale}`}
           </p>
         </div>
         <button className="btn" onClick={() => up(ops.reopenStoryboard)}>
@@ -286,6 +290,18 @@ function ScenesStage({
         Każda scena to krótki kod, który aplikacja zamienia w animację. Obejrzyj scenę (▶), zajrzyj do kodu, a potem
         zaakceptuj ją, popraw kod albo odrzuć z uwagą dla AI.
       </p>
+
+      {missing.length > 0 && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500 bg-card p-4 text-sm"
+          data-testid="missing-bar"
+        >
+          <span>Brakuje scen: {missing.length}.</span>
+          <button className="btn-primary" onClick={() => requestScenes(missing, v)}>
+            Poproś AI o brakujące sceny
+          </button>
+        </div>
+      )}
 
       {v.storyboard.map((item, i) => {
         const scene = ops.currentScene(v, item.id);
@@ -308,6 +324,9 @@ function ScenesStage({
             }}
             onUndo={() => scene && up((x) => ops.undoSceneDecision(x, scene.id))}
             onRevertToAi={() => scene && up((x) => ops.revertSceneToAi(x, scene.id))}
+            stale={!!scene && ops.isStale(scene, item)}
+            onKeep={() => scene && up((x) => ops.keepSceneForItem(x, scene.id))}
+            error={failed[item.id]}
           />
         );
       })}
@@ -326,7 +345,10 @@ type ExportState =
 function ExportPanel({ v }: { v: Video }) {
   const [state, setState] = useState<ExportState>({ status: "idle" });
   const abort = useRef<AbortController | null>(null);
-  const specs = useMemo(() => ops.film(v).map((f) => f.spec), [v]);
+  const parts = useMemo(() => ops.film(v), [v]);
+  const specs = useMemo(() => parts.map((f) => f.spec), [parts]);
+  /** Sceny w filmiku, które powstały do starszej wersji scenariusza. */
+  const staleInFilm = parts.filter((f) => ops.isStale(f.scene, f.item)).length;
   const s = ops.summary(v);
   const left = s.pending + s.missing;
 
@@ -365,6 +387,23 @@ function ExportPanel({ v }: { v: Video }) {
         Długość: {ops.formatDuration(s.duration)}. Obraz 1280×720, 30 klatek na sekundę, na razie bez dźwięku.
         {left > 0 && ` ${left} ${plural(left, "scena bez decyzji nie trafi", "sceny bez decyzji nie trafią", "scen bez decyzji nie trafi")} do filmiku.`}
       </p>
+      {staleInFilm > 0 && (
+        <p className="text-sm text-amber-700">
+          Uwaga: {staleInFilm} {plural(staleInFilm, "scena", "sceny", "scen")} w filmiku{" "}
+          {plural(staleInFilm, "powstała", "powstały", "powstało")} do starszej wersji scenariusza.
+        </p>
+      )}
+      {s.invalid > 0 && (
+        <p className="text-sm text-red-600">
+          {s.invalid}{" "}
+          {plural(
+            s.invalid,
+            "scena ma błędy w kodzie i nie trafi do filmiku.",
+            "sceny mają błędy w kodzie i nie trafią do filmiku.",
+            "scen ma błędy w kodzie i nie trafi do filmiku.",
+          )}
+        </p>
+      )}
       {specs.length > 0 && (
         <div className="max-w-2xl">
           <ScenePlayer scenes={specs} fades poster="first" label={`Cały filmik: ${v.title}`} />

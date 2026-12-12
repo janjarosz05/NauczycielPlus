@@ -91,8 +91,33 @@ export const missingScenes = (v: Video) => v.storyboard.filter((o) => !currentSc
 export const rejectedScenes = (v: Video, itemId: string) =>
   v.scenes.filter((s) => s.itemId === itemId && s.decision === "rejected");
 
-export function newSceneProposal(id: string, itemId: string, draft: SceneDraft): SceneProposal {
-  return { id, itemId, draft, original: draft, decision: "pending", source: "ai" };
+/** Kopia pól punktu scenariusza, które wpływają na scenę (rodzaj, tytuł, cel). */
+const itemDraft = (o: StoryboardDraft): StoryboardDraft => ({ kind: o.kind, title: o.title, goal: o.goal });
+
+/** Nowa propozycja sceny. `forItem` to punkt scenariusza, dla którego AI ją pisze. */
+export function newSceneProposal(
+  id: string,
+  itemId: string,
+  draft: SceneDraft,
+  forItem?: StoryboardDraft,
+): SceneProposal {
+  const scene: SceneProposal = { id, itemId, draft, original: draft, decision: "pending", source: "ai" };
+  return forItem ? { ...scene, forItem: itemDraft(forItem) } : scene;
+}
+
+/** Czy scena powstała do innej wersji punktu scenariusza (zmienił się rodzaj, tytuł albo cel). */
+export function isStale(scene: SceneProposal, item: StoryboardDraft): boolean {
+  const old = scene.forItem;
+  if (!old) return false;
+  return old.kind !== item.kind || old.title.trim() !== item.title.trim() || old.goal.trim() !== item.goal.trim();
+}
+
+/** Nauczyciel zostawia scenę mimo zmian: zapisuje obecny punkt scenariusza. Decyzja się nie zmienia. */
+export function keepSceneForItem(v: Video, sceneId: string): Video {
+  return patchScene(v, sceneId, (s) => {
+    const item = v.storyboard.find((o) => o.id === s.itemId);
+    return item ? { ...s, forItem: itemDraft(item) } : s;
+  });
 }
 
 /** Dodaje propozycję sceny, o ile jej punkt scenariusza nadal istnieje i nie ma już aktualnej sceny. */
@@ -136,12 +161,17 @@ export function film(v: Video): { item: StoryboardItem; scene: SceneProposal; sp
 }
 
 export function summary(v: Video) {
-  const current = v.storyboard.map((o) => currentScene(v, o.id));
+  const pairs = v.storyboard.map((item) => ({ item, scene: currentScene(v, item.id) }));
   return {
     storyboard: v.storyboard.length,
-    kept: current.filter((s) => s && isKeptScene(s)).length,
-    pending: current.filter((s) => s?.decision === "pending").length,
-    missing: current.filter((s) => !s).length,
+    /** Zaakceptowane sceny z poprawnym kodem: dokładnie tyle trafia do filmiku (zob. film). */
+    kept: pairs.filter((p) => p.scene && isKeptScene(p.scene) && isValidCode(p.scene.draft.code)).length,
+    pending: pairs.filter((p) => p.scene?.decision === "pending").length,
+    missing: pairs.filter((p) => !p.scene).length,
+    /** Sceny powstałe do starszej wersji punktu scenariusza. */
+    stale: pairs.filter((p) => p.scene && isStale(p.scene, p.item)).length,
+    /** Sceny z kodem, którego nie da się odczytać. */
+    invalid: pairs.filter((p) => p.scene && !isValidCode(p.scene.draft.code)).length,
     /** Długość filmiku z zaakceptowanych scen, w sekundach. */
     duration: film(v).reduce((sum, f) => sum + f.spec.duration, 0),
   };

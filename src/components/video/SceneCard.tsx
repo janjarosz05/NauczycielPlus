@@ -4,9 +4,21 @@ import { useMemo, useState } from "react";
 import { parseScene } from "@/lib/animation/code";
 import { describeScene, SCENE_KINDS } from "@/lib/animation/scene";
 import { codeNumber } from "@/lib/animation/code";
-import type { SceneDraft, SceneProposal, StoryboardItem } from "@/lib/types";
+import { checkScene, countChecks } from "@/lib/animation/truth";
+import type { SceneDraft, SceneProposal, StoryboardDraft, StoryboardItem } from "@/lib/types";
 import { SceneCodeEditor } from "./SceneCodeEditor";
 import { ScenePlayer } from "./ScenePlayer";
+import { TruthBox } from "./TruthBox";
+
+/** Co zmieniło się w punkcie scenariusza od czasu, gdy AI pisało scenę. */
+function staleChanges(was: StoryboardDraft, now: StoryboardDraft): string {
+  const changes: string[] = [];
+  if (was.title.trim() !== now.title.trim()) changes.push(`tytuł „${was.title.trim()}”`);
+  if (was.kind !== now.kind) changes.push(`rodzaj „${SCENE_KINDS[was.kind].label}”`);
+  const goal = was.goal.trim() !== now.goal.trim();
+  if (!changes.length) return "Zmienił się cel sceny.";
+  return `Było: ${changes.join(", ")}.${goal ? " Zmienił się też cel sceny." : ""}`;
+}
 
 const BADGE = {
   pending: { label: "Czeka na Twoją decyzję", cls: "text-amber-600" },
@@ -27,11 +39,17 @@ interface Props {
   onReject: (reason: string) => void;
   onUndo: () => void;
   onRevertToAi: () => void;
+  /** Scenariusz punktu zmienił się po napisaniu sceny. */
+  stale: boolean;
+  /** Nauczyciel zostawia scenę mimo zmian. */
+  onKeep: () => void;
+  /** Błąd ostatniej próby zlecenia sceny AI. */
+  error?: string;
 }
 
 /** Jedna scena filmiku (dla jednego punktu scenariusza): podgląd, kod i decyzje nauczyciela. */
 export function SceneCard(props: Props) {
-  const { no, item, scene, rejectedCount, generating } = props;
+  const { no, item, scene, rejectedCount, generating, stale, error } = props;
   const [mode, setMode] = useState<"view" | "edit" | "reject">("view");
   const [reason, setReason] = useState("");
   const parsed = useMemo(() => (scene ? parseScene(scene.draft.code) : null), [scene]);
@@ -68,6 +86,7 @@ export function SceneCard(props: Props) {
         <p className="text-sm text-muted">
           Ta scena nie ma jeszcze propozycji{rejectedCount > 0 ? ` (odrzucone propozycje: ${rejectedCount})` : ""}.
         </p>
+        {error && <p className="text-sm text-red-600">{error}</p>}
         <button className="btn" onClick={props.onRequest}>
           Poproś AI o propozycję sceny
         </button>
@@ -77,6 +96,8 @@ export function SceneCard(props: Props) {
 
   const kept = scene.decision === "accepted" || scene.decision === "edited";
   const spec = parsed.ok ? parsed.scene : null;
+  const checks = spec ? checkScene(spec) : [];
+  const problems = countChecks(checks).problem;
 
   if (mode === "edit") {
     return (
@@ -115,17 +136,33 @@ export function SceneCard(props: Props) {
         )}
 
         <div className="min-w-0 space-y-3 text-sm">
+          {stale && scene.forItem && (
+            <div className="space-y-2 rounded-md bg-background p-2 text-amber-700" data-testid="stale-notice">
+              <p>
+                Scenariusz tej sceny zmienił się, odkąd AI ją przygotowało. {staleChanges(scene.forItem, item)}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button className="btn" onClick={props.onKeep}>
+                  Zostaw tę scenę
+                </button>
+                <button className="btn-primary" onClick={() => props.onReject("Scenariusz tej sceny się zmienił.")}>
+                  Poproś AI o nową wersję
+                </button>
+              </div>
+            </div>
+          )}
           {spec && (
             <p className="text-muted">
               Czas: {codeNumber(spec.duration)} s{spec.kind !== item.kind && ` · rodzaj w kodzie: ${SCENE_KINDS[spec.kind].label.toLowerCase()}`}
             </p>
           )}
-          {spec && spec.kind !== item.kind && (
+          {spec && spec.kind !== item.kind && !stale && (
             <p className="rounded-md bg-background p-2 text-amber-700">
               W scenariuszu ta scena to „{SCENE_KINDS[item.kind].label}”. Jeśli chcesz taki rodzaj, odrzuć tę propozycję,
               a AI napisze nową.
             </p>
           )}
+          <TruthBox checks={checks} />
           <details open={!kept} className="rounded-md bg-background p-2">
             <summary className="cursor-pointer text-muted">Kod sceny</summary>
             <pre className="mt-2 max-h-56 overflow-auto whitespace-pre font-mono text-xs leading-5" data-testid="scene-code">
@@ -192,7 +229,7 @@ export function SceneCard(props: Props) {
               ) : (
                 <>
                   <button className="btn" disabled={!spec} onClick={props.onAccept}>
-                    ✓ Akceptuj
+                    {problems > 0 ? "✓ Akceptuj mimo uwag" : "✓ Akceptuj"}
                   </button>
                   <button className="btn" onClick={() => setMode("edit")}>
                     ✎ Edytuj kod

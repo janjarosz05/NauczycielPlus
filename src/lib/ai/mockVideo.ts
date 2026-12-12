@@ -3,7 +3,8 @@
  * Prawdziwy model (krok 4) dostanie te same dane wejściowe i ma oddawać ten sam rodzaj wyniku:
  * scenariusz (lista scen) i kod sceny w języku scen.
  */
-import { printScene } from "../animation/code";
+import { codeNumber, printScene } from "../animation/code";
+import { minDuration } from "../animation/render";
 import { defaultDuration, SCENE_KINDS, type GraphPoint, type SceneContent, type SceneSpec, type Step } from "../animation/scene";
 import type { SceneDraft, StoryboardDraft, TeacherProfile } from "../types";
 import { STYLE_LABELS } from "../types";
@@ -258,16 +259,8 @@ export function mockScene(input: ProposeSceneInput, variant: number): SceneDraft
   const base = content(input, variant, kind);
   const reason = input.rejected?.at(-1)?.reason ?? "";
   const r = plain(reason);
-  let duration = defaultDuration(base);
-  let tweak = "";
   let spec: SceneContent = base;
-  if (/(krot|kroc|szybc|za dlug)/.test(r)) {
-    duration = Math.max(2, Math.round(duration * 0.7 * 2) / 2);
-    tweak = " Skracam scenę.";
-  } else if (/(dluz|wolniej|za szybk)/.test(r)) {
-    duration = Math.min(30, Math.round(duration * 1.3 * 2) / 2);
-    tweak = " Wydłużam scenę.";
-  }
+  let tweak = "";
   if (/(mniej|za duzo|przelad|tlok)/.test(r)) {
     if ((spec.kind === "punkty" && spec.items.length > 1) || (spec.kind === "schemat" && spec.items.length > 2)) {
       spec = { ...spec, items: spec.items.slice(0, -1) };
@@ -276,6 +269,17 @@ export function mockScene(input: ProposeSceneInput, variant: number): SceneDraft
       spec = { ...spec, steps: spec.steps.slice(0, -1) };
       tweak += " Usuwam jeden krok.";
     }
+  }
+  // Czas: nigdy krócej, niż potrzebuje treść (tak samo pilnuje tego parser).
+  const min = minDuration(spec);
+  let duration = Math.max(min, defaultDuration(spec));
+  if (/(krot|kroc|szybc|za dlug)/.test(r)) {
+    const shorter = Math.max(min, Math.round(duration * 0.7 * 2) / 2);
+    tweak += shorter < duration ? " Skracam scenę." : ` Krócej się nie da: ta treść potrzebuje co najmniej ${codeNumber(min)} s.`;
+    duration = shorter;
+  } else if (/(dluz|wolniej|za szybk)/.test(r)) {
+    duration = Math.min(30, Math.round(duration * 1.3 * 2) / 2);
+    tweak += " Wydłużam scenę.";
   }
   const unknownFacts =
     spec.kind === "os-czasu"

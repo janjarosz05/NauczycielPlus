@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { NumberField } from "@/components/NumberField";
 import { TASK_TYPE_LABELS, type TaskDraft, type TaskType } from "@/lib/types";
 
 const ANSWER_HINT: Record<TaskType, string> = {
@@ -85,12 +86,12 @@ export function TaskForm({ initial, allowTypeChange = false, saveLabel, onSave, 
         </label>
         <label className="block text-sm">
           Punkty
-          <input
-            type="number"
+          <NumberField
             min={0}
+            integer={false}
             className="input max-w-24"
             value={d.points}
-            onChange={(e) => set({ points: Math.max(0, Number(e.target.value)) })}
+            onChange={(n) => set({ points: n ?? 0 })}
           />
         </label>
       </div>

@@ -1,21 +1,31 @@
 "use client";
 
 import { createCollection, newId } from "../collection";
-import type { TeacherProfile, Video } from "../types";
+import type { SceneProposal, StoryboardItem, TeacherProfile, Video } from "../types";
 
-const videos = createCollection<Video>("np.videos", (raw) => ({
-  title: "Nowy filmik",
-  subject: "",
-  level: "",
-  topic: "",
-  context: "",
-  stage: "storyboard",
-  createdAt: 0,
-  updatedAt: 0,
-  ...raw,
-  storyboard: Array.isArray(raw.storyboard) ? raw.storyboard : [],
-  scenes: Array.isArray(raw.scenes) ? raw.scenes : [],
-}));
+/** Starsze sceny nie mają `forItem`: uzupełnia go z punktu scenariusza o tym samym id. */
+function withForItem(scene: SceneProposal, storyboard: StoryboardItem[]): SceneProposal {
+  if (scene.forItem) return scene;
+  const item = storyboard.find((o) => o.id === scene.itemId);
+  return item ? { ...scene, forItem: { kind: item.kind, title: item.title, goal: item.goal } } : scene;
+}
+
+const videos = createCollection<Video>("np.videos", (raw) => {
+  const storyboard = Array.isArray(raw.storyboard) ? raw.storyboard : [];
+  return {
+    title: "Nowy filmik",
+    subject: "",
+    level: "",
+    topic: "",
+    context: "",
+    stage: "storyboard",
+    createdAt: 0,
+    updatedAt: 0,
+    ...raw,
+    storyboard,
+    scenes: Array.isArray(raw.scenes) ? raw.scenes.map((s) => withForItem(s, storyboard)) : [],
+  };
+});
 
 export const useVideos = () => videos.useAll();
 export const useVideo = (id: string) => videos.useOne(id);

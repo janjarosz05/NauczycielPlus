@@ -3,8 +3,10 @@
 import { useId, useMemo, useState } from "react";
 import { parseScene } from "@/lib/animation/code";
 import { describeScene, type SceneSpec } from "@/lib/animation/scene";
+import { checkScene } from "@/lib/animation/truth";
 import { CodeHelp } from "./CodeHelp";
 import { ScenePlayer } from "./ScenePlayer";
+import { TruthBox } from "./TruthBox";
 
 interface Props {
   initial: string;
@@ -54,7 +56,12 @@ export function SceneCodeEditor({ initial, saveLabel, onSave, onCancel }: Props)
             />
           </div>
           {parsed.ok ? (
-            <p className="text-sm text-accent">✓ Kod jest poprawny. Podgląd obok zmienia się razem z kodem.</p>
+            <>
+              <p className="text-sm text-accent">✓ Kod jest poprawny. Podgląd obok zmienia się razem z kodem.</p>
+              <div className="text-sm">
+                <TruthBox checks={checkScene(parsed.scene)} />
+              </div>
+            </>
           ) : (
             <ul className="space-y-1 text-sm text-red-600" aria-live="polite" data-testid="code-errors">
               {parsed.errors.map((e, i) => (

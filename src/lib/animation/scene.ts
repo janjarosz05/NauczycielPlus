@@ -197,7 +197,7 @@ export const SCENE_KIND_LIST = Object.values(SCENE_KINDS);
 /** Polecenia wspólne dla wszystkich scen (ściąga). */
 export const COMMON_HELP: [string, string][] = [
   ["rodzaj: …", SCENE_KIND_LIST.map((k) => k.code).join(", ")],
-  ["czas: 8", `czas sceny w sekundach (${LIMITS.minDuration}–${LIMITS.maxDuration})`],
+  ["czas: 8", `czas sceny w sekundach (najwyżej ${LIMITS.maxDuration}; jeśli treść potrzebuje więcej, edytor to wskaże)`],
   ["napis: …", "napis na dole ekranu (opcjonalnie)"],
   ["# …", "komentarz: silnik go pomija"],
 ];

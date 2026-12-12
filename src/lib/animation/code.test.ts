@@ -79,3 +79,36 @@ describe("język scen", () => {
     expect(errors("rodzaj: os czasu\n- 966 Chrzest\n- 1025 | Koronacja")[0].message).toMatch(/datę i wydarzenie/);
   });
 });
+
+describe("język scen: scena musi się udać, zanim trafi do nauczyciela", () => {
+  const words = (n: number) => "słowo ".repeat(Math.ceil(n / 6)).slice(0, n).trim().padEnd(n, "a");
+
+  it("długie odpowiedzi w quizie mieszczą się w całości, a za długie parser odrzuca", () => {
+    const quiz = (len: number) =>
+      `rodzaj: pytanie\npytanie: ${words(160)}\n${["A", "B", "C", "D"].map(() => `- ${words(len)}`).join("\n")}\nodpowiedź: B\nnapis: ${words(150)}`;
+    expect(ok(quiz(80)).kind).toBe("pytanie");
+    expect(errors(quiz(85))[0].message).toBe("Za długi tekst (85 znaków, najwyżej 80).");
+  });
+
+  it("za krótki czas: parser podaje minimum i mówi dlaczego", () => {
+    expect(errors("rodzaj: pytanie\nczas: 4\npytanie: Ile to 2 + 2?\n- 3\n- 4\nodpowiedź: B")).toEqual([
+      {
+        line: 2,
+        message:
+          "Za krótki czas: ta scena potrzebuje co najmniej 6 s, żeby uczniowie zdążyli pomyśleć i zobaczyć poprawną odpowiedź.",
+      },
+    ]);
+    // Bez polecenia „czas” scena dostaje co najmniej tyle, ile potrzebuje.
+    expect(ok("rodzaj: wykres\nfunkcja: x\npunkt: 0; 0\npunkt: 1; 1\npunkt: 2; 2\npunkt: 3; 3\npunkt: 4; 4\npunkt: 5; 5").duration).toBeGreaterThanOrEqual(6.5);
+  });
+
+  it("za dużo tekstu w scenie: parser wskazuje element i prosi o skrócenie", () => {
+    const heavy =
+      `rodzaj: kroki\ntytuł: ${words(80)}\n` +
+      Array.from({ length: 6 }, () => `- ${words(40)} | ${words(60)}`).join("\n") +
+      `\nnapis: ${words(150)}`;
+    const [e] = errors(heavy);
+    expect(e.message).toMatch(/tekst wychodzi poza kadr, bo w scenie jest za dużo tekstu/);
+    expect(e.line).toBeGreaterThan(2);
+  });
+});

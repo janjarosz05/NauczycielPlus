@@ -10,8 +10,10 @@
  *
  * To NIE jest program do wykonania, tylko opis sceny. Parser sprawdza każdą linię
  * i zwraca błędy po polsku z numerem linii, więc do silnika trafia wyłącznie poprawna scena.
+ * Sprawdza też, czy scena się uda: czy tekst zmieści się w kadrze i czy czas wystarczy na całą treść.
  */
 import { parseExpr } from "./expr";
+import { approxMeasure, layoutProblems, minDuration, safeMeasure, type LayoutProblem, type Measure } from "./render";
 import {
   defaultDuration,
   LETTERS,
@@ -124,8 +126,8 @@ const MAX = {
   note: 60,
   date: 24,
   event: 90,
-  question: 200,
-  option: 90,
+  question: 160,
+  option: 80,
   pointLabel: 40,
 };
 
@@ -178,8 +180,72 @@ interface Line {
   line: number;
 }
 
-/** Czyta kod sceny. Zwraca scenę albo listę błędów (wszystkich naraz, żeby poprawić je za jednym razem). */
+/** Po co scenie jej najkrótszy czas: dopisek do błędu „za krótki czas”. */
+const WHY_MIN: Record<SceneKind, string> = {
+  plansza: "żeby tytuł zdążył się pojawić i chwilę zostać na ekranie",
+  punkty: "żeby wszystkie punkty zdążyły się pojawić i chwilę zostać na ekranie",
+  kroki: "żeby wszystkie kroki zdążyły się pojawić i chwilę zostać na ekranie",
+  wykres: "żeby zdążył narysować się wykres i pojawić wszystkie punkty",
+  schemat: "żeby wszystkie etapy zdążyły się pojawić i chwilę zostać na ekranie",
+  "os-czasu": "żeby wszystkie wydarzenia zdążyły się pojawić i chwilę zostać na ekranie",
+  pytanie: "żeby uczniowie zdążyli pomyśleć i zobaczyć poprawną odpowiedź",
+};
+
+/** Nazwa elementu treści w komunikacie, np. „Odpowiedź C” albo „Krok 2”. */
+function refName(kind: SceneKind, ref: string): string {
+  const [name, idx] = ref.split(":");
+  const no = Number(idx) + 1;
+  switch (name) {
+    case "title":
+      return kind === "wykres" ? "Tytuł wykresu" : "Tytuł";
+    case "subtitle":
+      return "Podtytuł";
+    case "caption":
+      return "Napis na dole";
+    case "question":
+      return "Treść pytania";
+    case "option":
+      return `Odpowiedź ${LETTERS[no - 1]}`;
+    case "item":
+      return kind === "schemat" ? `Etap ${no}` : `Punkt ${no}`;
+    case "step":
+      return `Krok ${no}`;
+    case "note":
+      return `Komentarz do kroku ${no}`;
+    case "date":
+      return `Data ${no}. wydarzenia`;
+    case "event":
+      return `Opis ${no}. wydarzenia`;
+    case "point":
+      return `Opis ${no}. punktu`;
+    default:
+      return "Tekst";
+  }
+}
+
+function layoutMessage(kind: SceneKind, p: LayoutProblem): string {
+  const what = refName(kind, p.ref);
+  return p.kind === "cut"
+    ? `${what}: tekst nie mieści się w kadrze i zostałby ucięty „…”. Skróć go.`
+    : `${what}: tekst wychodzi poza kadr, bo w scenie jest za dużo tekstu. Skróć teksty albo usuń część treści.`;
+}
+
+const cache = new Map<string, ParseResult>();
+
+/**
+ * Czyta kod sceny. Zwraca scenę albo listę błędów (wszystkich naraz, żeby poprawić je za jednym razem).
+ * Wynik zależy tylko od kodu, więc pamiętamy ostatnie odpowiedzi (podgląd woła parser przy każdym klawiszu).
+ */
 export function parseScene(code: string): ParseResult {
+  const hit = cache.get(code);
+  if (hit) return hit;
+  const result = parseUncached(code);
+  if (cache.size >= 300) cache.clear();
+  cache.set(code, result);
+  return result;
+}
+
+function parseUncached(code: string): ParseResult {
   if (code.length > MAX.code) {
     return { ok: false, errors: [{ line: 0, message: `Kod sceny jest za długi (najwyżej ${MAX.code} znaków).` }] };
   }
@@ -416,10 +482,53 @@ export function parseScene(code: string): ParseResult {
 
   // Najpierw błędy w konkretnych liniach (po kolei), na końcu ogólne braki.
   const order = (e: CodeError) => (e.line === 0 ? Infinity : e.line);
-  if (errors.length) return { ok: false, errors: errors.sort((a, b) => order(a) - order(b)) };
+  const failed = (): ParseResult => ({ ok: false, errors: errors.sort((a, b) => order(a) - order(b)) });
+  if (errors.length) return failed();
+
+  // Scena jest poprawnie zapisana. Teraz: czy się uda? Czas musi wystarczyć na całą treść…
   const withCaption = { ...scene, caption } as SceneSpec;
-  return { ok: true, scene: { ...withCaption, duration: duration ?? defaultDuration(withCaption) } };
+  const min = minDuration(withCaption);
+  if (czas && duration !== undefined && duration < min) {
+    err(czas.line, `Za krótki czas: ta scena potrzebuje co najmniej ${codeNumber(min)} s, ${WHY_MIN[kind]}.`);
+  }
+  const spec = { ...withCaption, duration: duration ?? Math.max(defaultDuration(withCaption), min) } as SceneSpec;
+
+  // …a każdy tekst musi zmieścić się w kadrze (sprawdzamy ostrożną miarą, szerszą od zwykłych czcionek).
+  const lineOf = (ref: string): number => {
+    const [name, idx] = ref.split(":");
+    const i = Number(idx);
+    switch (name) {
+      case "title":
+        return fields.get("tytul")?.line ?? fields.get("funkcja")?.line ?? 0;
+      case "subtitle":
+        return fields.get("podtytul")?.line ?? 0;
+      case "caption":
+        return fields.get("napis")?.line ?? 0;
+      case "question":
+        return fields.get("pytanie")?.line ?? 0;
+      case "point":
+        return points[i]?.line ?? 0;
+      default:
+        return items[i]?.line ?? 0;
+    }
+  };
+  if (!errors.length) {
+    // Sprawdzamy kilkoma szerokościami czcionki naraz. Szeroka może uciąć tekst, a wąska powiększa tytuł,
+    // który wtedy zabiera miejsce treści. Scena przechodzi tylko, gdy mieści się przy każdej z nich.
+    const byRef = new Map<string, LayoutProblem>();
+    for (const m of CHECK_MEASURES)
+      for (const p of layoutProblems(spec, m)) if (!byRef.has(p.ref) || p.kind === "cut") byRef.set(p.ref, p);
+    const problems = [...byRef.values()];
+    // Wszystkie ucięte teksty po kolei, a nadmiar treści raz (zwykle dotyczy kilku ostatnich elementów naraz).
+    const overflow = problems.find((p) => p.kind === "overflow");
+    for (const p of problems) if (p.kind === "cut" || p === overflow) err(lineOf(p.ref), layoutMessage(kind, p));
+  }
+  if (errors.length) return failed();
+  return { ok: true, scene: spec };
 }
+
+/** Szerokości czcionki, przy których scena musi się zmieścić: węższa, zwykła i szersza od przeciętnej. */
+const CHECK_MEASURES: Measure[] = [(t, size, w) => approxMeasure(t, size, w) * 0.9, approxMeasure, safeMeasure];
 
 /** Liczba w kodzie sceny: polski przecinek, bez zbędnych zer. */
 export const codeNumber = (n: number) => String(Math.round(n * 1000) / 1000).replace(".", ",");
