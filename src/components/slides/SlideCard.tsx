@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AiError } from "@/components/AiError";
 import type { OutlineItem, SlideDraft, SlideProposal } from "@/lib/types";
 import { SlideForm } from "./SlideForm";
 import { SlidePreview } from "./SlidePreview";
@@ -18,6 +19,8 @@ interface Props {
   slide?: SlideProposal;
   rejectedCount: number;
   generating: boolean;
+  /** Komunikat, gdy ostatnia prośba do AI o ten slajd się nie udała. */
+  error?: string;
   onRequest: () => void;
   onAccept: () => void;
   onSaveEdit: (draft: SlideDraft) => void;
@@ -28,7 +31,7 @@ interface Props {
 
 /** Jeden slajd (dla jednego punktu konspektu) i decyzje nauczyciela. */
 export function SlideCard(props: Props) {
-  const { no, item, slide, rejectedCount, generating } = props;
+  const { no, item, slide, rejectedCount, generating, error } = props;
   const [mode, setMode] = useState<"view" | "edit" | "reject">("view");
   const [reason, setReason] = useState("");
 
@@ -62,9 +65,13 @@ export function SlideCard(props: Props) {
         <p className="text-sm text-muted">
           Ten punkt nie ma jeszcze slajdu{rejectedCount > 0 ? ` (odrzucone propozycje: ${rejectedCount})` : ""}.
         </p>
-        <button className="btn" onClick={props.onRequest}>
-          Poproś AI o propozycję slajdu
-        </button>
+        {error ? (
+          <AiError message={error} onRetry={props.onRequest} />
+        ) : (
+          <button className="btn" onClick={props.onRequest}>
+            Poproś AI o propozycję slajdu
+          </button>
+        )}
       </div>
     );
   }

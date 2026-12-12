@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { AiError } from "@/components/AiError";
 import { parseScene } from "@/lib/animation/code";
 import { describeScene, SCENE_KINDS } from "@/lib/animation/scene";
 import { codeNumber } from "@/lib/animation/code";
@@ -86,10 +87,13 @@ export function SceneCard(props: Props) {
         <p className="text-sm text-muted">
           Ta scena nie ma jeszcze propozycji{rejectedCount > 0 ? ` (odrzucone propozycje: ${rejectedCount})` : ""}.
         </p>
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <button className="btn" onClick={props.onRequest}>
-          Poproś AI o propozycję sceny
-        </button>
+        {error ? (
+          <AiError message={error} onRetry={props.onRequest} />
+        ) : (
+          <button className="btn" onClick={props.onRequest}>
+            Poproś AI o propozycję sceny
+          </button>
+        )}
       </div>
     );
   }
