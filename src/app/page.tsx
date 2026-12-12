@@ -15,7 +15,7 @@ export default function Home() {
       </h1>
       <p className="text-muted">
         Zasada jest jedna: <strong className="text-foreground">AI proponuje, Ty decydujesz.</strong>{" "}
-        Każde zadanie i każdy slajd przechodzi przez Twoje ręce: akceptujesz, poprawiasz albo odrzucasz.
+        Każde zadanie, slajd i scena filmiku przechodzi przez Twoje ręce: akceptujesz, poprawiasz albo odrzucasz.
       </p>
 
       {!configured && (
@@ -25,7 +25,7 @@ export default function Home() {
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-3">
         <Link href="/klasowki" className="rounded-lg border border-border bg-card p-4 hover:border-accent">
           <div className="font-medium">Klasówki</div>
           <div className="text-sm text-muted">AI proponuje zadania, Ty wybierasz. Eksport do PDF i Worda.</div>
@@ -33,6 +33,10 @@ export default function Home() {
         <Link href="/prezentacje" className="rounded-lg border border-border bg-card p-4 hover:border-accent">
           <div className="font-medium">Prezentacje</div>
           <div className="text-sm text-muted">Najpierw konspekt, potem slajdy. Eksport do PowerPointa.</div>
+        </Link>
+        <Link href="/filmiki" className="rounded-lg border border-border bg-card p-4 hover:border-accent">
+          <div className="font-medium">Filmiki</div>
+          <div className="text-sm text-muted">Scenariusz, potem sceny animowane kodem. Zapis do MP4.</div>
         </Link>
       </div>
 

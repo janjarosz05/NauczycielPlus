@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
+import { NumberField } from "@/components/NumberField";
 import { OutlineEditor } from "@/components/slides/OutlineEditor";
 import { SlideCard } from "@/components/slides/SlideCard";
 import { SlidePreview } from "@/components/slides/SlidePreview";
@@ -199,13 +200,12 @@ function OutlineStage({
       <div className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-4">
         <label className="block text-sm">
           Ile slajdów z treścią?
-          <input
-            type="number"
+          <NumberField
             min={1}
             max={15}
             className="input max-w-24"
             value={count}
-            onChange={(e) => setCount(Math.min(15, Math.max(1, Number(e.target.value))))}
+            onChange={(n) => setCount(n ?? count)}
           />
         </label>
         {confirmReplace ? (

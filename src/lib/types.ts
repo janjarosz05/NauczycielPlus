@@ -1,6 +1,8 @@
 // Wspólne typy aplikacji. Wszystko, co proponuje AI, jest "propozycją",
 // o której losie decyduje nauczyciel.
 
+import type { SceneKind } from "./animation/scene";
+
 export type TaskType =
   | "zamkniete"
   | "otwarte"
@@ -128,6 +130,53 @@ export interface Presentation {
   outline: OutlineItem[];
   /** Wszystkie propozycje slajdów, także odrzucone (historia decyzji). */
   slides: SlideProposal[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** Scena w scenariuszu filmiku, tak jak ją proponuje AI: co ma pokazać i po co. */
+export interface StoryboardDraft {
+  kind: SceneKind;
+  title: string;
+  /** Co uczeń ma zrozumieć po tej scenie. */
+  goal: string;
+}
+
+/** Punkt scenariusza filmiku. Nauczyciel układa scenariusz, zanim AI napisze kod scen. */
+export interface StoryboardItem extends StoryboardDraft {
+  id: string;
+  source: Source;
+  /** Tytuł i rodzaj od AI, żeby było widać, co zmienił nauczyciel. */
+  aiTitle?: string;
+  aiKind?: SceneKind;
+}
+
+/** Scena zaproponowana przez AI: kod w języku scen (zob. lib/animation/code.ts) i uzasadnienie. */
+export interface SceneDraft {
+  code: string;
+  rationale: string;
+}
+
+/** Propozycja sceny przypisana do punktu scenariusza. */
+export interface SceneProposal extends Proposal<SceneDraft> {
+  itemId: string;
+  /** Punkt scenariusza taki, jaki był, gdy AI pisało tę scenę. Brak pola: stare dane, bez sprawdzenia. */
+  forItem?: StoryboardDraft;
+}
+
+/** Filmik animowany kodem, zapisany w przeglądarce nauczyciela. */
+export interface Video {
+  id: string;
+  title: string;
+  subject: string;
+  level: string;
+  topic: string;
+  context: string;
+  /** Etap pracy: najpierw scenariusz, a po jego zatwierdzeniu sceny. */
+  stage: "storyboard" | "scenes";
+  storyboard: StoryboardItem[];
+  /** Wszystkie propozycje scen, także odrzucone (historia decyzji). */
+  scenes: SceneProposal[];
   createdAt: number;
   updatedAt: number;
 }

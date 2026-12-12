@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
+import { NumberField } from "@/components/NumberField";
 import { ExamItemCard } from "@/components/tasks/ExamItemCard";
 import { InboxCard } from "@/components/tasks/InboxCard";
 import { TaskForm } from "@/components/tasks/TaskForm";
@@ -138,14 +139,12 @@ function SheetSettings({ exam, up }: { exam: Exam; up: Up }) {
         </label>
         <label className="block text-sm">
           Czas (min)
-          <input
-            type="number"
+          <NumberField
             min={0}
+            allowEmpty
             className="input"
-            value={exam.durationMin ?? ""}
-            onChange={(e) =>
-              up((x) => ({ ...x, durationMin: e.target.value === "" ? null : Math.max(0, Number(e.target.value)) }))
-            }
+            value={exam.durationMin}
+            onChange={(n) => up((x) => ({ ...x, durationMin: n }))}
           />
         </label>
       </div>
@@ -205,13 +204,12 @@ function Generator({ exam, profile, up }: { exam: Exam; profile: TeacherProfile;
       </label>
       <label className="block text-sm">
         Ile propozycji?
-        <input
-          type="number"
+        <NumberField
           min={1}
           max={20}
           className="input max-w-24"
           value={count}
-          onChange={(e) => setCount(Math.min(20, Math.max(1, Number(e.target.value))))}
+          onChange={(n) => setCount(n ?? count)}
         />
       </label>
       <fieldset className="space-y-1">

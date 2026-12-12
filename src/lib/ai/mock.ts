@@ -1,5 +1,6 @@
 import type { OutlineDraft, SlideDraft, TaskDraft, TaskType, TeacherProfile } from "../types";
 import { STYLE_LABELS } from "../types";
+import { mockScene, mockStoryboard } from "./mockVideo";
 import type { AIProvider, ProposeOutlineInput, ProposeSlideInput, ProposeTasksInput } from "./provider";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -120,5 +121,16 @@ export const mockProvider: AIProvider = {
         `Przykładowa treść (udawane AI). Slajd ${index + 1} z ${outline.length}, ${profileNote(profile)}.` +
         (lastReason ? ` Uwzględniam Twoją uwagę: „${lastReason}”.` : ""),
     } satisfies SlideDraft;
+  },
+
+  async proposeStoryboard(input) {
+    await wait(500);
+    return mockStoryboard(input);
+  },
+
+  async proposeScene(input) {
+    await wait(400 + input.index * 80);
+    counter += 1;
+    return mockScene(input, (input.rejected?.length ?? 0) + counter);
   },
 };
