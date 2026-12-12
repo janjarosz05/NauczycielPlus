@@ -107,12 +107,13 @@ describe("silnik animacji", () => {
 
   it("w całym filmiku wybiera właściwą scenę i robi przejście przez tło", () => {
     const film = [ALL[0], ALL[1]];
+    const first = ALL[0].duration;
     expect(sceneAt(film, 0)).toEqual({ index: 0, local: 0 });
-    expect(sceneAt(film, 4.5)).toEqual({ index: 1, local: 0.5 });
+    expect(sceneAt(film, first + 0.5)).toEqual({ index: 1, local: 0.5 });
     expect(sceneAt(film, 999).index).toBe(1);
     const mid = renderFrame(film, 2, approxMeasure);
     expect(mid).toEqual(renderScene(ALL[0], 2, approxMeasure));
-    const fading = renderFrame(film, 3.9, approxMeasure);
+    const fading = renderFrame(film, first - 0.1, approxMeasure);
     expect(Math.max(...fading.slice(1).map((o) => o.alpha ?? 1))).toBeLessThan(1);
   });
 });

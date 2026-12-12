@@ -4,6 +4,7 @@
  * scenariusz (lista scen) i kod sceny w języku scen.
  */
 import { codeNumber, printScene } from "../animation/code";
+import { minReadingDuration } from "../animation/reading";
 import { minDuration } from "../animation/render";
 import { defaultDuration, SCENE_KINDS, type GraphPoint, type SceneContent, type SceneSpec, type Step } from "../animation/scene";
 import type { SceneDraft, StoryboardDraft, TeacherProfile } from "../types";
@@ -271,12 +272,17 @@ export function mockScene(input: ProposeSceneInput, variant: number): SceneDraft
       tweak += " Usuwam jeden krok.";
     }
   }
-  // Czas: nigdy krócej, niż potrzebuje treść (tak samo pilnuje tego parser).
+  // Czas: nigdy krócej, niż potrzebuje animacja (tak samo pilnuje tego parser), a czas domyślny
+  // dobrany jest do liczby słów. Skracając, udawane AI nie schodzi poniżej tempa, przy którym edytor ostrzega.
   const min = minDuration(spec);
   let duration = Math.max(min, defaultDuration(spec));
   if (/(krot|kroc|szybc|za dlug)/.test(r)) {
-    const shorter = Math.max(min, Math.round(duration * 0.7 * 2) / 2);
-    tweak += shorter < duration ? " Skracam scenę." : ` Krócej się nie da: ta treść potrzebuje co najmniej ${codeNumber(min)} s.`;
+    const floor = Math.max(min, minReadingDuration(spec));
+    const shorter = Math.min(duration, Math.max(floor, Math.round(duration * 0.7 * 2) / 2));
+    tweak +=
+      shorter < duration
+        ? " Skracam scenę."
+        : ` Krócej się nie da, żeby uczniowie zdążyli przeczytać: ta treść potrzebuje co najmniej ${codeNumber(floor)} s. Możesz skrócić tekst albo sam zmienić czas w kodzie.`;
     duration = shorter;
   } else if (/(dluz|wolniej|za szybk)/.test(r)) {
     duration = Math.min(30, Math.round(duration * 1.3 * 2) / 2);

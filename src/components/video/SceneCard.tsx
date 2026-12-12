@@ -5,9 +5,11 @@ import { AiError } from "@/components/AiError";
 import { parseScene } from "@/lib/animation/code";
 import { describeScene, SCENE_KINDS } from "@/lib/animation/scene";
 import { codeNumber } from "@/lib/animation/code";
+import { readingTempo, tempoText } from "@/lib/animation/reading";
 import { checkScene, countChecks } from "@/lib/animation/truth";
 import type { SceneDraft, SceneProposal, StoryboardDraft, StoryboardItem } from "@/lib/types";
 import { SceneCodeEditor } from "./SceneCodeEditor";
+import { ReadingTempo } from "./ReadingTempo";
 import { ScenePlayer } from "./ScenePlayer";
 import { TruthBox } from "@/components/TruthBox";
 
@@ -101,7 +103,9 @@ export function SceneCard(props: Props) {
   const kept = scene.decision === "accepted" || scene.decision === "edited";
   const spec = parsed.ok ? parsed.scene : null;
   const checks = spec ? checkScene(spec) : [];
-  const problems = countChecks(checks).problem;
+  const tempo = spec ? readingTempo(spec) : null;
+  // Uwagi strażnika i za szybkie tempo czytania niczego nie blokują, ale przycisk mówi wprost, że akceptujesz mimo nich.
+  const notes = countChecks(checks).problem + (tempo?.tooFast ? 1 : 0);
 
   if (mode === "edit") {
     return (
@@ -157,9 +161,11 @@ export function SceneCard(props: Props) {
           )}
           {spec && (
             <p className="text-muted">
-              Czas: {codeNumber(spec.duration)} s{spec.kind !== item.kind && ` · rodzaj w kodzie: ${SCENE_KINDS[spec.kind].label.toLowerCase()}`}
+              Czas: {codeNumber(spec.duration)} s{tempo && !tempo.tooFast && ` · tempo czytania: ${tempoText(tempo.perSecond)}`}
+              {spec.kind !== item.kind && ` · rodzaj w kodzie: ${SCENE_KINDS[spec.kind].label.toLowerCase()}`}
             </p>
           )}
+          {spec && <ReadingTempo scene={spec} />}
           {spec && spec.kind !== item.kind && !stale && (
             <p className="rounded-md bg-background p-2 text-amber-700">
               W scenariuszu ta scena to „{SCENE_KINDS[item.kind].label}”. Jeśli chcesz taki rodzaj, odrzuć tę propozycję,
@@ -233,7 +239,7 @@ export function SceneCard(props: Props) {
               ) : (
                 <>
                   <button className="btn" disabled={!spec} onClick={props.onAccept}>
-                    {problems > 0 ? "✓ Akceptuj mimo uwag" : "✓ Akceptuj"}
+                    {notes > 0 ? "✓ Akceptuj mimo uwag" : "✓ Akceptuj"}
                   </button>
                   <button className="btn" onClick={() => setMode("edit")}>
                     ✎ Edytuj kod

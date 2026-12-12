@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseScene } from "../animation/code";
+import { READING, readingTempo } from "../animation/reading";
 import { DEFAULT_PROFILE } from "../profile";
 import { mockScene, mockStoryboard } from "./mockVideo";
 
@@ -34,6 +35,27 @@ describe("udawane AI dla filmików", () => {
             const parsed = parseScene(draft.code);
             expect(parsed.ok, `${topic} / ${item.kind} / ${variant} / ${reason}\n${draft.code}\n${JSON.stringify(parsed)}`).toBe(true);
             if (parsed.ok) expect(parsed.scene.kind).toBe(item.kind);
+          }
+        }
+      });
+    }
+  });
+
+  it("daje uczniom czas na przeczytanie: najwyżej 2 słowa na sekundę, a po prośbie o krótszą scenę najwyżej 2,5", () => {
+    for (const [subject, topic] of TOPICS) {
+      const profile = { ...DEFAULT_PROFILE, subject };
+      const storyboard = mockStoryboard({ topic, count: 10, profile });
+      storyboard.forEach((item, index) => {
+        for (const variant of [0, 1, 2, 3]) {
+          for (const reason of ["", "za długie, krócej"]) {
+            const draft = mockScene(
+              { topic, item, storyboard, index, profile, rejected: reason ? [{ draft: { code: "", rationale: "" }, reason }] : [] },
+              variant,
+            );
+            const parsed = parseScene(draft.code);
+            if (!parsed.ok) throw new Error(draft.code);
+            const limit = reason ? READING.max : READING.comfortable;
+            expect(readingTempo(parsed.scene).perSecond, `${topic} / ${item.kind} / ${variant} / ${reason}\n${draft.code}`).toBeLessThanOrEqual(limit + 1e-9);
           }
         }
       });

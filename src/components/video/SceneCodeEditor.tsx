@@ -5,6 +5,7 @@ import { parseScene } from "@/lib/animation/code";
 import { describeScene, type SceneSpec } from "@/lib/animation/scene";
 import { checkScene } from "@/lib/animation/truth";
 import { CodeHelp } from "./CodeHelp";
+import { ReadingTempo } from "./ReadingTempo";
 import { ScenePlayer } from "./ScenePlayer";
 import { TruthBox } from "@/components/TruthBox";
 
@@ -58,7 +59,8 @@ export function SceneCodeEditor({ initial, saveLabel, onSave, onCancel }: Props)
           {parsed.ok ? (
             <>
               <p className="text-sm text-accent">✓ Kod jest poprawny. Podgląd obok zmienia się razem z kodem.</p>
-              <div className="text-sm">
+              <div className="space-y-2 text-sm">
+                <ReadingTempo scene={parsed.scene} showOk />
                 <TruthBox checks={checkScene(parsed.scene)} />
               </div>
             </>
