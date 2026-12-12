@@ -135,7 +135,7 @@ describe("strażnik pytania: pytania bez rachunku", () => {
       {
         status: "unverified",
         ref: "answer",
-        message: "Strażnik nie sprawdzi, czy odpowiedź A jest poprawna (to nie jest rachunek). Sprawdź to sam.",
+        message: "Strażnik nie sprawdzi, czy odpowiedź A jest poprawna (to nie jest rachunek). Sprawdź to samodzielnie.",
       },
     ]);
   });

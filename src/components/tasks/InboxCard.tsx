@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { TruthBox } from "@/components/TruthBox";
+import { countChecks } from "@/lib/animation/truth";
+import { checkTask } from "@/lib/exams/guard";
 import type { Item } from "@/lib/exams/ops";
 import { TASK_TYPE_LABELS, type TaskDraft } from "@/lib/types";
 import { TaskForm } from "./TaskForm";
@@ -18,6 +21,8 @@ export function InboxCard({ item, onAccept, onSaveEdit, onReject }: Props) {
   const [mode, setMode] = useState<"view" | "edit" | "reject">("view");
   const [reason, setReason] = useState("");
   const { draft } = item;
+  const checks = checkTask(draft);
+  const problems = countChecks(checks).problem;
 
   return (
     <div className="space-y-3 rounded-lg border border-border bg-card p-4" data-testid="inbox-card">
@@ -41,6 +46,7 @@ export function InboxCard({ item, onAccept, onSaveEdit, onReject }: Props) {
       ) : (
         <>
           <TaskView draft={draft} />
+          <TruthBox checks={checks} />
           {draft.rationale && (
             <details className="text-sm text-muted">
               <summary className="cursor-pointer">Dlaczego AI to proponuje?</summary>
@@ -79,7 +85,7 @@ export function InboxCard({ item, onAccept, onSaveEdit, onReject }: Props) {
       {mode === "view" && (
         <div className="flex flex-wrap gap-2">
           <button className="btn" onClick={onAccept}>
-            ✓ Akceptuj
+            {problems > 0 ? "✓ Akceptuj mimo uwag" : "✓ Akceptuj"}
           </button>
           <button className="btn" onClick={() => setMode("edit")}>
             ✎ Edytuj

@@ -9,7 +9,7 @@ import { checkScene, countChecks } from "@/lib/animation/truth";
 import type { SceneDraft, SceneProposal, StoryboardDraft, StoryboardItem } from "@/lib/types";
 import { SceneCodeEditor } from "./SceneCodeEditor";
 import { ScenePlayer } from "./ScenePlayer";
-import { TruthBox } from "./TruthBox";
+import { TruthBox } from "@/components/TruthBox";
 
 /** Co zmieniło się w punkcie scenariusza od czasu, gdy AI pisało scenę. */
 function staleChanges(was: StoryboardDraft, now: StoryboardDraft): string {

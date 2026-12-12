@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { NumberField } from "@/components/NumberField";
+import { TruthBox } from "@/components/TruthBox";
+import { checkTask } from "@/lib/exams/guard";
 import { TASK_TYPE_LABELS, type TaskDraft, type TaskType } from "@/lib/types";
 
 const ANSWER_HINT: Record<TaskType, string> = {
@@ -95,6 +97,7 @@ export function TaskForm({ initial, allowTypeChange = false, saveLabel, onSave, 
           />
         </label>
       </div>
+      <TruthBox checks={checkTask(d)} />
       <div className="flex gap-2">
         <button type="submit" className="btn-primary">
           {saveLabel}

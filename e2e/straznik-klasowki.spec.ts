@@ -1,0 +1,31 @@
+import { expect, test } from "@playwright/test";
+
+/** Strażnik liczy rachunki w kluczu klasówki na żywo, a zły klucz zostaje widoczny także po zapisaniu. */
+test("strażnik klucza w zadaniu zamkniętym", async ({ page }) => {
+  await page.goto("/klasowki");
+  await page.getByRole("button", { name: "+ Nowa klasówka" }).click();
+  await page.waitForURL(/\/klasowki\/.+/);
+
+  await page.getByRole("button", { name: "+ Dodaj własne zadanie" }).click();
+  await page.getByLabel("Typ zadania").selectOption("zamkniete");
+  await page.getByLabel("Treść zadania").fill("Ile to 3 · 4 + 2?");
+  for (const [letter, text] of [["A", "12"], ["B", "14"], ["C", "20"], ["D", "18"]]) {
+    await page.getByLabel(`Odpowiedź ${letter}`).fill(text);
+  }
+  const key = page.getByLabel("Odpowiedź / klucz");
+  const guard = page.getByTestId("truth-box");
+
+  await key.fill("A");
+  await expect(guard).toContainText(
+    "Zaznaczona odpowiedź A (12) jest błędna: 3 · 4 + 2 = 14, czyli poprawna jest odpowiedź B.",
+  );
+  await key.fill("B");
+  await expect(guard).toContainText("sprawdzone: 1");
+  await expect(guard).not.toContainText("✗");
+
+  // Zapisany zły klucz: strażnik zostaje przy zadaniu w klasówce.
+  await key.fill("C");
+  await page.getByRole("button", { name: "Dodaj do klasówki" }).click();
+  const item = page.getByTestId("exam-item");
+  await expect(item.getByTestId("truth-box")).toContainText("Zaznaczona odpowiedź C (20) jest błędna");
+});

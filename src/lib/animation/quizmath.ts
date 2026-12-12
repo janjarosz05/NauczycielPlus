@@ -46,7 +46,7 @@ function sameOption(a: string, b: string): boolean {
 }
 
 /** Odpowiedzi powtórzone: każda późniejsza, która jest taka sama jak wcześniejsza, to problem. */
-function duplicateChecks(options: string[]): Check[] {
+export function checkDuplicateOptions(options: string[]): Check[] {
   const out: Check[] = [];
   options.forEach((opt, j) => {
     const i = options.findIndex((other, k) => k < j && sameOption(other, opt));
@@ -62,7 +62,7 @@ function duplicateChecks(options: string[]): Check[] {
 }
 
 /** Wynik, który strażnik policzył z treści pytania. */
-interface Expected {
+export interface Expected {
   /** Poprawny wynik albo rozwiązanie równania. */
   value: number;
   /** Wynik dla nauczyciela: „14” albo „x = 4”. */
@@ -152,6 +152,11 @@ function arithmetic(question: string): Expected | null {
   return null;
 }
 
+/** Wynik z treści zadania: rozwiązanie równania liniowego albo wartość rachunku. Null, gdy nie ma czego liczyć. */
+export function expectedFromQuestion(question: string): Expected | null {
+  return linearEquation(question) ?? arithmetic(question);
+}
+
 /** Porównuje odpowiedzi z wynikiem i mówi, która jest zaznaczona dobrze. */
 function compareOptions(options: string[], marked: number, exp: Expected): Check {
   const numbers = options.map(readNumber);
@@ -198,7 +203,7 @@ function compareOptions(options: string[], marked: number, exp: Expected): Check
 
 /** Sprawdza pytanie quizowe: powtórzone odpowiedzi i poprawność zaznaczonej odpowiedzi. Niczego nie zmienia. */
 export function checkQuiz(q: { question: string; options: string[]; answer: number }): Check[] {
-  const out = duplicateChecks(q.options);
+  const out = checkDuplicateOptions(q.options);
   if (!Number.isInteger(q.answer) || q.answer < 0 || q.answer >= q.options.length) {
     out.push({
       status: "problem",
@@ -207,12 +212,12 @@ export function checkQuiz(q: { question: string; options: string[]; answer: numb
     });
     return out;
   }
-  const expected = linearEquation(q.question) ?? arithmetic(q.question);
+  const expected = expectedFromQuestion(q.question);
   if (!expected) {
     out.push({
       status: "unverified",
       ref: "answer",
-      message: `Strażnik nie sprawdzi, czy odpowiedź ${letter(q.answer)} jest poprawna (to nie jest rachunek). Sprawdź to sam.`,
+      message: `Strażnik nie sprawdzi, czy odpowiedź ${letter(q.answer)} jest poprawna (to nie jest rachunek). Sprawdź to samodzielnie.`,
     });
     return out;
   }

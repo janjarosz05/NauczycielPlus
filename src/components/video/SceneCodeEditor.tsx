@@ -6,7 +6,7 @@ import { describeScene, type SceneSpec } from "@/lib/animation/scene";
 import { checkScene } from "@/lib/animation/truth";
 import { CodeHelp } from "./CodeHelp";
 import { ScenePlayer } from "./ScenePlayer";
-import { TruthBox } from "./TruthBox";
+import { TruthBox } from "@/components/TruthBox";
 
 interface Props {
   initial: string;
