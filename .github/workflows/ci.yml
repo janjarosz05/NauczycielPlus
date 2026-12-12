@@ -1,12 +1,14 @@
-# Automat, który sprawdza każdy PR i każdy push: lint, testy logiki, build, typy i test klikania.
+# Automat, który sprawdza każdy PR i każdy push do main: lint, testy logiki, build, typy i test klikania.
 name: CI
 
+# Gałęzie robocze sprawdza PR. Osobny przebieg na push do tej samej gałęzi byłby zdublowany,
+# a przerwany duplikat wisiałby w PR jako „cancelled”.
 on:
   push:
-    branches: [main, "claude/**"]
+    branches: [main]
   pull_request:
 
-# Push i PR z tej samej gałęzi liczą się raz: nowszy przebieg przerywa starszy.
+# Nowszy przebieg dla tej samej gałęzi przerywa starszy (np. dwa szybkie pushe do PR).
 concurrency:
   group: ci-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
