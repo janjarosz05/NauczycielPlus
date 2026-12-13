@@ -1,0 +1,50 @@
+# Automat, który sprawdza każdy PR i każdy push do main: lint, testy logiki, build, typy i test klikania.
+name: CI
+
+# Gałęzie robocze sprawdza PR. Osobny przebieg na push do tej samej gałęzi byłby zdublowany,
+# a przerwany duplikat wisiałby w PR jako „cancelled”.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Nowszy przebieg dla tej samej gałęzi przerywa starszy (np. dwa szybkie pushe do PR).
+concurrency:
+  group: ci-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Testy logiki (vitest)
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Typy (tsc)
+        run: npm run typecheck
+      - name: Przeglądarka do testu klikania
+        run: npx playwright install --with-deps chromium
+      - name: Test klikania (Playwright)
+        run: npm run e2e
+      - name: Raport testu klikania
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7

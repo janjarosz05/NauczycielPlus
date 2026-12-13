@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
+import { AiError } from "@/components/AiError";
 import { NumberField } from "@/components/NumberField";
 import { ExamItemCard } from "@/components/tasks/ExamItemCard";
 import { InboxCard } from "@/components/tasks/InboxCard";
 import { TaskForm } from "@/components/tasks/TaskForm";
 import { getProvider } from "@/lib/ai";
+import { aiErrorMessage } from "@/lib/ai/errors";
 import * as ops from "@/lib/exams/ops";
 import { newId, updateExam, useExam } from "@/lib/exams/store";
 import { downloadExam, type ExportFormat } from "@/lib/export/download";
@@ -165,10 +167,12 @@ function Generator({ exam, profile, up }: { exam: Exam; profile: TeacherProfile;
   const [count, setCount] = useState(5);
   const [types, setTypes] = useState<TaskType[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const activeTypes = types ?? profile.taskTypes;
   const hasItems = exam.items.some((p) => !ops.isOwn(p));
 
   async function generate() {
+    setError("");
     setBusy(true);
     try {
       const drafts = await getProvider().proposeTasks({
@@ -179,6 +183,8 @@ function Generator({ exam, profile, up }: { exam: Exam; profile: TeacherProfile;
         existing: ops.keptItems(exam).map((p) => p.draft),
       });
       up((e) => ops.append(e, drafts.map((d) => ops.newProposal(newId(), d))));
+    } catch (err) {
+      setError(aiErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -232,15 +238,23 @@ function Generator({ exam, profile, up }: { exam: Exam; profile: TeacherProfile;
       <button className="btn-primary" disabled={busy || !exam.topic.trim() || activeTypes.length === 0}>
         {busy ? "AI przygotowuje propozycje…" : hasItems ? "Poproś o kolejne propozycje" : "Poproś AI o propozycje"}
       </button>
+      {error && <AiError message={error} onRetry={generate} disabled={busy} />}
     </form>
   );
 }
 
 function Inbox({ exam, profile, up, pending }: { exam: Exam; profile: TeacherProfile; up: Up; pending: ops.Item[] }) {
   const [replacing, setReplacing] = useState(0);
+  /** Zamienniki, których AI nie dostarczyło: odrzucone zadanie, powód i komunikat. */
+  const [failed, setFailed] = useState<{ item: ops.Item; reason: string; message: string }[]>([]);
 
-  async function rejectAndReplace(item: ops.Item, reason: string) {
+  function rejectAndReplace(item: ops.Item, reason: string) {
     up((e) => ops.reject(e, item.id, reason));
+    requestReplacement(item, reason);
+  }
+
+  async function requestReplacement(item: ops.Item, reason: string) {
+    setFailed((f) => f.filter((x) => x.item.id !== item.id));
     setReplacing((n) => n + 1);
     try {
       const [replacement] = await getProvider().proposeTasks({
@@ -252,10 +266,15 @@ function Inbox({ exam, profile, up, pending }: { exam: Exam; profile: TeacherPro
         existing: ops.keptItems(exam).map((p) => p.draft),
       });
       if (replacement) up((e) => ops.insertAfter(e, item.id, [ops.newProposal(newId(), replacement)]));
+    } catch (err) {
+      setFailed((f) => [...f, { item, reason, message: aiErrorMessage(err) }]);
     } finally {
       setReplacing((n) => n - 1);
     }
   }
+
+  // Zamiennik ma sens tylko dla zadania, które nadal jest odrzucone (nauczyciel mógł cofnąć decyzję).
+  const stillRejected = failed.filter((f) => exam.items.find((x) => x.id === f.item.id)?.decision === "rejected");
 
   return (
     <div className="space-y-3">
@@ -272,6 +291,13 @@ function Inbox({ exam, profile, up, pending }: { exam: Exam; profile: TeacherPro
         />
       ))}
       {replacing > 0 && <p className="text-sm text-muted">AI przygotowuje zamiennik…</p>}
+      {stillRejected.map((f) => (
+        <AiError
+          key={f.item.id}
+          message={`Zamiennik odrzuconego zadania nie powstał. ${f.message}`}
+          onRetry={() => requestReplacement(f.item, f.reason)}
+        />
+      ))}
     </div>
   );
 }

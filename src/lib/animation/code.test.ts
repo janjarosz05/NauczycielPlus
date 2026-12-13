@@ -35,6 +35,37 @@ const SAMPLES: SceneSpec[] = [
 ];
 
 describe("język scen", () => {
+  it("wykres funkcji trygonometrycznej: domyślny zakres, stopnie i zapis z π", () => {
+    expect(ok("rodzaj: wykres\nfunkcja: sin(x)")).toMatchObject({ x: [-2 * Math.PI, 2 * Math.PI] });
+    expect(ok("rodzaj: wykres\nfunkcja: sin(x°)")).toMatchObject({ x: [0, 360] });
+    expect(ok("rodzaj: wykres\nfunkcja: 2x + 1")).toMatchObject({ x: [-5, 5] });
+
+    // Przy x° oś jest w stopniach: „0°..360°” i „90°” to po prostu liczby stopni. Opis zostaje bez zmian.
+    expect(ok("rodzaj: wykres\nfunkcja: sin(x°)\nx: 0°..360°\npunkt: 90°; 1 | maksimum przy 90°")).toMatchObject({
+      x: [0, 360],
+      points: [{ x: 90, y: 1, label: "maksimum przy 90°" }],
+    });
+    // Przy sin(x) oś jest w radianach, więc stopnie w zakresie się przeliczają.
+    expect(ok("rodzaj: wykres\nfunkcja: sin(x)\nx: 0°..360°\npunkt: 90°; 1")).toMatchObject({
+      x: [0, 2 * Math.PI],
+      points: [{ x: Math.PI / 2, y: 1 }],
+    });
+
+    const s: SceneSpec = {
+      kind: "wykres",
+      duration: 8,
+      fn: "sin(x)",
+      x: [-2 * Math.PI, 2 * Math.PI],
+      y: [-1.5, 1.5],
+      points: [{ x: Math.PI / 2, y: 1, label: "maksimum" }, { x: (3 * Math.PI) / 2, y: -1 }],
+    };
+    const code = printScene(s);
+    expect(code).toContain("x: -2π..2π");
+    expect(code).toContain("punkt: π/2; 1 | maksimum");
+    expect(code).toContain("punkt: 3π/2; -1");
+    expect(ok(code)).toEqual(s);
+  });
+
   it("kod zapisany przez printScene czyta się z powrotem jako ta sama scena", () => {
     for (const s of SAMPLES) expect(ok(printScene(s))).toEqual(s);
   });

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { TruthBox } from "@/components/TruthBox";
+import { checkTask } from "@/lib/exams/guard";
 import { isOwn, type Item } from "@/lib/exams/ops";
 import { TASK_TYPE_LABELS, type TaskDraft } from "@/lib/types";
 import { TaskForm } from "./TaskForm";
@@ -22,6 +24,7 @@ export function ExamItemCard({ item, no, isFirst, isLast, onMove, onSaveEdit, on
   const [editing, setEditing] = useState(false);
   const own = isOwn(item);
   const { draft } = item;
+  const checks = checkTask(draft);
   const origin = own ? "Twoje zadanie" : item.decision === "edited" ? "Z AI, poprawione przez Ciebie" : "Z AI, zaakceptowane";
 
   return (
@@ -48,7 +51,11 @@ export function ExamItemCard({ item, no, isFirst, isLast, onMove, onSaveEdit, on
           onCancel={() => setEditing(false)}
         />
       ) : (
-        <TaskView draft={draft} />
+        <>
+          <TaskView draft={draft} />
+          {/* W klasówce strażnik odzywa się tylko wtedy, gdy coś się nie zgadza. */}
+          {checks.some((c) => c.status === "problem") && <TruthBox checks={checks} />}
+        </>
       )}
 
       {!own && item.decision === "edited" && !editing && (

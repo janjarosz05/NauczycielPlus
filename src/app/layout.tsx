@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AiModeBanner } from "@/components/AiModeBanner";
 import { Nav } from "@/components/Nav";
 import "./globals.css";
 
@@ -12,6 +13,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="pl" className="h-full antialiased">
       <body className="flex min-h-full flex-col">
         <Nav />
+        <AiModeBanner />
         <main className="w-full flex-1 px-4 py-8">{children}</main>
       </body>
     </html>

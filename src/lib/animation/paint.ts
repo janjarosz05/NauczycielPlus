@@ -78,6 +78,12 @@ export function paint(ctx: Ctx2D, ops: Op[], scale = 1) {
         ctx.fillStyle = o.color;
         ctx.textAlign = o.align ?? "left";
         ctx.textBaseline = o.baseline ?? "top";
+        if (o.halo) {
+          ctx.strokeStyle = o.halo;
+          ctx.lineWidth = Math.max(3, o.size * 0.3);
+          ctx.lineJoin = "round";
+          ctx.strokeText(o.text, o.x, o.y);
+        }
         ctx.fillText(o.text, o.x, o.y);
         break;
       case "line": {

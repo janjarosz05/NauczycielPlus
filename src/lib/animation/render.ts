@@ -4,6 +4,7 @@
  * Silnik niczego nie rysuje sam i nie zna przeglądarki: kształty maluje paint.ts na płótnie
  * (canvas). Dzięki temu ten sam kod daje podgląd w edytorze, plik wideo i testy bez przeglądarki.
  */
+import { angleText, degStep, piStep, xAxisMode } from "./angles";
 import { parseExpr, prettyFormula } from "./expr";
 import { LETTERS, totalDuration, type SceneContent, type SceneSpec } from "./scene";
 
@@ -44,6 +45,8 @@ export type Op =
       ref?: string;
       /** Tekst się nie zmieścił i jego koniec zastąpiło „…”. */
       cut?: boolean;
+      /** Obwódka liter w tym kolorze (zwykle kolor tła): podpis zostaje czytelny, gdy przechodzi przez niego wykres. */
+      halo?: string;
     }
   | {
       op: "line";
@@ -425,7 +428,12 @@ function wykres(s: Extract<SceneSpec, { kind: "wykres" }>, c: Ctx) {
   const sy = (y: number) => box.y + box.h - ((y - y0) / (y1 - y0)) * box.h;
 
   const g = appear(c.t, 0, 0.6);
-  const xs = ticks(x0, x1, niceStep(x1 - x0, 10));
+  // Oś x jak w szkole: przy sinusie podziałka π/2, π, 3π/2…, przy wzorze z x° stopnie 90°, 180°…
+  const mode = xAxisMode(s.fn);
+  const spanX = x1 - x0;
+  const xStep = mode === "pi" ? piStep(spanX) : mode === "deg" ? (degStep(spanX) ?? niceStep(spanX, 6)) : niceStep(spanX, 10);
+  const xText = (v: number) => angleText(v, mode, formatNumber);
+  const xs = ticks(x0, x1, xStep);
   const ys = ticks(y0, y1, niceStep(y1 - y0, 6));
   for (const v of xs) c.ops.push({ op: "line", pts: [[sx(v), box.y], [sx(v), box.y + box.h]], color: THEME.grid, lw: 1.5, alpha: g });
   for (const v of ys) c.ops.push({ op: "line", pts: [[box.x, sy(v)], [box.x + box.w, sy(v)]], color: THEME.grid, lw: 1.5, alpha: g });
@@ -436,22 +444,29 @@ function wykres(s: Extract<SceneSpec, { kind: "wykres" }>, c: Ctx) {
   const a = appear(c.t, 0.2, 0.8);
   c.ops.push({ op: "line", pts: [[box.x - 10, axisY], [box.x - 10 + (box.w + 34) * a, axisY]], color: THEME.ink, lw: 3, head: a > 0.98, alpha: g });
   c.ops.push({ op: "line", pts: [[axisX, box.y + box.h + 10], [axisX, box.y + box.h + 10 - (box.h + 34) * a]], color: THEME.ink, lw: 3, head: a > 0.98, alpha: g });
-  textOp(c, { x: box.x + box.w + 24, y: axisY + 12, text: "x", size: 24, italic: true, weight: 600, color: THEME.ink, alpha: a });
-  textOp(c, { x: axisX - 30, y: box.y - 30, text: "y", size: 24, italic: true, weight: 600, color: THEME.ink, alpha: a });
+  // Nazwy osi stoją tam, gdzie nie ma podpisów podziałki: „x” nad osią (podpisy są pod nią, a ostatni,
+  // np. „360°”, sięga końca strzałki), „y” na prawo od strzałki (podpisy są na lewo od osi).
+  textOp(c, { x: box.x + box.w + 18, y: axisY - 38, text: "x", size: 24, italic: true, weight: 600, color: THEME.ink, alpha: a });
+  textOp(c, { x: axisX + 12, y: box.y - 30, text: "y", size: 24, italic: true, weight: 600, color: THEME.ink, alpha: a });
 
-  const tickAlpha = appear(c.t, 0.6, 0.6);
-  const labelBelow = axisY + 30 < box.y + box.h + 34;
-  for (const v of xs) {
-    if (Math.abs(v) < 1e-9 && axisX === sx(0)) continue;
-    textOp(c, { x: sx(v), y: labelBelow ? axisY + 10 : axisY - 30, text: formatNumber(v), size: 20, color: THEME.muted, align: "center", alpha: tickAlpha });
-  }
-  for (const v of ys) {
-    if (Math.abs(v) < 1e-9) continue;
-    textOp(c, { x: axisX - 10, y: sy(v), text: formatNumber(v), size: 20, color: THEME.muted, align: "right", baseline: "middle", alpha: tickAlpha });
-  }
-  if (x0 <= 0 && x1 >= 0 && y0 <= 0 && y1 >= 0) {
-    textOp(c, { x: sx(0) - 10, y: sy(0) + 10, text: "0", size: 20, color: THEME.muted, align: "right", alpha: tickAlpha });
-  }
+  // Podpisy podziałki rysujemy dopiero na wykresie, z obwódką w kolorze tła. Sinus przecina oś dokładnie
+  // przy π, 2π…, więc bez tego krzywa przechodziłaby przez środek podpisów.
+  const tickLabels = () => {
+    const tickAlpha = appear(c.t, 0.6, 0.6);
+    const halo = THEME.bg;
+    const labelBelow = axisY + 30 < box.y + box.h + 34;
+    for (const v of xs) {
+      if (Math.abs(v) < 1e-9 && axisX === sx(0)) continue;
+      textOp(c, { x: sx(v), y: labelBelow ? axisY + 10 : axisY - 30, text: xText(v), size: 20, color: THEME.muted, align: "center", alpha: tickAlpha, halo });
+    }
+    for (const v of ys) {
+      if (Math.abs(v) < 1e-9) continue;
+      textOp(c, { x: axisX - 10, y: sy(v), text: formatNumber(v), size: 20, color: THEME.muted, align: "right", baseline: "middle", alpha: tickAlpha, halo });
+    }
+    if (x0 <= 0 && x1 >= 0 && y0 <= 0 && y1 >= 0) {
+      textOp(c, { x: sx(0) - 10, y: sy(0) + 10, text: "0", size: 20, color: THEME.muted, align: "right", alpha: tickAlpha, halo });
+    }
+  };
 
   // Wykres rysuje się od lewej do prawej. W krótszej scenie rysuje się szybciej, żeby zdążyły wszystkie punkty.
   const n = s.points.length;
@@ -481,6 +496,7 @@ function wykres(s: Extract<SceneSpec, { kind: "wykres" }>, c: Ctx) {
     prev = v;
   }
   flush();
+  tickLabels();
 
   // Punkty pojawiają się po narysowaniu wykresu. Opisy układamy z góry, żeby na siebie nie wchodziły.
   const pointsAt = drawStart + drawLen + GRAPH.pointsPause;
@@ -489,7 +505,7 @@ function wykres(s: Extract<SceneSpec, { kind: "wykres" }>, c: Ctx) {
     s.points.map((pt) => ({
       x: sx(pt.x),
       y: sy(pt.y),
-      w: c.m(`(${formatNumber(pt.x)}; ${formatNumber(pt.y)})${pt.label ? ` ${pt.label}` : ""}`, 22, 600) + 20,
+      w: c.m(`(${xText(pt.x)}; ${formatNumber(pt.y)})${pt.label ? ` ${pt.label}` : ""}`, 22, 600) + 20,
     })),
     box,
   );
@@ -501,7 +517,7 @@ function wykres(s: Extract<SceneSpec, { kind: "wykres" }>, c: Ctx) {
     c.ops.push({ op: "line", pts: [[px, py], [px, axisY]], color: THEME.muted, lw: 2, dash: [6, 6], alpha: p * 0.8 });
     c.ops.push({ op: "line", pts: [[px, py], [axisX, py]], color: THEME.muted, lw: 2, dash: [6, 6], alpha: p * 0.8 });
     c.ops.push({ op: "circle", x: px, y: py, r: 10 * p, fill: THEME.highlight, stroke: THEME.white, lw: 3 });
-    const label = `(${formatNumber(pt.x)}; ${formatNumber(pt.y)})${pt.label ? ` ${pt.label}` : ""}`;
+    const label = `(${xText(pt.x)}; ${formatNumber(pt.y)})${pt.label ? ` ${pt.label}` : ""}`;
     const { x: lx, y: ly, w: lw } = labels[i];
     c.ops.push({ op: "rect", x: lx, y: ly, w: lw, h: LABEL_H, r: 8, fill: THEME.white, stroke: THEME.grid, lw: 1.5, alpha: p });
     textOp(c, { x: lx + 10, y: ly + LABEL_H / 2, text: label, size: 22, weight: 600, color: THEME.ink, baseline: "middle", alpha: p, ref: `point:${i}` });

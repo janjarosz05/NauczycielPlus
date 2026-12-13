@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
+import { AiError } from "@/components/AiError";
 import { NumberField } from "@/components/NumberField";
 import { OutlineEditor } from "@/components/slides/OutlineEditor";
 import { SlideCard } from "@/components/slides/SlideCard";
 import { SlidePreview } from "@/components/slides/SlidePreview";
 import { getProvider } from "@/lib/ai";
+import { aiErrorMessage } from "@/lib/ai/errors";
 import { newId } from "@/lib/collection";
 import { downloadPresentation } from "@/lib/export/download";
 import { plural } from "@/lib/pl";
@@ -42,11 +44,14 @@ type Up = (fn: (p: Presentation) => Presentation) => void;
 function Editor({ p, profile }: { p: Presentation; profile: TeacherProfile }) {
   const up: Up = (fn) => updatePresentation(p.id, fn);
   const [generating, setGenerating] = useState<string[]>([]);
+  /** Błędy ostatniej próby dla punktu konspektu (itemId -> komunikat). */
+  const [failed, setFailed] = useState<Record<string, string>>({});
 
   /** Prosi AI o propozycje slajdów dla wskazanych punktów konspektu (każdy osobno, równolegle). */
   async function requestSlides(items: OutlineItem[], base: Presentation) {
     const ids = items.map((o) => o.id);
     setGenerating((g) => [...g, ...ids]);
+    setFailed((f) => Object.fromEntries(Object.entries(f).filter(([k]) => !ids.includes(k))));
     await Promise.all(
       items.map(async (item) => {
         try {
@@ -60,6 +65,8 @@ function Editor({ p, profile }: { p: Presentation; profile: TeacherProfile }) {
             rejected: ops.rejectedSlides(base, item.id).map((s) => ({ draft: s.draft, reason: s.rejectionReason })),
           });
           up((x) => ops.addSlide(x, ops.newSlideProposal(newId(), item.id, draft)));
+        } catch (err) {
+          setFailed((f) => ({ ...f, [item.id]: aiErrorMessage(err) }));
         } finally {
           setGenerating((g) => g.filter((x) => x !== item.id));
         }
@@ -83,7 +90,7 @@ function Editor({ p, profile }: { p: Presentation; profile: TeacherProfile }) {
       {p.stage === "outline" ? (
         <OutlineStage p={p} profile={profile} up={up} onApprove={approve} />
       ) : (
-        <SlidesStage p={p} up={up} generating={generating} requestSlides={requestSlides} />
+        <SlidesStage p={p} up={up} generating={generating} failed={failed} requestSlides={requestSlides} />
       )}
     </div>
   );
@@ -171,14 +178,18 @@ function OutlineStage({
 }) {
   const [count, setCount] = useState(6);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const [confirmReplace, setConfirmReplace] = useState(false);
 
   async function proposeOutline() {
     setConfirmReplace(false);
+    setError("");
     setBusy(true);
     try {
       const drafts = await getProvider().proposeOutline({ topic: p.topic, count, profile, context: p.context });
       up((x) => ops.setOutlineFromAi(x, drafts, drafts.map(() => newId())));
+    } catch (err) {
+      setError(aiErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -229,6 +240,7 @@ function OutlineStage({
         )}
         {!p.topic.trim() && <span className="text-sm text-muted">Najpierw wpisz temat lekcji.</span>}
       </div>
+      {error && <AiError message={error} onRetry={proposeOutline} disabled={busy} />}
 
       {hasOutline && (
         <div className="rounded-lg border border-border bg-background p-3 text-sm text-muted">
@@ -262,11 +274,13 @@ function SlidesStage({
   p,
   up,
   generating,
+  failed,
   requestSlides,
 }: {
   p: Presentation;
   up: Up;
   generating: string[];
+  failed: Record<string, string>;
   requestSlides: (items: OutlineItem[], base: Presentation) => void;
 }) {
   const s = ops.summary(p);
@@ -311,6 +325,7 @@ function SlidesStage({
             slide={slide}
             rejectedCount={ops.rejectedSlides(p, item.id).length}
             generating={generating.includes(item.id)}
+            error={failed[item.id]}
             onRequest={() => requestSlides([item], p)}
             onAccept={() => slide && up((x) => ops.acceptSlide(x, slide.id))}
             onSaveEdit={(d) => slide && up((x) => ops.saveSlideEdit(x, slide.id, d))}

@@ -3,6 +3,7 @@
  * Silnik animacji (render.ts) zamienia je na obraz w danej chwili, a język scen (code.ts)
  * pozwala czytać i pisać je jako krótki kod.
  */
+import { readingDuration } from "./reading";
 
 export type SceneKind = "plansza" | "punkty" | "kroki" | "wykres" | "schemat" | "os-czasu" | "pytanie";
 
@@ -153,8 +154,8 @@ export const SCENE_KINDS: Record<SceneKind, SceneKindInfo> = {
     description: "Osie, rysowanie wykresu i zaznaczone punkty.",
     help: [
       ["tytuł: …", "nagłówek sceny (domyślnie wzór funkcji)"],
-      ["funkcja: 2x + 1", "wzór z x, np. x^2 - 4, sin(x), |x|, sqrt(x)"],
-      ["x: -5..5", "zakres osi x"],
+      ["funkcja: 2x + 1", "wzór z x, np. x^2 - 4, sin(x), sin(x°), |x|, sqrt(x)"],
+      ["x: -5..5", "zakres osi x, np. -2π..2π, a przy x° w stopniach: 0..360"],
       ["y: -4..10", "zakres osi y (opcjonalnie, inaczej dobrany sam)"],
       ["punkt: 0; 1 | opis", `punkt na wykresie z opisem (najwyżej ${LIMITS.maxPoints})`],
     ],
@@ -197,7 +198,7 @@ export const SCENE_KIND_LIST = Object.values(SCENE_KINDS);
 /** Polecenia wspólne dla wszystkich scen (ściąga). */
 export const COMMON_HELP: [string, string][] = [
   ["rodzaj: …", SCENE_KIND_LIST.map((k) => k.code).join(", ")],
-  ["czas: 8", `czas sceny w sekundach (najwyżej ${LIMITS.maxDuration}; jeśli treść potrzebuje więcej, edytor to wskaże)`],
+  ["czas: 8", `czas sceny w sekundach (najwyżej ${LIMITS.maxDuration}); edytor powie, gdy treść potrzebuje więcej czasu albo tekstu jest za dużo do przeczytania`],
   ["napis: …", "napis na dole ekranu (opcjonalnie)"],
   ["# …", "komentarz: silnik go pomija"],
 ];
@@ -205,8 +206,16 @@ export const COMMON_HELP: [string, string][] = [
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const half = (v: number) => Math.round(v * 2) / 2;
 
-/** Czas sceny, gdy kod go nie podaje: tyle, żeby uczeń zdążył przeczytać. */
+/**
+ * Czas sceny, gdy kod go nie podaje: tyle, żeby uczeń zdążył przeczytać cały tekst
+ * w wygodnym tempie (reading.ts), ale nie krócej, niż potrzebuje rytm animacji.
+ */
 export function defaultDuration(s: SceneContent): number {
+  return Math.min(LIMITS.maxDuration, Math.max(pacing(s), readingDuration(s)));
+}
+
+/** Rytm animacji: ile trwa scena z daną liczbą elementów, gdy tekstu jest niewiele. */
+function pacing(s: SceneContent): number {
   switch (s.kind) {
     case "plansza":
       return 4;

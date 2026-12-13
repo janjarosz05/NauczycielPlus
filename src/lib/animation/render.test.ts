@@ -23,6 +23,31 @@ const ALL: SceneSpec[] = [
 const visibleText = (ops: Op[]) =>
   ops.filter((o): o is Extract<Op, { op: "text" }> => o.op === "text" && (o.alpha ?? 1) > 0.5).map((o) => o.text);
 
+describe("oś x wykresu", () => {
+  const labels = (code: string) => {
+    const s = scene(code);
+    return visibleText(renderScene(s, s.duration, approxMeasure));
+  };
+
+  it("sinus ma podziałkę π/2, π, 3π/2, 2π, a punkt podpis z π", () => {
+    const t = labels("rodzaj: wykres\nfunkcja: sin(x)\nx: 0..2π\npunkt: π/2; 1 | maksimum");
+    expect(t).toEqual(expect.arrayContaining(["π/2", "π", "3π/2", "2π", "(π/2; 1) maksimum"]));
+    expect(t).not.toContain("1,5");
+    expect(t).not.toContain("(1,57; 1) maksimum");
+  });
+
+  it("wzór w stopniach ma podziałkę 90°, 180°, 270°, 360°", () => {
+    const t = labels("rodzaj: wykres\nfunkcja: sin(x°)\nx: 0..360\npunkt: 90; 1 | maksimum");
+    expect(t).toEqual(expect.arrayContaining(["90°", "180°", "270°", "360°", "(90°; 1) maksimum"]));
+  });
+
+  it("zwykła funkcja zostaje przy zwykłych liczbach", () => {
+    const t = labels("rodzaj: wykres\nfunkcja: 2x + 1\nx: -5..5");
+    expect(t).toEqual(expect.arrayContaining(["−4", "−2", "2", "4"]));
+    expect(t.some((l) => l.includes("π") || l.includes("°"))).toBe(false);
+  });
+});
+
 describe("silnik animacji", () => {
   it("jest deterministyczny: ta sama scena i chwila dają ten sam obraz", () => {
     for (const s of ALL) expect(renderScene(s, 1.7, approxMeasure)).toEqual(renderScene(s, 1.7, approxMeasure));
@@ -82,12 +107,13 @@ describe("silnik animacji", () => {
 
   it("w całym filmiku wybiera właściwą scenę i robi przejście przez tło", () => {
     const film = [ALL[0], ALL[1]];
+    const first = ALL[0].duration;
     expect(sceneAt(film, 0)).toEqual({ index: 0, local: 0 });
-    expect(sceneAt(film, 4.5)).toEqual({ index: 1, local: 0.5 });
+    expect(sceneAt(film, first + 0.5)).toEqual({ index: 1, local: 0.5 });
     expect(sceneAt(film, 999).index).toBe(1);
     const mid = renderFrame(film, 2, approxMeasure);
     expect(mid).toEqual(renderScene(ALL[0], 2, approxMeasure));
-    const fading = renderFrame(film, 3.9, approxMeasure);
+    const fading = renderFrame(film, first - 0.1, approxMeasure);
     expect(Math.max(...fading.slice(1).map((o) => o.alpha ?? 1))).toBeLessThan(1);
   });
 });

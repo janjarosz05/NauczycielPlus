@@ -1,9 +1,14 @@
 import type { OutlineDraft, SlideDraft, TaskDraft, TaskType, TeacherProfile } from "../types";
 import { STYLE_LABELS } from "../types";
+import { AIError, takeDebugFailure } from "./errors";
 import { mockScene, mockStoryboard } from "./mockVideo";
 import type { AIProvider, ProposeOutlineInput, ProposeSlideInput, ProposeTasksInput } from "./provider";
 
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Udaje czas pracy modelu. Na życzenie (localStorage, patrz errors.ts) udaje też awarię sieci. */
+async function wait(ms: number) {
+  await new Promise((r) => setTimeout(r, ms));
+  if (takeDebugFailure(typeof localStorage === "undefined" ? undefined : localStorage)) throw new AIError("network");
+}
 
 let counter = 0;
 
@@ -84,6 +89,7 @@ function profileNote(profile: TeacherProfile) {
 /** Udawane AI: zwraca przewidywalne, szablonowe propozycje bez klucza API. */
 export const mockProvider: AIProvider = {
   name: "Udawane AI (bez klucza API)",
+  mode: "mock",
 
   async proposeTasks(input) {
     await wait(500);

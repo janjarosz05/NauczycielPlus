@@ -27,6 +27,20 @@ describe("wzory funkcji", () => {
     expect(at("e^x", 0)).toBe(1);
   });
 
+  it("liczy kąty w stopniach, gdy stoi znak °, a bez niego w radianach", () => {
+    expect(at("sin(30°)", 0)).toBeCloseTo(0.5, 12);
+    expect(at("cos(60°)", 0)).toBeCloseTo(0.5, 12);
+    expect(at("tg(45°)", 0)).toBeCloseTo(1, 12);
+    expect(at("sin(30º)", 0)).toBeCloseTo(0.5, 12);
+    expect(at("sin(x°)", 90)).toBeCloseTo(1, 12);
+    expect(at("2sin(x°) + 1", 270)).toBeCloseTo(-1, 12);
+    expect(at("30°", 0)).toBeCloseTo(Math.PI / 6, 12);
+    // Bez stopni to radiany, jak na kalkulatorze w trybie RAD: sin(30) ≈ −0,988.
+    expect(at("sin(30)", 0)).toBeCloseTo(Math.sin(30), 12);
+    expect(parseExpr("sin(30°°)").ok).toBe(false);
+    expect(parseExpr("°30").ok).toBe(false);
+  });
+
   it("zwraca zrozumiały błąd zamiast liczyć coś innego", () => {
     const err = (src: string) => {
       const r = parseExpr(src);

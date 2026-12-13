@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
+import { AiError } from "@/components/AiError";
 import { NumberField } from "@/components/NumberField";
 import { SceneCard } from "@/components/video/SceneCard";
 import { ScenePlayer } from "@/components/video/ScenePlayer";
 import { StoryboardEditor } from "@/components/video/StoryboardEditor";
 import { getProvider } from "@/lib/ai";
+import { aiErrorMessage } from "@/lib/ai/errors";
 import { newId } from "@/lib/collection";
 import { saveBlob } from "@/lib/export/save";
 import { fileBaseName } from "@/lib/export/sheet";
@@ -64,8 +66,8 @@ function Editor({ v, profile }: { v: Video; profile: TeacherProfile }) {
             rejected: ops.rejectedScenes(base, item.id).map((s) => ({ draft: s.draft, reason: s.rejectionReason })),
           });
           up((x) => ops.addScene(x, ops.newSceneProposal(newId(), item.id, draft, item)));
-        } catch {
-          setFailed((f) => ({ ...f, [item.id]: "AI nie przygotowało tej sceny. Spróbuj jeszcze raz." }));
+        } catch (err) {
+          setFailed((f) => ({ ...f, [item.id]: aiErrorMessage(err) }));
         } finally {
           setGenerating((g) => g.filter((x) => x !== item.id));
         }
@@ -177,14 +179,18 @@ function StoryboardStage({
 }) {
   const [count, setCount] = useState(6);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const [confirmReplace, setConfirmReplace] = useState(false);
 
   async function proposeStoryboard() {
     setConfirmReplace(false);
+    setError("");
     setBusy(true);
     try {
       const drafts = await getProvider().proposeStoryboard({ topic: v.topic, count, profile, context: v.context });
       up((x) => ops.setStoryboardFromAi(x, drafts, drafts.map(() => newId())));
+    } catch (err) {
+      setError(aiErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -229,6 +235,7 @@ function StoryboardStage({
         )}
         {!v.topic.trim() && <span className="text-sm text-muted">Najpierw wpisz temat filmiku.</span>}
       </div>
+      {error && <AiError message={error} onRetry={proposeStoryboard} disabled={busy} />}
 
       <StoryboardEditor
         storyboard={v.storyboard}
@@ -383,7 +390,7 @@ function ExportPanel({ v }: { v: Video }) {
     <div className="space-y-3 rounded-lg border border-border bg-card p-4" data-testid="export-panel">
       <h3 className="font-medium">Zapis filmiku</h3>
       <p className="text-sm text-muted">
-        Do filmiku trafia {s.kept} {plural(s.kept, "scena", "sceny", "scen")} z Twoją decyzją, w kolejności scenariusza.
+        Do filmiku {plural(s.kept, "trafia", "trafiają", "trafia")} {s.kept} {plural(s.kept, "scena", "sceny", "scen")} z Twoją decyzją, w kolejności scenariusza.
         Długość: {ops.formatDuration(s.duration)}. Obraz 1280×720, 30 klatek na sekundę, na razie bez dźwięku.
         {left > 0 && ` ${left} ${plural(left, "scena bez decyzji nie trafi", "sceny bez decyzji nie trafią", "scen bez decyzji nie trafi")} do filmiku.`}
       </p>

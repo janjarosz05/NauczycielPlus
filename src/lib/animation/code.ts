@@ -12,6 +12,7 @@
  * i zwraca błędy po polsku z numerem linii, więc do silnika trafia wyłącznie poprawna scena.
  * Sprawdza też, czy scena się uda: czy tekst zmieści się w kadrze i czy czas wystarczy na całą treść.
  */
+import { defaultXRange, piText, xAxisMode } from "./angles";
 import { parseExpr } from "./expr";
 import { approxMeasure, layoutProblems, minDuration, safeMeasure, type LayoutProblem, type Measure } from "./render";
 import {
@@ -164,9 +165,11 @@ function parseRange(value: string): [number, number] | string {
   return [a, b];
 }
 
-function parsePoint(value: string): GraphPoint | string {
+/** `degrees`: oś x jest w stopniach (wzór z x°), więc „90°” w punkcie to po prostu 90. */
+function parsePoint(value: string, degrees = false): GraphPoint | string {
   const pipe = value.indexOf("|");
-  const coords = (pipe >= 0 ? value.slice(0, pipe) : value).trim().replace(/^\(|\)$/g, "");
+  const raw = (pipe >= 0 ? value.slice(0, pipe) : value).trim().replace(/^\(|\)$/g, "");
+  const coords = degrees ? raw.replace(/[°º]/g, "") : raw;
   const label = pipe >= 0 ? value.slice(pipe + 1).trim() : "";
   const parts = coords.includes(";") ? coords.split(";") : coords.split(",");
   const nums = parts.length === 2 ? parts.map(parseNumber) : [];
@@ -445,22 +448,24 @@ function parseUncached(code: string): ParseResult {
         if (r.ok) fn = r.fn;
         else err(fnField.line, r.error);
       }
+      // Wzór z x° (np. sin(x°)): oś x jest w stopniach, więc „x: 0°..360°” znaczy 0..360.
+      const degrees = xAxisMode(fnField?.value ?? "") === "deg";
       const rangeOf = (key: "x" | "y"): [number, number] | undefined => {
         const f = fields.get(key);
         if (!f) return undefined;
-        const r = parseRange(f.value);
+        const r = parseRange(key === "x" && degrees ? f.value.replace(/[°º]/g, "") : f.value);
         if (typeof r === "string") {
           err(f.line, r);
           return undefined;
         }
         return r;
       };
-      const x = rangeOf("x") ?? [-5, 5];
+      const x = rangeOf("x") ?? defaultXRange(fnField?.value ?? "");
       const y = rangeOf("y");
       if (points.length > LIMITS.maxPoints) err(points[LIMITS.maxPoints].line, `Za dużo punktów: najwyżej ${LIMITS.maxPoints}.`);
       const pts: GraphPoint[] = [];
       for (const p of points.slice(0, LIMITS.maxPoints)) {
-        const r = parsePoint(p.value);
+        const r = parsePoint(p.value, degrees);
         if (typeof r === "string") {
           err(p.line, r);
           continue;
@@ -557,14 +562,15 @@ export function printScene(s: SceneSpec): string {
       title(s.title);
       s.events.forEach((e) => lines.push(`- ${e.date} | ${e.label}`));
       break;
-    case "wykres":
+    case "wykres": {
       title(s.title);
-      lines.push(`funkcja: ${s.fn}`, `x: ${codeNumber(s.x[0])}..${codeNumber(s.x[1])}`);
+      // Dokładne wielokrotności π piszemy jak w zeszycie: „-2π..2π”, „punkt: π/2; 1”.
+      const xCode = (v: number) => (xAxisMode(s.fn) !== "deg" && piText(v, "-")) || codeNumber(v);
+      lines.push(`funkcja: ${s.fn}`, `x: ${xCode(s.x[0])}..${xCode(s.x[1])}`);
       if (s.y) lines.push(`y: ${codeNumber(s.y[0])}..${codeNumber(s.y[1])}`);
-      s.points.forEach((p) =>
-        lines.push(`punkt: ${codeNumber(p.x)}; ${codeNumber(p.y)}${p.label ? ` | ${p.label}` : ""}`),
-      );
+      s.points.forEach((p) => lines.push(`punkt: ${xCode(p.x)}; ${codeNumber(p.y)}${p.label ? ` | ${p.label}` : ""}`));
       break;
+    }
     case "pytanie":
       lines.push(`pytanie: ${s.question}`);
       s.options.forEach((o) => lines.push(`- ${o}`));

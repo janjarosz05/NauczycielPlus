@@ -75,6 +75,8 @@ export interface ProposeSceneInput {
  */
 export interface AIProvider {
   readonly name: string;
+  /** "mock": treści z szablonów (tryb próbny), "real": prawdziwy model. Pokazuje to pasek nad każdą stroną. */
+  readonly mode: "mock" | "real";
   proposeTasks(input: ProposeTasksInput): Promise<TaskDraft[]>;
   proposeOutline(input: ProposeOutlineInput): Promise<OutlineDraft[]>;
   proposeSlide(input: ProposeSlideInput): Promise<SlideDraft>;
