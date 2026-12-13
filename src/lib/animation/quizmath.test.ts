@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkQuiz } from "./quizmath";
+import { checkQuiz, expectedFromQuestion, locateMath } from "./quizmath";
 
 const run = (question: string, options: string[], answer: number) => checkQuiz({ question, options, answer });
 
@@ -154,5 +154,24 @@ describe("strażnik quizu: zapisy, które tylko wyglądają na działanie", () =
     expect(years.map((c) => c.status)).toEqual(["unverified"]);
     const time = checkQuiz({ question: "Co zaczęło się o 12:30?", options: ["obiad", "lekcja"], answer: 0 });
     expect(time.map((c) => c.status)).toEqual(["unverified"]);
+  });
+});
+
+describe("miejsce rachunku w treści", () => {
+  const spot = (q: string) => {
+    const s = locateMath(q);
+    return s ? [s.kind, q.slice(s.start, s.end), s.expected.result] : null;
+  };
+
+  it("wskazuje dokładnie fragment z działaniem", () => {
+    expect(spot("Ile wynosi x w równaniu 2x + 3 = 11?")).toEqual(["equation", "2x + 3 = 11", "x = 4"]);
+    expect(spot("Oblicz: 12 : 4 + 2.")).toEqual(["arithmetic", "12 : 4 + 2", "5"]);
+    expect(spot("Ile to 20% z 150 zł?")).toEqual(["percent", "20% z 150", "30"]);
+    expect(spot("Wymień trzy organelle komórki.")).toBeNull();
+  });
+
+  it("dwukropek przed równaniem nie zasłania równania", () => {
+    expect(spot("Rozwiąż równanie: 3x − 5 = 10.")).toEqual(["equation", "3x − 5 = 10", "x = 5"]);
+    expect(expectedFromQuestion("Rozwiąż równanie: 3x − 5 = 10.")?.value).toBe(5);
   });
 });

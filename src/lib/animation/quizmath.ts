@@ -73,19 +73,32 @@ export interface Expected {
   equation: boolean;
 }
 
+/** Miejsce w treści, w którym stoi rachunek albo równanie, razem z policzonym wynikiem. */
+export interface MathSpot {
+  kind: "equation" | "percent" | "arithmetic";
+  /** Początek i koniec fragmentu w treści (koniec nie wchodzi do fragmentu). */
+  start: number;
+  end: number;
+  expected: Expected;
+}
+
+/** Znaki na początku fragmentu, które są interpunkcją zdania, a nie częścią działania. */
+const LEADING_JUNK = /^[\s:·×*\/÷+.,^]+/;
+
 /** Lewa strona równania tuż przed znakiem „=” (tylko znaki matematyczne i x). */
 const LEFT_SIDE = /([\dx²³^()+\-−·×*\/:÷.,\s]*[\dx)²³])\s*$/;
 /** Prawa strona równania tuż po znaku „=”. */
 const RIGHT_SIDE = /^\s*([\dx²³^()+\-−·×*\/:÷.,\s]*[\dx)²³])/;
 
-/** Równanie liniowe z treści, np. „2x + 3 = 11”: zwraca rozwiązanie albo null. */
-function linearEquation(question: string): Expected | null {
+/** Równanie liniowe z treści, np. „2x + 3 = 11”: zwraca rozwiązanie i miejsce w treści albo null. */
+function linearEquation(question: string): MathSpot | null {
   const at = question.indexOf("=");
   if (at < 0) return null;
   const left = LEFT_SIDE.exec(question.slice(0, at));
   const right = RIGHT_SIDE.exec(question.slice(at + 1));
   if (!left || !right) return null;
-  const ls = left[1].trim();
+  // Dwukropek albo kropka ze zdania („Rozwiąż równanie: 3x − 5 = 10”) nie należą do równania.
+  const ls = left[1].replace(LEADING_JUNK, "");
   const rs = right[1].trim();
   if (!ls.includes("x") && !rs.includes("x")) return null;
   const L = parseExpr(ls);
@@ -105,7 +118,12 @@ function linearEquation(question: string): Expected | null {
   const sol = -f0 / slope;
   if (!Number.isFinite(sol)) return null;
   const result = `x = ${plNumber(sol)}`;
-  return { value: sol, result, calc: result, equation: true };
+  return {
+    kind: "equation",
+    start: left.index + left[1].length - ls.length,
+    end: at + 1 + right[0].length,
+    expected: { value: sol, result, calc: result, equation: true },
+  };
 }
 
 /** Procent z liczby, np. „20% z 50”. */
@@ -122,39 +140,53 @@ const BINARY = /[\d²³)%]\s*[+\-−·×*\/:÷^]\s*[-−+(√]*\s*[\d(√]/;
 const LOOKS_LIKE_RANGE = /\d[-–]\d|(^|[^\d])\d{1,2}:\d{2}(?!\d)/;
 
 /** Obcina z ciągu dwukropek z zdania („Oblicz: 12 : 4”) i znak równości lub pytajnik na końcu. */
-const cleanRun = (s: string) =>
-  s
-    .trim()
-    .replace(/^[\s:·×*\/÷+.,^]+/, "")
-    .replace(/[\s.,:=?]+$/, "");
+const cleanRun = (s: string) => s.trim().replace(LEADING_JUNK, "").replace(/[\s.,:=?]+$/, "");
 
-/** Rachunek z treści pytania, np. „3 · 4 + 2” albo „20% z 50”: zwraca wynik albo null. */
-function arithmetic(question: string): Expected | null {
+/** Rachunek z treści pytania, np. „3 · 4 + 2” albo „20% z 50”: zwraca wynik i miejsce w treści albo null. */
+function arithmetic(question: string): MathSpot | null {
   const pct = PERCENT.exec(question);
   if (pct) {
     const value = (Number(pct[1].replace(",", ".")) / 100) * Number(pct[2].replace(",", "."));
     const result = plNumber(value);
-    return { value, result, calc: `${pct[0]} = ${result}`, equation: false };
+    return {
+      kind: "percent",
+      start: pct.index,
+      end: pct.index + pct[0].length,
+      expected: { value, result, calc: `${pct[0]} = ${result}`, equation: false },
+    };
   }
   const runs = [...question.matchAll(MATH_RUN)]
-    .map((m) => cleanRun(m[0]))
-    .filter((c) => BINARY.test(c) && !LOOKS_LIKE_RANGE.test(c))
-    .sort((a, b) => b.length - a.length);
+    .map((m) => {
+      const text = cleanRun(m[0]);
+      return { text, start: m.index + m[0].indexOf(text) };
+    })
+    .filter((c) => BINARY.test(c.text) && !LOOKS_LIKE_RANGE.test(c.text))
+    .sort((a, b) => b.text.length - a.text.length);
   for (const run of runs) {
-    const r = parseExpr(run);
+    const r = parseExpr(run.text);
     if (!r.ok) continue;
     const value = r.fn(0);
     if (!Number.isFinite(value)) continue;
     const result = plNumber(value);
-    const shown = run.replace(/\*/g, "·").replace(/-/g, "−");
-    return { value, result, calc: `${shown} = ${result}`, equation: false };
+    const shown = run.text.replace(/\*/g, "·").replace(/-/g, "−");
+    return {
+      kind: "arithmetic",
+      start: run.start,
+      end: run.start + run.text.length,
+      expected: { value, result, calc: `${shown} = ${result}`, equation: false },
+    };
   }
   return null;
 }
 
+/** Rachunek albo równanie liniowe w treści zadania, razem z miejscem, w którym stoi. Null, gdy nie ma czego liczyć. */
+export function locateMath(question: string): MathSpot | null {
+  return linearEquation(question) ?? arithmetic(question);
+}
+
 /** Wynik z treści zadania: rozwiązanie równania liniowego albo wartość rachunku. Null, gdy nie ma czego liczyć. */
 export function expectedFromQuestion(question: string): Expected | null {
-  return linearEquation(question) ?? arithmetic(question);
+  return locateMath(question)?.expected ?? null;
 }
 
 /** Porównuje odpowiedzi z wynikiem i mówi, która jest zaznaczona dobrze. */
