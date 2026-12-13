@@ -14,10 +14,22 @@ import type { TaskDraft } from "../types";
 
 const LETTERS = "ABCDEFGH";
 
+/** Litera odpowiedzi na początku klucza: „B”, „b)”, „Odp. C”, „Odpowiedź: D”, „A. fotosynteza”. */
+const ANSWER_LETTER = /^\s*(?:odp(?:owiedź|\.)?\s*:?\s*)?\(?([a-h])(?=$|[\s).:,;])/i;
+
 /** „B”, „b)”, „Odp. C”, „Odpowiedź: D”, „A. fotosynteza” → indeks odpowiedzi (A = 0) albo null. */
 export function answerIndex(answer: string): number | null {
-  const m = /^\s*(?:odp(?:owiedź|\.)?\s*:?\s*)?\(?([a-h])(?=$|[\s).:,;])/i.exec(answer);
+  const m = ANSWER_LETTER.exec(answer);
   return m ? LETTERS.indexOf(m[1].toUpperCase()) : null;
+}
+
+/** Ten sam klucz z inną literą: („Odp. C”, 0) → „Odp. A”. Null, gdy klucz nie zaczyna się literą odpowiedzi. */
+export function withAnswerLetter(answer: string, index: number): string | null {
+  const m = ANSWER_LETTER.exec(answer);
+  if (!m || index < 0 || index >= LETTERS.length) return null;
+  const at = m.index + m[0].length - 1;
+  const letter = m[1] === m[1].toLowerCase() ? LETTERS[index].toLowerCase() : LETTERS[index];
+  return answer.slice(0, at) + letter + answer.slice(at + 1);
 }
 
 /** Liczba albo ułamek: „14”, „−2,5”, „3/4”. */

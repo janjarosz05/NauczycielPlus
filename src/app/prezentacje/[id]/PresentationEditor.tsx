@@ -7,6 +7,8 @@ import { AiError } from "@/components/AiError";
 import { NumberField } from "@/components/NumberField";
 import { OutlineEditor } from "@/components/slides/OutlineEditor";
 import { SlideCard } from "@/components/slides/SlideCard";
+import { ThemeProvider, useTheme } from "@/components/looks/ThemeContext";
+import { ThemePicker } from "@/components/looks/ThemePicker";
 import { SlidePreview } from "@/components/slides/SlidePreview";
 import { getProvider } from "@/lib/ai";
 import { aiErrorMessage } from "@/lib/ai/errors";
@@ -15,7 +17,8 @@ import { downloadPresentation } from "@/lib/export/download";
 import { plural } from "@/lib/pl";
 import * as ops from "@/lib/presentations/ops";
 import { updatePresentation, usePresentation } from "@/lib/presentations/store";
-import { useProfile } from "@/lib/profile";
+import { profileOwnThemes, useProfile } from "@/lib/profile";
+import { resolveTheme, type Theme } from "@/lib/themes";
 import { useHydrated } from "@/lib/store";
 import type { OutlineItem, Presentation, TeacherProfile } from "@/lib/types";
 
@@ -80,23 +83,29 @@ function Editor({ p, profile }: { p: Presentation; profile: TeacherProfile }) {
     requestSlides(ops.missingSlides(next), next);
   }
 
+  // Motyw wybrany przy tej prezentacji, a gdy go nie ma, domyślny z profilu.
+  const own = profileOwnThemes(profile);
+  const theme = resolveTheme(p.theme, profile.theme, own);
+
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <Link href="/prezentacje" className="text-sm text-muted hover:text-foreground">
-        ← Wszystkie prezentacje
-      </Link>
-      <Settings p={p} up={up} />
-      <Stepper stage={p.stage} />
-      {p.stage === "outline" ? (
-        <OutlineStage p={p} profile={profile} up={up} onApprove={approve} />
-      ) : (
-        <SlidesStage p={p} up={up} generating={generating} failed={failed} requestSlides={requestSlides} />
-      )}
-    </div>
+    <ThemeProvider theme={theme}>
+      <div className="mx-auto max-w-4xl space-y-6">
+        <Link href="/prezentacje" className="text-sm text-muted hover:text-foreground">
+          ← Wszystkie prezentacje
+        </Link>
+        <Settings p={p} up={up} themeId={theme.id} own={own} />
+        <Stepper stage={p.stage} />
+        {p.stage === "outline" ? (
+          <OutlineStage p={p} profile={profile} up={up} onApprove={approve} />
+        ) : (
+          <SlidesStage p={p} up={up} generating={generating} failed={failed} requestSlides={requestSlides} />
+        )}
+      </div>
+    </ThemeProvider>
   );
 }
 
-function Settings({ p, up }: { p: Presentation; up: Up }) {
+function Settings({ p, up, themeId, own }: { p: Presentation; up: Up; themeId: string; own: readonly Theme[] }) {
   const text =
     (key: "subject" | "level" | "topic" | "context") => (e: React.ChangeEvent<HTMLInputElement>) =>
       up((x) => ({ ...x, [key]: e.target.value }));
@@ -132,6 +141,13 @@ function Settings({ p, up }: { p: Presentation; up: Up }) {
           />
         </label>
       </div>
+      <ThemePicker
+        label="Wygląd prezentacji"
+        value={themeId}
+        own={own}
+        onChange={(id) => up((x) => ({ ...x, theme: id }))}
+        note="Motyw zmienia kolory, krój pisma i ozdobę slajdów. Treść zostaje ta sama. Motyw na start i własne motywy ustawiasz w profilu."
+      />
     </section>
   );
 }
@@ -347,6 +363,7 @@ function SlidesStage({
 }
 
 function ExportPanel({ p }: { p: Presentation }) {
+  const theme = useTheme();
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
   const s = ops.summary(p);
@@ -356,7 +373,7 @@ function ExportPanel({ p }: { p: Presentation }) {
     setRunning(true);
     setError("");
     try {
-      await downloadPresentation(p);
+      await downloadPresentation(p, theme);
     } catch (err) {
       console.error(err);
       setError("Nie udało się utworzyć pliku. Spróbuj jeszcze raz.");
@@ -370,7 +387,7 @@ function ExportPanel({ p }: { p: Presentation }) {
       <h3 className="font-medium">Eksport</h3>
       <p className="text-sm text-muted">
         Do pliku trafia slajd tytułowy i {s.kept} {plural(s.kept, "slajd", "slajdy", "slajdów")} z Twoją decyzją, w
-        kolejności konspektu. Notatki dla Ciebie trafiają do notatek prelegenta.
+        kolejności konspektu, w motywie „{theme.name}”. Notatki dla Ciebie trafiają do notatek prelegenta.
         {left > 0 && ` ${left} ${plural(left, "slajd bez decyzji nie trafi", "slajdy bez decyzji nie trafią", "slajdów bez decyzji nie trafi")} do pliku.`}
       </p>
       <button className="btn-primary" disabled={s.kept === 0 || running} onClick={run}>

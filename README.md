@@ -39,9 +39,20 @@ npm test        # testy logiki, silnika animacji i eksportu
    - `paint.ts`: rysuje kształty na płótnie (canvas). To samo daje podgląd i plik wideo.
    - `encode.ts`: zapis do MP4 (H.264) albo WebM klatka po klatce, w przeglądarce
      (WebCodecs + mediabunny), bez serwera.
-7. `src/components/`: karty propozycji, formularze, podgląd slajdu, edytor konspektu,
-   odtwarzacz scen, edytor kodu sceny z podglądem na żywo, edytor scenariusza.
-8. `src/app/*`: strony. `/klasowki/[id]`: po lewej propozycje AI, po prawej „Twoja klasówka”.
+7. Wygląd materiałów. Wybiera go nauczyciel: domyślny w profilu, inny przy konkretnym materiale.
+   - `src/lib/themes.ts`: 7 motywów prezentacji i filmików (kolory, krój pisma, ozdoba slajdu).
+     Każdy kolor ma jedną rolę, a test sprawdza kontrast każdej pary „tekst na tle”.
+     Motyw zmienia tylko wygląd: test porównuje sceny w każdym motywie kształt po kształcie.
+     Własny motyw nauczyciel układa w profilu z 5 kolorów (tło, tekst, przewodni, drugi, slajd
+     tytułowy), kroju i ozdoby. Resztę kolorów wylicza `deriveColors`, a czytelność sprawdzają te
+     same reguły co w gotowych motywach. Gdy coś nie przechodzi, `proposeFix` proponuje te same
+     odcienie w innej jasności; motyw zapisze się dopiero po poprawce. Rachunki na kolorach: `src/lib/color.ts`.
+   - `src/lib/export/sheetStyle.ts`: 5 stylów wydruku klasówki (klasyczny, oszczędny, duży druk,
+     w kratkę, z ramkami). Dotyczą arkusza ucznia, klucz zawsze wygląda tak samo.
+8. `src/components/`: karty propozycji, formularze, podgląd slajdu, edytor konspektu,
+   odtwarzacz scen, edytor kodu sceny z podglądem na żywo, edytor scenariusza,
+   wybór motywu i stylu wydruku, edytor własnego motywu (`looks/`).
+9. `src/app/*`: strony. `/klasowki/[id]`: po lewej propozycje AI, po prawej „Twoja klasówka”.
    `/prezentacje/[id]`: najpierw konspekt, potem decyzja o każdym slajdzie.
    `/filmiki/[id]`: najpierw scenariusz, potem decyzja o każdej scenie, na końcu zapis filmiku.
 

@@ -2,6 +2,9 @@
 // o której losie decyduje nauczyciel.
 
 import type { SceneKind } from "./animation/scene";
+import type { GradeStep } from "./exams/grades";
+import type { SheetStyleId } from "./export/sheetStyle";
+import type { OwnTheme } from "./themes";
 
 export type TaskType =
   | "zamkniete"
@@ -35,6 +38,14 @@ export interface TeacherProfile {
   taskTypes: TaskType[];
   /** Dowolne wskazówki dla AI, np. "unikaj pytań podchwytliwych". */
   notes: string;
+  /** Skala ocen: progi procentowe do klucza odpowiedzi (lib/exams/grades.ts). */
+  gradeScale: GradeStep[];
+  /** Domyślny motyw prezentacji i filmików: gotowy (lib/themes.ts) albo własny z listy niżej. */
+  theme: string;
+  /** Motywy ułożone przez nauczyciela. */
+  ownThemes: OwnTheme[];
+  /** Domyślny styl wydruku klasówek (lib/export/sheetStyle.ts). */
+  sheetStyle: SheetStyleId;
 }
 
 /** Jedno zadanie na klasówkę, tak jak je proponuje AI. */
@@ -66,6 +77,29 @@ export interface Proposal<T> {
   source?: Source;
 }
 
+/**
+ * Wersja zadania dla grupy B. Robi ją logika (lib/exams/variant.ts), nie AI:
+ * - "numbers": inne liczby w rachunku albo równaniu i klucz policzony z nowej treści,
+ * - "options": te same odpowiedzi zadania zamkniętego w innej kolejności,
+ * - "same": to samo zadanie co w grupie A, bo logika nie umie go zmienić z pewnym kluczem,
+ * - "own": wersja wpisana przez nauczyciela.
+ */
+export interface TaskVariant {
+  draft: TaskDraft;
+  how: "numbers" | "options" | "same" | "own";
+  /** Jedno zdanie dla nauczyciela: co logika zrobiła albo dlaczego nic nie zmieniła. */
+  note: string;
+  /** Zadanie grupy A, z którego powstała ta wersja. Gdy A się zmieni, wersję logiki liczymy od nowa. */
+  basedOn: TaskDraft;
+  /** Które to losowanie liczb (0 to pierwsze). */
+  roll: number;
+}
+
+/** Zadanie w klasówce: propozycja z decyzją nauczyciela i, gdy klasówka ma dwie grupy, wersja dla grupy B. */
+export interface ExamItem extends Proposal<TaskDraft> {
+  variantB?: TaskVariant;
+}
+
 /** Klasówka (sprawdzian) zapisana w przeglądarce nauczyciela. */
 export interface Exam {
   id: string;
@@ -83,7 +117,13 @@ export interface Exam {
    * Wszystkie zadania: propozycje AI (każda z decyzją nauczyciela) i zadania nauczyciela.
    * Kolejność w tablicy to kolejność w arkuszu.
    */
-  items: Proposal<TaskDraft>[];
+  items: ExamItem[];
+  /** true: klasówka ma grupy A i B. Zadania w klasówce mają wtedy wersję B (ExamItem.variantB). */
+  groupB?: boolean;
+  /** false: klucz odpowiedzi bez skali ocen. Brak pola znaczy: ze skalą. */
+  gradesInKey?: boolean;
+  /** Styl wydruku wybrany dla tej klasówki. Brak pola: domyślny z profilu. */
+  sheetStyle?: SheetStyleId;
 }
 
 /** Punkt konspektu w wersji od AI: przyszły slajd. */
@@ -130,6 +170,8 @@ export interface Presentation {
   outline: OutlineItem[];
   /** Wszystkie propozycje slajdów, także odrzucone (historia decyzji). */
   slides: SlideProposal[];
+  /** Motyw wybrany dla tej prezentacji. Brak pola: domyślny z profilu. */
+  theme?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -157,11 +199,30 @@ export interface SceneDraft {
   rationale: string;
 }
 
+/**
+ * Raport pętli poprawek (lib/ai/autofix.ts): co automatyczna kontrola odesłała AI do poprawki
+ * i którą wersję widzi nauczyciel. Zapisany przy propozycji, żeby poprawka nigdy nie była po cichu.
+ */
+export interface AutoFixReport {
+  /** Ile poprawek AI zrobiło po uwagach kontroli. */
+  rounds: number;
+  /** Uwagi do pierwszej wersji, które kontrola odesłała do AI. Puste, gdy pierwsza wersja przeszła. */
+  sent: string[];
+  /** Którą wersję widzi nauczyciel: poprawioną czy pierwszą (gdy poprawka wyszła gorzej albo się nie udała). */
+  shown: "fixed" | "first";
+  /** Ile uwag kontrola miała do wersji, którą widzi nauczyciel, w chwili gdy AI ją oddało. */
+  remaining: number;
+  /** Komunikat błędu, gdy AI nie odpowiedziało na prośbę o poprawkę. */
+  fixError?: string;
+}
+
 /** Propozycja sceny przypisana do punktu scenariusza. */
 export interface SceneProposal extends Proposal<SceneDraft> {
   itemId: string;
   /** Punkt scenariusza taki, jaki był, gdy AI pisało tę scenę. Brak pola: stare dane, bez sprawdzenia. */
   forItem?: StoryboardDraft;
+  /** Jest tylko wtedy, gdy kontrola miała uwagi do pierwszej wersji od AI. */
+  autoFix?: AutoFixReport;
 }
 
 /** Filmik animowany kodem, zapisany w przeglądarce nauczyciela. */
@@ -177,6 +238,8 @@ export interface Video {
   storyboard: StoryboardItem[];
   /** Wszystkie propozycje scen, także odrzucone (historia decyzji). */
   scenes: SceneProposal[];
+  /** Motyw wybrany dla tego filmiku. Brak pola: domyślny z profilu. */
+  theme?: string;
   createdAt: number;
   updatedAt: number;
 }

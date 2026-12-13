@@ -21,13 +21,15 @@ interface Props {
   initial: TaskDraft;
   /** Typ można zmienić tylko we własnym zadaniu. */
   allowTypeChange?: boolean;
+  /** Wersja dla grupy B: punkty zawsze idą za grupą A, więc pola punktów nie ma. */
+  lockPoints?: boolean;
   saveLabel: string;
   onSave: (draft: TaskDraft) => void;
   onCancel: () => void;
 }
 
 /** Formularz zadania: do poprawiania propozycji AI i do pisania własnych zadań. */
-export function TaskForm({ initial, allowTypeChange = false, saveLabel, onSave, onCancel }: Props) {
+export function TaskForm({ initial, allowTypeChange = false, lockPoints = false, saveLabel, onSave, onCancel }: Props) {
   const [d, setD] = useState<TaskDraft>(() => withOptions(initial));
   const set = (patch: Partial<TaskDraft>) => setD((cur) => withOptions({ ...cur, ...patch }));
 
@@ -86,16 +88,20 @@ export function TaskForm({ initial, allowTypeChange = false, saveLabel, onSave, 
             onChange={(e) => set({ answer: e.target.value })}
           />
         </label>
-        <label className="block text-sm">
-          Punkty
-          <NumberField
-            min={0}
-            integer={false}
-            className="input max-w-24"
-            value={d.points}
-            onChange={(n) => set({ points: n ?? 0 })}
-          />
-        </label>
+        {lockPoints ? (
+          <p className="self-end pb-2 text-sm text-muted">Punkty: {String(d.points).replace(".", ",")} (jak w grupie A)</p>
+        ) : (
+          <label className="block text-sm">
+            Punkty
+            <NumberField
+              min={0}
+              integer={false}
+              className="input max-w-24"
+              value={d.points}
+              onChange={(n) => set({ points: n ?? 0 })}
+            />
+          </label>
+        )}
       </div>
       <TruthBox checks={checkTask(d)} />
       <div className="flex gap-2">

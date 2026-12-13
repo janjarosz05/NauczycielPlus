@@ -6,15 +6,19 @@ import { useMemo, useRef, useState } from "react";
 import { AiError } from "@/components/AiError";
 import { NumberField } from "@/components/NumberField";
 import { SceneCard } from "@/components/video/SceneCard";
+import { ThemeProvider, useTheme } from "@/components/looks/ThemeContext";
+import { ThemePicker } from "@/components/looks/ThemePicker";
 import { ScenePlayer } from "@/components/video/ScenePlayer";
 import { StoryboardEditor } from "@/components/video/StoryboardEditor";
 import { getProvider } from "@/lib/ai";
+import { proposeCheckedScene } from "@/lib/ai/checked";
 import { aiErrorMessage } from "@/lib/ai/errors";
 import { newId } from "@/lib/collection";
 import { saveBlob } from "@/lib/export/save";
 import { fileBaseName } from "@/lib/export/sheet";
 import { plural } from "@/lib/pl";
-import { useProfile } from "@/lib/profile";
+import { profileOwnThemes, useProfile } from "@/lib/profile";
+import { resolveTheme, type Theme } from "@/lib/themes";
 import { useHydrated } from "@/lib/store";
 import type { StoryboardItem, TeacherProfile, Video } from "@/lib/types";
 import * as ops from "@/lib/videos/ops";
@@ -45,10 +49,16 @@ type Up = (fn: (v: Video) => Video) => void;
 function Editor({ v, profile }: { v: Video; profile: TeacherProfile }) {
   const up: Up = (fn) => updateVideo(v.id, fn);
   const [generating, setGenerating] = useState<string[]>([]);
+  /** Punkty scenariusza, których pierwszą wersję automatyczna kontrola odesłała AI do poprawki. */
+  const [fixing, setFixing] = useState<string[]>([]);
   /** Błędy ostatniej próby dla punktu scenariusza (itemId -> komunikat). */
   const [failed, setFailed] = useState<Record<string, string>>({});
 
-  /** Prosi AI o kod scen dla wskazanych punktów scenariusza (każda scena osobno, równolegle). */
+  /**
+   * Prosi AI o kod scen dla wskazanych punktów scenariusza (każda scena osobno, równolegle).
+   * Każdą wersję sprawdza automatyczna kontrola. Przy uwagach AI poprawia raz, a raport z tego
+   * zostaje przy propozycji (lib/ai/checked.ts). Decyzję i tak podejmuje nauczyciel.
+   */
   async function requestScenes(items: StoryboardItem[], base: Video) {
     const ids = items.map((o) => o.id);
     setGenerating((g) => [...g, ...ids]);
@@ -56,20 +66,25 @@ function Editor({ v, profile }: { v: Video; profile: TeacherProfile }) {
     await Promise.all(
       items.map(async (item) => {
         try {
-          const draft = await getProvider().proposeScene({
-            topic: base.topic,
-            item,
-            storyboard: base.storyboard,
-            index: base.storyboard.findIndex((o) => o.id === item.id),
-            profile,
-            context: base.context,
-            rejected: ops.rejectedScenes(base, item.id).map((s) => ({ draft: s.draft, reason: s.rejectionReason })),
-          });
-          up((x) => ops.addScene(x, ops.newSceneProposal(newId(), item.id, draft, item)));
+          const { draft, report } = await proposeCheckedScene(
+            getProvider(),
+            {
+              topic: base.topic,
+              item,
+              storyboard: base.storyboard,
+              index: base.storyboard.findIndex((o) => o.id === item.id),
+              profile,
+              context: base.context,
+              rejected: ops.rejectedScenes(base, item.id).map((s) => ({ draft: s.draft, reason: s.rejectionReason })),
+            },
+            { onFixing: () => setFixing((f) => [...f, item.id]) },
+          );
+          up((x) => ops.addScene(x, ops.newSceneProposal(newId(), item.id, draft, item, report)));
         } catch (err) {
           setFailed((f) => ({ ...f, [item.id]: aiErrorMessage(err) }));
         } finally {
           setGenerating((g) => g.filter((x) => x !== item.id));
+          setFixing((f) => f.filter((x) => x !== item.id));
         }
       }),
     );
@@ -81,23 +96,29 @@ function Editor({ v, profile }: { v: Video; profile: TeacherProfile }) {
     requestScenes(ops.missingScenes(next), next);
   }
 
+  // Motyw wybrany przy tym filmiku, a gdy go nie ma, domyślny z profilu.
+  const own = profileOwnThemes(profile);
+  const theme = resolveTheme(v.theme, profile.theme, own);
+
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <Link href="/filmiki" className="text-sm text-muted hover:text-foreground">
-        ← Wszystkie filmiki
-      </Link>
-      <Settings v={v} up={up} />
-      <Stepper stage={v.stage} />
-      {v.stage === "storyboard" ? (
-        <StoryboardStage v={v} profile={profile} up={up} onApprove={approve} />
-      ) : (
-        <ScenesStage v={v} up={up} generating={generating} failed={failed} requestScenes={requestScenes} />
-      )}
-    </div>
+    <ThemeProvider theme={theme}>
+      <div className="mx-auto max-w-5xl space-y-6">
+        <Link href="/filmiki" className="text-sm text-muted hover:text-foreground">
+          ← Wszystkie filmiki
+        </Link>
+        <Settings v={v} up={up} themeId={theme.id} own={own} />
+        <Stepper stage={v.stage} />
+        {v.stage === "storyboard" ? (
+          <StoryboardStage v={v} profile={profile} up={up} onApprove={approve} />
+        ) : (
+          <ScenesStage v={v} up={up} generating={generating} fixing={fixing} failed={failed} requestScenes={requestScenes} />
+        )}
+      </div>
+    </ThemeProvider>
   );
 }
 
-function Settings({ v, up }: { v: Video; up: Up }) {
+function Settings({ v, up, themeId, own }: { v: Video; up: Up; themeId: string; own: readonly Theme[] }) {
   const text =
     (key: "subject" | "level" | "topic" | "context") => (e: React.ChangeEvent<HTMLInputElement>) =>
       up((x) => ({ ...x, [key]: e.target.value }));
@@ -133,6 +154,13 @@ function Settings({ v, up }: { v: Video; up: Up }) {
           />
         </label>
       </div>
+      <ThemePicker
+        label="Wygląd filmiku"
+        value={themeId}
+        own={own}
+        onChange={(id) => up((x) => ({ ...x, theme: id }))}
+        note="Motyw zmienia kolory scen. Treść, układ i czas scen zostają te same. Motyw na start i własne motywy ustawiasz w profilu."
+      />
     </section>
   );
 }
@@ -263,12 +291,14 @@ function ScenesStage({
   v,
   up,
   generating,
+  fixing,
   failed,
   requestScenes,
 }: {
   v: Video;
   up: Up;
   generating: string[];
+  fixing: string[];
   failed: Record<string, string>;
   requestScenes: (items: StoryboardItem[], base: Video) => void;
 }) {
@@ -320,6 +350,7 @@ function ScenesStage({
             scene={scene}
             rejectedCount={ops.rejectedScenes(v, item.id).length}
             generating={generating.includes(item.id)}
+            fixing={fixing.includes(item.id)}
             onRequest={() => requestScenes([item], v)}
             onAccept={() => scene && up((x) => ops.acceptScene(x, scene.id))}
             onSaveEdit={(d) => scene && up((x) => ops.saveSceneEdit(x, scene.id, d))}
@@ -350,6 +381,7 @@ type ExportState =
   | { status: "error"; message: string };
 
 function ExportPanel({ v }: { v: Video }) {
+  const theme = useTheme();
   const [state, setState] = useState<ExportState>({ status: "idle" });
   const abort = useRef<AbortController | null>(null);
   const parts = useMemo(() => ops.film(v), [v]);
@@ -366,6 +398,7 @@ function ExportPanel({ v }: { v: Video }) {
     try {
       const { encodeVideo } = await import("@/lib/animation/encode");
       const video = await encodeVideo(specs, {
+        palette: theme.colors,
         signal: controller.signal,
         onProgress: (progress) => setState({ status: "running", progress }),
       });
@@ -391,7 +424,7 @@ function ExportPanel({ v }: { v: Video }) {
       <h3 className="font-medium">Zapis filmiku</h3>
       <p className="text-sm text-muted">
         Do filmiku {plural(s.kept, "trafia", "trafiają", "trafia")} {s.kept} {plural(s.kept, "scena", "sceny", "scen")} z Twoją decyzją, w kolejności scenariusza.
-        Długość: {ops.formatDuration(s.duration)}. Obraz 1280×720, 30 klatek na sekundę, na razie bez dźwięku.
+        Długość: {ops.formatDuration(s.duration)}. Obraz 1280×720, 30 klatek na sekundę, motyw „{theme.name}”, na razie bez dźwięku.
         {left > 0 && ` ${left} ${plural(left, "scena bez decyzji nie trafi", "sceny bez decyzji nie trafią", "scen bez decyzji nie trafi")} do filmiku.`}
       </p>
       {staleInFilm > 0 && (

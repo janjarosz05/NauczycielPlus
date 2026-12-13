@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseScene } from "../animation/code";
 import { CODE, sampleVideo, sceneDraft } from "./fixtures";
+import type { AutoFixReport } from "../types";
 import * as ops from "./ops";
 
 /** Zatwierdza scenariusz i dodaje po jednej propozycji sceny (s1, s2, s3). */
@@ -142,5 +143,22 @@ describe("decyzje o scenach", () => {
   it("czas w zapisie minuty:sekundy", () => {
     expect(ops.formatDuration(42)).toBe("0:42");
     expect(ops.formatDuration(125.4)).toBe("2:05");
+  });
+});
+
+describe("raport pętli poprawek przy scenie", () => {
+  const report: AutoFixReport = { rounds: 1, sent: ["Punkt nie leży na wykresie."], shown: "fixed", remaining: 0 };
+
+  it("zostaje przy propozycji, gdy kontrola miała uwagi do pierwszej wersji", () => {
+    const scene = ops.newSceneProposal("s1", "i1", sceneDraft(CODE.plansza), undefined, report);
+    expect(scene.autoFix).toEqual(report);
+    const v = ops.acceptScene(ops.addScene(ops.approveStoryboard(sampleVideo()), scene), "s1");
+    expect(ops.currentScene(v, "i1")?.autoFix).toEqual(report);
+  });
+
+  it("nie ma go, gdy pierwsza wersja przeszła kontrolę", () => {
+    const clean: AutoFixReport = { rounds: 0, sent: [], shown: "first", remaining: 0 };
+    expect(ops.newSceneProposal("s1", "i1", sceneDraft(CODE.plansza), undefined, clean)).not.toHaveProperty("autoFix");
+    expect(ops.newSceneProposal("s1", "i1", sceneDraft(CODE.plansza))).not.toHaveProperty("autoFix");
   });
 });

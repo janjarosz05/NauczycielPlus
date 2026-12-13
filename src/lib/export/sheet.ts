@@ -2,8 +2,10 @@
  * Jeden neutralny model arkusza, z którego powstaje i PDF, i DOCX.
  * Do arkusza trafiają wyłącznie zadania, o których zdecydował nauczyciel.
  */
-import { keptItems } from "../exams/ops";
+import { gradeTable, pointRange, pointStep, thresholdText, type GradeRow, type GradeStep } from "../exams/grades";
+import { draftFor, keptItems } from "../exams/ops";
 import type { Exam, TaskType } from "../types";
+import { resolveSheetStyle, type SheetStyleId } from "./sheetStyle";
 
 export interface SheetTask {
   no: number;
@@ -20,51 +22,88 @@ export interface SheetKeyRow {
   points: number;
 }
 
+export type Group = "A" | "B";
+
 export interface SheetModel {
   title: string;
   subtitle: string;
+  /** Grupa, dla której jest ten arkusz. Brak pola: klasówka ma jedną grupę i nic o grupach nie drukujemy. */
+  group?: Group;
   instructions: string;
   durationMin: number | null;
   totalPoints: number;
   tasks: SheetTask[];
   key: SheetKeyRow[];
+  /** Skala ocen w punktach tej klasówki, drukowana pod kluczem. Brak pola: bez skali. */
+  grades?: { rows: GradeRow[]; step: number };
+  /** Styl wydruku arkusza dla ucznia: wybrany przy klasówce albo domyślny z profilu. */
+  style: SheetStyleId;
 }
 
 export type SheetVariant = "uczen" | "klucz";
 
-export const LETTERS = "ABCDEFGHIJ";
-
-/** Ile linijek do pisania zostawić pod zadaniem. */
-export function answerLines(type: TaskType): number {
-  if (type === "otwarte") return 5;
-  if (type === "obliczeniowe") return 6;
-  return 0;
+export interface SheetOptions {
+  /** Dla której grupy budujemy arkusz (ma znaczenie tylko w klasówce z grupami A i B). */
+  group?: Group;
+  /** Skala ocen z profilu nauczyciela. Bez niej klucz nie ma skali. */
+  gradeScale?: GradeStep[];
+  /** Domyślny styl wydruku z profilu nauczyciela. Liczy się, gdy klasówka nie ma własnego. */
+  style?: SheetStyleId;
 }
 
-export function buildSheet(exam: Exam): SheetModel {
-  const kept = keptItems(exam);
-  const tasks: SheetTask[] = kept.map((p, i) => ({
+export const LETTERS = "ABCDEFGHIJ";
+
+export function buildSheet(exam: Exam, opts: SheetOptions = {}): SheetModel {
+  const group: Group | undefined = exam.groupB ? (opts.group ?? "A") : undefined;
+  const drafts = keptItems(exam).map((p) => draftFor(p, group ?? "A"));
+  const tasks: SheetTask[] = drafts.map((d, i) => ({
     no: i + 1,
-    type: p.draft.type,
-    content: p.draft.content.trim(),
-    options: p.draft.type === "zamkniete" ? p.draft.options?.filter((o) => o.trim()) : undefined,
-    points: p.draft.points,
+    type: d.type,
+    content: d.content.trim(),
+    options: d.type === "zamkniete" ? d.options?.filter((o) => o.trim()) : undefined,
+    points: d.points,
   }));
-  return {
+  const totalPoints = tasks.reduce((sum, t) => sum + t.points, 0);
+  const model: SheetModel = {
     title: exam.title.trim() || "Klasówka",
     subtitle: [exam.subject, exam.level].map((s) => s.trim()).filter(Boolean).join(" · "),
     instructions: exam.instructions.trim(),
     durationMin: exam.durationMin,
-    totalPoints: tasks.reduce((sum, t) => sum + t.points, 0),
+    totalPoints,
     tasks,
-    key: kept.map((p, i) => ({
-      no: i + 1,
-      content: p.draft.content.trim(),
-      answer: p.draft.answer.trim(),
-      points: p.draft.points,
-    })),
+    key: drafts.map((d, i) => ({ no: i + 1, content: d.content.trim(), answer: d.answer.trim(), points: d.points })),
+    style: resolveSheetStyle(exam.sheetStyle, opts.style).id,
   };
+  if (group) model.group = group;
+  if (opts.gradeScale && exam.gradesInKey !== false && totalPoints > 0) {
+    const step = pointStep(tasks.map((t) => t.points));
+    model.grades = { rows: gradeTable(opts.gradeScale, totalPoints, step), step };
+  }
+  return model;
 }
+
+const plPoints = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
+
+/** Wiersze skali ocen do tabeli w kluczu: ocena, próg, punkty. */
+export function gradeLines(m: SheetModel): [string, string, string][] {
+  const rows = m.grades?.rows ?? [];
+  return rows.map((r, i) => [r.label, thresholdText(rows, i), pointRange(r)]);
+}
+
+/** Dopisek pod skalą: z czego jest liczona i których ocen nie da się dostać przy tej liczbie punktów. */
+export function gradeNote(m: SheetModel): string {
+  if (!m.grades) return "";
+  const lost = m.grades.rows.filter((r) => !r.reachable).map((r) => r.label);
+  return [
+    `Razem ${plPoints(m.totalPoints)} pkt. Ocena należy się od pełnego progu, przedziały liczone co ${plPoints(m.grades.step)} pkt.`,
+    lost.length ? `Przy tej liczbie punktów nie da się uzyskać oceny: ${lost.join(", ")}.` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** Dopisek o grupie do tytułów i stopek: „ · grupa B” albo nic. */
+export const groupSuffix = (m: SheetModel) => (m.group ? ` · grupa ${m.group}` : "");
 
 /** Linia z informacjami pod tytułem, np. "Biologia · 7 klasa · Czas: 45 min · Razem: 12 pkt". */
 export function metaLine(m: SheetModel): string {
@@ -90,7 +129,8 @@ export function fileBaseName(title: string, fallback = "klasowka"): string {
 }
 
 export function fileName(m: SheetModel, variant: SheetVariant, ext: "pdf" | "docx"): string {
-  return `${fileBaseName(m.title)}${variant === "klucz" ? "-klucz" : ""}.${ext}`;
+  const group = m.group ? `-grupa-${m.group.toLowerCase()}` : "";
+  return `${fileBaseName(m.title)}${group}${variant === "klucz" ? "-klucz" : ""}.${ext}`;
 }
 
 /** Krótki fragment treści zadania do klucza odpowiedzi. */

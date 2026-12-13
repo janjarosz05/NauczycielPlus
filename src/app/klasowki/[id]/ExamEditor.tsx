@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { AiError } from "@/components/AiError";
 import { NumberField } from "@/components/NumberField";
+import { SheetStylePicker } from "@/components/looks/SheetStylePicker";
 import { ExamItemCard } from "@/components/tasks/ExamItemCard";
 import { InboxCard } from "@/components/tasks/InboxCard";
 import { TaskForm } from "@/components/tasks/TaskForm";
@@ -13,7 +14,8 @@ import { aiErrorMessage } from "@/lib/ai/errors";
 import * as ops from "@/lib/exams/ops";
 import { newId, updateExam, useExam } from "@/lib/exams/store";
 import { downloadExam, type ExportFormat } from "@/lib/export/download";
-import type { SheetVariant } from "@/lib/export/sheet";
+import { buildSheet, gradeLines, gradeNote, type Group, type SheetVariant } from "@/lib/export/sheet";
+import { plural } from "@/lib/pl";
 import { useProfile } from "@/lib/profile";
 import { useHydrated } from "@/lib/store";
 import { TASK_TYPE_LABELS, type Exam, type TaskDraft, type TaskType, type TeacherProfile } from "@/lib/types";
@@ -39,7 +41,8 @@ export function ExamEditor() {
 }
 
 function Editor({ exam, profile }: { exam: Exam; profile: TeacherProfile }) {
-  const up = (fn: (e: Exam) => Exam) => updateExam(exam.id, fn);
+  // Po każdej zmianie logika pilnuje, żeby zadania w klasówce z dwiema grupami miały aktualną wersję B.
+  const up = (fn: (e: Exam) => Exam) => updateExam(exam.id, (e) => ops.syncGroupB(fn(e)));
   const kept = ops.keptItems(exam);
   const pending = ops.pendingItems(exam);
   const rejected = ops.rejectedItems(exam);
@@ -106,10 +109,21 @@ function Editor({ exam, profile }: { exam: Exam; profile: TeacherProfile }) {
               onSaveEdit={(d) => up((e) => ops.saveEdit(e, p.id, d))}
               onTakeOut={() => up((e) => ops.takeOut(e, p.id))}
               onRevertToAi={() => up((e) => ops.revertToAi(e, p.id))}
+              groupB={
+                exam.groupB
+                  ? {
+                      onReroll: () => up((e) => ops.rerollVariant(e, p.id)),
+                      onSaveEdit: (d) => up((e) => ops.saveVariantEdit(e, p.id, d)),
+                      onReset: () => up((e) => ops.resetVariant(e, p.id)),
+                      onKeep: () => up((e) => ops.keepVariant(e, p.id)),
+                    }
+                  : undefined
+              }
             />
           ))}
           <AddOwnTask profile={profile} onAdd={(d) => up((e) => ops.append(e, [ops.newOwnTask(newId(), d)]))} />
-          <ExportPanel exam={exam} />
+          <GroupPanel exam={exam} up={up} />
+          <ExportPanel exam={exam} profile={profile} up={up} />
         </section>
       </div>
     </div>
@@ -117,6 +131,80 @@ function Editor({ exam, profile }: { exam: Exam; profile: TeacherProfile }) {
 }
 
 type Up = (fn: (e: Exam) => Exam) => void;
+
+/**
+ * Grupy A i B. Grupę B tworzy logika na kliknięcie nauczyciela: zmienia liczby tam, gdzie sama
+ * umie policzyć klucz, przestawia odpowiedzi zadań zamkniętych, a resztę zostawia i mówi dlaczego.
+ */
+function GroupPanel({ exam, up }: { exam: Exam; up: Up }) {
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const kept = ops.keptItems(exam).length;
+
+  if (!exam.groupB) {
+    return (
+      <div className="space-y-2 rounded-lg border border-border bg-card p-4 text-sm" data-testid="group-panel">
+        <h3 className="font-medium">Grupy A i B</h3>
+        <p className="text-muted">
+          Grupę B przygotowuje logika, nie AI. Tam, gdzie umie sama policzyć klucz (rachunek, równanie, procent),
+          zmienia liczby. W zadaniach zamkniętych przestawia odpowiedzi. Pozostałe zadania zostają takie same
+          i możesz wpisać ich własną wersję.
+        </p>
+        <button className="btn-primary" disabled={kept === 0} onClick={() => up(ops.createGroupB)}>
+          Utwórz grupę B
+        </button>
+      </div>
+    );
+  }
+
+  const b = ops.groupBSummary(exam);
+  const parts = [
+    b.numbers > 0 && `inne liczby: ${b.numbers}`,
+    b.options > 0 && `inna kolejność odpowiedzi: ${b.options}`,
+    b.own > 0 && `Twoja wersja: ${b.own}`,
+    b.same > 0 && `bez zmian: ${b.same}`,
+  ].filter(Boolean);
+  return (
+    <div className="space-y-2 rounded-lg border border-accent bg-card p-4 text-sm" data-testid="group-panel">
+      <h3 className="font-medium">Grupy A i B</h3>
+      <p data-testid="group-b-summary">
+        {parts.length ? `Grupa B: ${parts.join(" · ")}.` : "Grupa B jest pusta: dodaj zadania do klasówki."}
+      </p>
+      {b.same > 0 && (
+        <p className="text-amber-700">
+          {b.same} {plural(b.same, "zadanie jest takie samo", "zadania są takie same", "zadań jest takich samych")} w obu
+          grupach. Przy każdym jest napisane dlaczego i możesz wpisać własną wersję.
+        </p>
+      )}
+      <p className="text-muted">
+        Wersję B każdego zadania widzisz pod zadaniem. Punkty są takie same w obu grupach, a nowe zadania od razu
+        dostają wersję B.
+      </p>
+      {confirmRemove ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span>
+            Usunąć grupę B{b.own > 0 ? ` razem z Twoimi wersjami zadań (${b.own})` : ""}?
+          </span>
+          <button
+            className="btn-primary"
+            onClick={() => {
+              up(ops.removeGroupB);
+              setConfirmRemove(false);
+            }}
+          >
+            Tak, usuń grupę B
+          </button>
+          <button className="btn" onClick={() => setConfirmRemove(false)}>
+            Anuluj
+          </button>
+        </div>
+      ) : (
+        <button className="btn" onClick={() => setConfirmRemove(true)}>
+          Usuń grupę B
+        </button>
+      )}
+    </div>
+  );
+}
 
 function SheetSettings({ exam, up }: { exam: Exam; up: Up }) {
   const field = (key: "subject" | "level") => (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -335,16 +423,19 @@ function AddOwnTask({ profile, onAdd }: { profile: TeacherProfile; onAdd: (d: Ta
   );
 }
 
-function ExportPanel({ exam }: { exam: Exam }) {
+function ExportPanel({ exam, profile, up }: { exam: Exam; profile: TeacherProfile; up: Up }) {
   const [running, setRunning] = useState<string | null>(null);
   const [error, setError] = useState("");
   const s = ops.summary(exam);
+  const withGrades = exam.gradesInKey !== false;
+  const preview = buildSheet(exam, { gradeScale: profile.gradeScale, style: profile.sheetStyle });
+  const groups: (Group | undefined)[] = exam.groupB ? ["A", "B"] : [undefined];
 
-  async function run(variant: SheetVariant, format: ExportFormat) {
-    setRunning(`${variant}-${format}`);
+  async function run(group: Group | undefined, variant: SheetVariant, format: ExportFormat) {
+    setRunning(`${group}-${variant}-${format}`);
     setError("");
     try {
-      await downloadExam(exam, variant, format);
+      await downloadExam(exam, variant, format, { group, gradeScale: profile.gradeScale, style: profile.sheetStyle });
     } catch (err) {
       console.error(err);
       setError("Nie udało się utworzyć pliku. Spróbuj jeszcze raz.");
@@ -353,30 +444,95 @@ function ExportPanel({ exam }: { exam: Exam }) {
     }
   }
 
-  const button = (variant: SheetVariant, format: ExportFormat) => (
-    <button className="btn" disabled={s.kept === 0 || running !== null} onClick={() => run(variant, format)}>
-      {running === `${variant}-${format}` ? "Tworzę…" : format === "pdf" ? "PDF" : "Word (DOCX)"}
-    </button>
-  );
+  const button = (group: Group | undefined, variant: SheetVariant, format: ExportFormat) => {
+    const name = format === "pdf" ? "PDF" : "Word (DOCX)";
+    const what = variant === "klucz" ? "klucz odpowiedzi" : "arkusz dla ucznia";
+    return (
+      <button
+        className="btn"
+        // W klasówce z grupami same „PDF” i „Word” nie mówią, o który plik chodzi.
+        aria-label={group ? `Grupa ${group}, ${what}, ${name}` : undefined}
+        disabled={s.kept === 0 || running !== null}
+        onClick={() => run(group, variant, format)}
+      >
+        {running === `${group}-${variant}-${format}` ? "Tworzę…" : name}
+      </button>
+    );
+  };
 
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-card p-4">
+    <div className="space-y-3 rounded-lg border border-border bg-card p-4" data-testid="export-panel">
       <h3 className="font-medium">Eksport</h3>
       <p className="text-sm text-muted">
         Do pliku trafiają tylko zadania z sekcji „Twoja klasówka” ({s.kept}, razem {s.points} pkt), w tej kolejności.
         {s.pending > 0 && ` Propozycje czekające na decyzję (${s.pending}) nie trafią do pliku.`}
       </p>
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="w-full sm:w-36">Arkusz dla ucznia:</span>
-        {button("uczen", "pdf")}
-        {button("uczen", "docx")}
-      </div>
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="w-full sm:w-36">Klucz odpowiedzi:</span>
-        {button("klucz", "pdf")}
-        {button("klucz", "docx")}
-      </div>
+      {groups.map((group) => (
+        <div key={group ?? "one"} className="space-y-2" data-testid={group ? `export-group-${group}` : undefined}>
+          {group && <p className="text-sm font-medium">Grupa {group}</p>}
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="w-full sm:w-36">Arkusz dla ucznia:</span>
+            {button(group, "uczen", "pdf")}
+            {button(group, "uczen", "docx")}
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="w-full sm:w-36">Klucz odpowiedzi:</span>
+            {button(group, "klucz", "pdf")}
+            {button(group, "klucz", "docx")}
+          </div>
+        </div>
+      ))}
       {error && <p className="text-sm text-red-600">{error}</p>}
+
+      <div className="border-t border-border pt-3">
+        <SheetStylePicker
+          label="Styl wydruku arkusza"
+          value={preview.style}
+          onChange={(id) => up((x) => ({ ...x, sheetStyle: id }))}
+          note="Styl zmienia wygląd arkusza dla ucznia: pismo, marginesy i miejsce na odpowiedź. Zadania i klucz zostają te same. Styl na start ustawiasz w profilu."
+        />
+      </div>
+
+      <div className="space-y-2 border-t border-border pt-3 text-sm">
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={withGrades}
+            onChange={(e) => up((x) => ({ ...x, gradesInKey: e.target.checked }))}
+          />
+          Skala ocen w kluczu odpowiedzi
+        </label>
+        {withGrades && preview.grades && (
+          <>
+            <table className="w-full max-w-md text-left" data-testid="grade-preview">
+              <thead>
+                <tr className="text-muted">
+                  <th className="py-0.5 font-normal">Ocena</th>
+                  <th className="py-0.5 font-normal">Próg</th>
+                  <th className="py-0.5 text-right font-normal">Punkty</th>
+                </tr>
+              </thead>
+              <tbody>
+                {gradeLines(preview).map(([label, threshold, points]) => (
+                  <tr key={label} className="border-t border-border">
+                    <td className="py-0.5">{label}</td>
+                    <td className="py-0.5 text-muted">{threshold}</td>
+                    <td className="py-0.5 text-right tabular-nums">{points}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="text-muted">
+              {gradeNote(preview)} Progi ustawiasz w{" "}
+              <Link href="/profil" className="text-accent underline">
+                profilu
+              </Link>
+              .
+            </p>
+          </>
+        )}
+        {withGrades && !preview.grades && <p className="text-muted">Skala pojawi się, gdy klasówka będzie miała punkty.</p>}
+      </div>
     </div>
   );
 }

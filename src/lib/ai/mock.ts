@@ -1,13 +1,15 @@
 import type { OutlineDraft, SlideDraft, TaskDraft, TaskType, TeacherProfile } from "../types";
 import { STYLE_LABELS } from "../types";
-import { AIError, takeDebugFailure } from "./errors";
-import { mockScene, mockStoryboard } from "./mockVideo";
+import { AIError, takeDebugFailure, takeDebugSloppy } from "./errors";
+import { mockScene, mockSceneFix, mockStoryboard, spoilScene } from "./mockVideo";
 import type { AIProvider, ProposeOutlineInput, ProposeSlideInput, ProposeTasksInput } from "./provider";
+
+const debugStorage = () => (typeof localStorage === "undefined" ? undefined : localStorage);
 
 /** Udaje czas pracy modelu. Na życzenie (localStorage, patrz errors.ts) udaje też awarię sieci. */
 async function wait(ms: number) {
   await new Promise((r) => setTimeout(r, ms));
-  if (takeDebugFailure(typeof localStorage === "undefined" ? undefined : localStorage)) throw new AIError("network");
+  if (takeDebugFailure(debugStorage())) throw new AIError("network");
 }
 
 let counter = 0;
@@ -61,14 +63,20 @@ function makeTask(type: TaskType, input: ProposeTasksInput, n: number): TaskDraf
         points: 1,
         rationale: why + " Luka wymaga od Ciebie wpisania klucza, bo udawane AI go nie zna.",
       };
-    case "obliczeniowe":
+    case "obliczeniowe": {
+      // Prawdziwy rachunek albo równanie, żeby strażnik klucza i grupa B miały co liczyć także w trybie próbnym.
+      const a = (n % 7) + 2;
+      const b = (n % 5) + 3;
+      const c = (n % 9) + 1;
+      const equation = n % 2 === 0;
       return {
         type,
-        content: `Zadanie obliczeniowe związane z tematem „${topic}”: oblicz wartość dla danych a = ${n + 2}, b = ${n * 3}. [wariant ${n}]`,
-        answer: `a + b = ${n + 2 + n * 3}`,
+        content: equation ? `Rozwiąż równanie: ${a}x + ${c} = ${a * b + c}.` : `Oblicz: ${a * 4} · ${b} + ${c}.`,
+        answer: equation ? `x = ${b}` : String(a * 4 * b + c),
         points: 2,
-        rationale: why,
+        rationale: why + " Udawane AI nie łączy rachunku z tematem: to tylko przykład zadania, które logika umie sprawdzić.",
       };
+    }
   }
 }
 
@@ -135,8 +143,17 @@ export const mockProvider: AIProvider = {
   },
 
   async proposeScene(input) {
+    // Prośba o poprawkę po uwagach automatycznej kontroli: poprawiamy odesłaną wersję, nie piszemy nowej.
+    const sent = input.rejected?.at(-1);
+    if (sent?.auto) {
+      await wait(400);
+      return mockSceneFix(sent);
+    }
+    // Przełącznik testowy czytamy od razu, żeby przy scenach pisanych równolegle było wiadomo, która wyjdzie niedbale.
+    const sloppy = takeDebugSloppy(debugStorage());
     await wait(400 + input.index * 80);
     counter += 1;
-    return mockScene(input, (input.rejected?.length ?? 0) + counter);
+    const draft = mockScene(input, (input.rejected?.length ?? 0) + counter);
+    return sloppy ? spoilScene(draft) : draft;
   },
 };

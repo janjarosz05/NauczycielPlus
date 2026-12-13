@@ -7,7 +7,7 @@
  */
 import { parseScene } from "../animation/code";
 import type { SceneSpec } from "../animation/scene";
-import type { SceneDraft, SceneProposal, StoryboardDraft, StoryboardItem, Video } from "../types";
+import type { AutoFixReport, SceneDraft, SceneProposal, StoryboardDraft, StoryboardItem, Video } from "../types";
 
 export const isKeptScene = (s: SceneProposal) => s.decision === "accepted" || s.decision === "edited";
 
@@ -94,15 +94,22 @@ export const rejectedScenes = (v: Video, itemId: string) =>
 /** Kopia pól punktu scenariusza, które wpływają na scenę (rodzaj, tytuł, cel). */
 const itemDraft = (o: StoryboardDraft): StoryboardDraft => ({ kind: o.kind, title: o.title, goal: o.goal });
 
-/** Nowa propozycja sceny. `forItem` to punkt scenariusza, dla którego AI ją pisze. */
+/**
+ * Nowa propozycja sceny. `forItem` to punkt scenariusza, dla którego AI ją pisze.
+ * `autoFix` to raport pętli poprawek: zapisujemy go tylko wtedy, gdy kontrola miała uwagi
+ * do pierwszej wersji, żeby nauczyciel wiedział, że AI poprawiało (albo że nie dało rady).
+ */
 export function newSceneProposal(
   id: string,
   itemId: string,
   draft: SceneDraft,
   forItem?: StoryboardDraft,
+  autoFix?: AutoFixReport,
 ): SceneProposal {
   const scene: SceneProposal = { id, itemId, draft, original: draft, decision: "pending", source: "ai" };
-  return forItem ? { ...scene, forItem: itemDraft(forItem) } : scene;
+  if (forItem) scene.forItem = itemDraft(forItem);
+  if (autoFix && autoFix.sent.length > 0) scene.autoFix = autoFix;
+  return scene;
 }
 
 /** Czy scena powstała do innej wersji punktu scenariusza (zmienił się rodzaj, tytuł albo cel). */

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { AiError } from "@/components/AiError";
+import { AutoFixNote } from "@/components/AutoFixNote";
 import { parseScene } from "@/lib/animation/code";
 import { describeScene, SCENE_KINDS } from "@/lib/animation/scene";
 import { codeNumber } from "@/lib/animation/code";
@@ -36,6 +37,8 @@ interface Props {
   scene?: SceneProposal;
   rejectedCount: number;
   generating: boolean;
+  /** Automatyczna kontrola odesłała pierwszą wersję do AI i czekamy na poprawkę. */
+  fixing?: boolean;
   onRequest: () => void;
   onAccept: () => void;
   onSaveEdit: (draft: SceneDraft) => void;
@@ -52,7 +55,7 @@ interface Props {
 
 /** Jedna scena filmiku (dla jednego punktu scenariusza): podgląd, kod i decyzje nauczyciela. */
 export function SceneCard(props: Props) {
-  const { no, item, scene, rejectedCount, generating, stale, error } = props;
+  const { no, item, scene, rejectedCount, generating, fixing, stale, error } = props;
   const [mode, setMode] = useState<"view" | "edit" | "reject">("view");
   const [reason, setReason] = useState("");
   const parsed = useMemo(() => (scene ? parseScene(scene.draft.code) : null), [scene]);
@@ -74,8 +77,13 @@ export function SceneCard(props: Props) {
       <div className="space-y-2 rounded-lg border border-border bg-card p-4" data-testid="scene-card">
         {header}
         <div className="grid gap-4 md:grid-cols-2">
-          <div className="flex aspect-video w-full items-center justify-center rounded-md border border-dashed border-border text-sm text-muted">
-            AI pisze kod sceny…
+          <div
+            className="flex aspect-video w-full items-center justify-center rounded-md border border-dashed border-border p-4 text-center text-sm text-muted"
+            data-testid="scene-waiting"
+          >
+            {fixing
+              ? "Automatyczna kontrola ma uwagi do pierwszej wersji. AI poprawia scenę…"
+              : "AI pisze kod sceny…"}
           </div>
         </div>
       </div>
@@ -172,6 +180,7 @@ export function SceneCard(props: Props) {
               a AI napisze nową.
             </p>
           )}
+          {scene.autoFix && scene.decision !== "edited" && <AutoFixNote report={scene.autoFix} />}
           <TruthBox checks={checks} />
           <details open={!kept} className="rounded-md bg-background p-2">
             <summary className="cursor-pointer text-muted">Kod sceny</summary>

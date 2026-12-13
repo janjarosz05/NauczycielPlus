@@ -8,10 +8,15 @@ import type {
   TeacherProfile,
 } from "../types";
 
-/** Informacja zwrotna od nauczyciela, którą AI ma uwzględnić przy kolejnej propozycji. */
+/** Informacja zwrotna, którą AI ma uwzględnić przy kolejnej propozycji: od nauczyciela albo od automatycznej kontroli. */
 export interface RejectionFeedback<T = TaskDraft> {
   draft: T;
   reason?: string;
+  /**
+   * true: to nie nauczyciel odrzucił tę wersję, tylko automatyczna kontrola (parser, strażnik prawdy)
+   * odesłała ją z listą uwag. AI ma poprawić wskazane miejsca i nie zmieniać reszty (lib/ai/autofix.ts).
+   */
+  auto?: boolean;
 }
 
 export interface ProposeTasksInput {
