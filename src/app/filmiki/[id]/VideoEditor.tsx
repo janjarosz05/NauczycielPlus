@@ -9,6 +9,7 @@ import { SceneCard } from "@/components/video/SceneCard";
 import { ScenePlayer } from "@/components/video/ScenePlayer";
 import { StoryboardEditor } from "@/components/video/StoryboardEditor";
 import { getProvider } from "@/lib/ai";
+import { proposeCheckedScene } from "@/lib/ai/checked";
 import { aiErrorMessage } from "@/lib/ai/errors";
 import { newId } from "@/lib/collection";
 import { saveBlob } from "@/lib/export/save";
@@ -45,10 +46,16 @@ type Up = (fn: (v: Video) => Video) => void;
 function Editor({ v, profile }: { v: Video; profile: TeacherProfile }) {
   const up: Up = (fn) => updateVideo(v.id, fn);
   const [generating, setGenerating] = useState<string[]>([]);
+  /** Punkty scenariusza, których pierwszą wersję automatyczna kontrola odesłała AI do poprawki. */
+  const [fixing, setFixing] = useState<string[]>([]);
   /** Błędy ostatniej próby dla punktu scenariusza (itemId -> komunikat). */
   const [failed, setFailed] = useState<Record<string, string>>({});
 
-  /** Prosi AI o kod scen dla wskazanych punktów scenariusza (każda scena osobno, równolegle). */
+  /**
+   * Prosi AI o kod scen dla wskazanych punktów scenariusza (każda scena osobno, równolegle).
+   * Każdą wersję sprawdza automatyczna kontrola. Przy uwagach AI poprawia raz, a raport z tego
+   * zostaje przy propozycji (lib/ai/checked.ts). Decyzję i tak podejmuje nauczyciel.
+   */
   async function requestScenes(items: StoryboardItem[], base: Video) {
     const ids = items.map((o) => o.id);
     setGenerating((g) => [...g, ...ids]);
@@ -56,20 +63,25 @@ function Editor({ v, profile }: { v: Video; profile: TeacherProfile }) {
     await Promise.all(
       items.map(async (item) => {
         try {
-          const draft = await getProvider().proposeScene({
-            topic: base.topic,
-            item,
-            storyboard: base.storyboard,
-            index: base.storyboard.findIndex((o) => o.id === item.id),
-            profile,
-            context: base.context,
-            rejected: ops.rejectedScenes(base, item.id).map((s) => ({ draft: s.draft, reason: s.rejectionReason })),
-          });
-          up((x) => ops.addScene(x, ops.newSceneProposal(newId(), item.id, draft, item)));
+          const { draft, report } = await proposeCheckedScene(
+            getProvider(),
+            {
+              topic: base.topic,
+              item,
+              storyboard: base.storyboard,
+              index: base.storyboard.findIndex((o) => o.id === item.id),
+              profile,
+              context: base.context,
+              rejected: ops.rejectedScenes(base, item.id).map((s) => ({ draft: s.draft, reason: s.rejectionReason })),
+            },
+            { onFixing: () => setFixing((f) => [...f, item.id]) },
+          );
+          up((x) => ops.addScene(x, ops.newSceneProposal(newId(), item.id, draft, item, report)));
         } catch (err) {
           setFailed((f) => ({ ...f, [item.id]: aiErrorMessage(err) }));
         } finally {
           setGenerating((g) => g.filter((x) => x !== item.id));
+          setFixing((f) => f.filter((x) => x !== item.id));
         }
       }),
     );
@@ -91,7 +103,7 @@ function Editor({ v, profile }: { v: Video; profile: TeacherProfile }) {
       {v.stage === "storyboard" ? (
         <StoryboardStage v={v} profile={profile} up={up} onApprove={approve} />
       ) : (
-        <ScenesStage v={v} up={up} generating={generating} failed={failed} requestScenes={requestScenes} />
+        <ScenesStage v={v} up={up} generating={generating} fixing={fixing} failed={failed} requestScenes={requestScenes} />
       )}
     </div>
   );
@@ -263,12 +275,14 @@ function ScenesStage({
   v,
   up,
   generating,
+  fixing,
   failed,
   requestScenes,
 }: {
   v: Video;
   up: Up;
   generating: string[];
+  fixing: string[];
   failed: Record<string, string>;
   requestScenes: (items: StoryboardItem[], base: Video) => void;
 }) {
@@ -320,6 +334,7 @@ function ScenesStage({
             scene={scene}
             rejectedCount={ops.rejectedScenes(v, item.id).length}
             generating={generating.includes(item.id)}
+            fixing={fixing.includes(item.id)}
             onRequest={() => requestScenes([item], v)}
             onAccept={() => scene && up((x) => ops.acceptScene(x, scene.id))}
             onSaveEdit={(d) => scene && up((x) => ops.saveSceneEdit(x, scene.id, d))}

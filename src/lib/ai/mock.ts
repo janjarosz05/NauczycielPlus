@@ -1,13 +1,15 @@
 import type { OutlineDraft, SlideDraft, TaskDraft, TaskType, TeacherProfile } from "../types";
 import { STYLE_LABELS } from "../types";
-import { AIError, takeDebugFailure } from "./errors";
-import { mockScene, mockStoryboard } from "./mockVideo";
+import { AIError, takeDebugFailure, takeDebugSloppy } from "./errors";
+import { mockScene, mockSceneFix, mockStoryboard, spoilScene } from "./mockVideo";
 import type { AIProvider, ProposeOutlineInput, ProposeSlideInput, ProposeTasksInput } from "./provider";
+
+const debugStorage = () => (typeof localStorage === "undefined" ? undefined : localStorage);
 
 /** Udaje czas pracy modelu. Na życzenie (localStorage, patrz errors.ts) udaje też awarię sieci. */
 async function wait(ms: number) {
   await new Promise((r) => setTimeout(r, ms));
-  if (takeDebugFailure(typeof localStorage === "undefined" ? undefined : localStorage)) throw new AIError("network");
+  if (takeDebugFailure(debugStorage())) throw new AIError("network");
 }
 
 let counter = 0;
@@ -135,8 +137,17 @@ export const mockProvider: AIProvider = {
   },
 
   async proposeScene(input) {
+    // Prośba o poprawkę po uwagach automatycznej kontroli: poprawiamy odesłaną wersję, nie piszemy nowej.
+    const sent = input.rejected?.at(-1);
+    if (sent?.auto) {
+      await wait(400);
+      return mockSceneFix(sent);
+    }
+    // Przełącznik testowy czytamy od razu, żeby przy scenach pisanych równolegle było wiadomo, która wyjdzie niedbale.
+    const sloppy = takeDebugSloppy(debugStorage());
     await wait(400 + input.index * 80);
     counter += 1;
-    return mockScene(input, (input.rejected?.length ?? 0) + counter);
+    const draft = mockScene(input, (input.rejected?.length ?? 0) + counter);
+    return sloppy ? spoilScene(draft) : draft;
   },
 };

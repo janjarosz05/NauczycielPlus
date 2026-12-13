@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AIError, DEBUG_FAIL_KEY, aiErrorMessage, takeDebugFailure } from "./errors";
+import { AIError, DEBUG_FAIL_KEY, DEBUG_SLOPPY_KEY, aiErrorMessage, takeDebugFailure, takeDebugSloppy } from "./errors";
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const data = new Map(Object.entries(initial));
@@ -38,5 +38,16 @@ describe("takeDebugFailure", () => {
     expect(takeDebugFailure(s)).toBe(true);
     expect(s.data.has(DEBUG_FAIL_KEY)).toBe(false);
     expect(takeDebugFailure(s)).toBe(false);
+  });
+});
+
+describe("takeDebugSloppy", () => {
+  it("ma własny licznik, niezależny od zamówionych awarii", () => {
+    const s = memoryStorage({ [DEBUG_SLOPPY_KEY]: "1", [DEBUG_FAIL_KEY]: "1" });
+    expect(takeDebugSloppy(s)).toBe(true);
+    expect(takeDebugSloppy(s)).toBe(false);
+    expect(s.data.has(DEBUG_SLOPPY_KEY)).toBe(false);
+    expect(s.getItem(DEBUG_FAIL_KEY)).toBe("1");
+    expect(takeDebugSloppy(undefined)).toBe(false);
   });
 });

@@ -3,13 +3,14 @@
  * Prawdziwy model (krok 4) dostanie te same dane wejściowe i ma oddawać ten sam rodzaj wyniku:
  * scenariusz (lista scen) i kod sceny w języku scen.
  */
-import { codeNumber, printScene } from "../animation/code";
-import { minReadingDuration } from "../animation/reading";
+import { codeNumber, parseScene, printScene } from "../animation/code";
+import { parseExpr } from "../animation/expr";
+import { minReadingDuration, readingTempo } from "../animation/reading";
 import { minDuration } from "../animation/render";
-import { defaultDuration, SCENE_KINDS, type GraphPoint, type SceneContent, type SceneSpec, type Step } from "../animation/scene";
+import { defaultDuration, LIMITS, SCENE_KINDS, type GraphPoint, type SceneContent, type SceneSpec, type Step } from "../animation/scene";
 import type { SceneDraft, StoryboardDraft, TeacherProfile } from "../types";
 import { STYLE_LABELS } from "../types";
-import type { ProposeSceneInput, ProposeStoryboardInput } from "./provider";
+import type { ProposeSceneInput, ProposeStoryboardInput, RejectionFeedback } from "./provider";
 
 type Flavor = "math" | "history" | "general";
 
@@ -259,7 +260,8 @@ function profileNote(profile: TeacherProfile) {
 export function mockScene(input: ProposeSceneInput, variant: number): SceneDraft {
   const kind = flavor(input.topic, input.profile.subject);
   const base = content(input, variant, kind);
-  const reason = input.rejected?.at(-1)?.reason ?? "";
+  // Powód ostatniego odrzucenia przez nauczyciela. Uwagi automatycznej kontroli obsługuje mockSceneFix.
+  const reason = input.rejected?.findLast((x) => !x.auto)?.reason ?? "";
   const r = plain(reason);
   let spec: SceneContent = base;
   let tweak = "";
@@ -302,4 +304,76 @@ export function mockScene(input: ProposeSceneInput, variant: number): SceneDraft
       unknownFacts +
       (reason ? ` Uwzględniam Twoją uwagę: „${reason}”.${tweak}` : ""),
   };
+}
+
+/**
+ * Niedbała wersja gotowej sceny: tylko do sprawdzania pętli poprawek bez prawdziwego modelu
+ * (przełącznik np.debug.aiSloppy, zob. errors.ts). Psuje scenę tak, jak myli się model:
+ * - wykres: pierwszy punkt zjeżdża z krzywej (błąd treści, łapie go strażnik prawdy),
+ * - inne sceny: czas 1 s (błąd formy, łapie go parser).
+ */
+export function spoilScene(draft: SceneDraft): SceneDraft {
+  const parsed = parseScene(draft.code);
+  if (parsed.ok && parsed.scene.kind === "wykres" && parsed.scene.points.length > 0) {
+    const s = parsed.scene;
+    const [first, ...rest] = s.points;
+    // Punkt zostaje w zakresie osi y, żeby parser go przepuścił: ma go złapać dopiero strażnik.
+    const shift = s.y ? (s.y[1] - s.y[0]) * 0.15 : 1;
+    const y = s.y && first.y + shift > s.y[1] ? first.y - shift : first.y + shift;
+    return { ...draft, code: printScene({ ...s, points: [{ ...first, y: Math.round(y * 1000) / 1000 }, ...rest] }) };
+  }
+  return { ...draft, code: draft.code.replace(/^czas:.*$/m, "czas: 1") };
+}
+
+/**
+ * Odpowiedź udawanego AI na uwagi automatycznej kontroli: poprawia wskazane miejsca w odesłanej
+ * wersji i nie zmienia reszty. Umie trzy rzeczy: usunąć zły czas (aplikacja dobierze go sama),
+ * postawić punkty wykresu na krzywej i wydłużyć scenę, gdy tekstu jest za dużo na jej czas.
+ * Innych uwag nie umie poprawić i mówi o tym wprost.
+ */
+export function mockSceneFix(sent: RejectionFeedback<SceneDraft>): SceneDraft {
+  const done: string[] = [];
+  let code = sent.draft.code;
+  let parsed = parseScene(code);
+  if (!parsed.ok) {
+    const withoutTime = code
+      .split("\n")
+      .filter((line) => !/^\s*czas\s*:/i.test(line))
+      .join("\n");
+    const retry = parseScene(withoutTime);
+    if (retry.ok) {
+      code = withoutTime;
+      parsed = retry;
+      done.push("usuwam zły czas sceny, więc aplikacja dobiera go do treści");
+    }
+  }
+  if (parsed.ok) {
+    let s = parsed.scene;
+    if (s.kind === "wykres") {
+      const f = parseExpr(s.fn);
+      if (f.ok) {
+        let moved = 0;
+        const points = s.points.map((p) => {
+          const y = Math.round(f.fn(p.x) * 1000) / 1000;
+          if (!Number.isFinite(y) || Math.abs(y - p.y) < 1e-9) return p;
+          moved += 1;
+          return { ...p, y };
+        });
+        if (moved > 0) {
+          s = { ...s, points };
+          done.push("liczę jeszcze raz współrzędne punktów ze wzoru funkcji");
+        }
+      }
+    }
+    const tempo = readingTempo(s);
+    if (tempo.tooFast && tempo.minSeconds <= LIMITS.maxDuration) {
+      s = { ...s, duration: tempo.minSeconds };
+      done.push("wydłużam scenę, żeby uczniowie zdążyli przeczytać");
+    }
+    code = printScene(s);
+  }
+  const note = done.length
+    ? ` Po uwagach automatycznej kontroli: ${done.join("; ")}.`
+    : " Udawane AI nie umie poprawić uwag automatycznej kontroli do tej sceny.";
+  return { code, rationale: sent.draft.rationale + note };
 }

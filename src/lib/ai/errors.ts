@@ -29,20 +29,33 @@ export function aiErrorMessage(err: unknown): string {
   return err instanceof AIError ? err.message : MESSAGES.unknown;
 }
 
+type DebugStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+/** Zużywa jedną sztukę z licznika w localStorage. Zwraca true, gdy licznik był dodatni. */
+function takeDebugCount(storage: DebugStorage | undefined, key: string): boolean {
+  if (!storage) return false;
+  const left = Number(storage.getItem(key));
+  if (!Number.isFinite(left) || left < 1) return false;
+  if (left === 1) storage.removeItem(key);
+  else storage.setItem(key, String(left - 1));
+  return true;
+}
+
 /**
  * Klucz w localStorage do ręcznego i automatycznego sprawdzania obsługi błędów:
  * liczba kolejnych zapytań, które udawane AI ma oblać (np. "1" albo "2").
  */
 export const DEBUG_FAIL_KEY = "np.debug.aiFail";
 
-type DebugStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-
 /** Zużywa jedną zaplanowaną awarię. Zwraca true, gdy to zapytanie ma się nie udać. */
-export function takeDebugFailure(storage: DebugStorage | undefined): boolean {
-  if (!storage) return false;
-  const left = Number(storage.getItem(DEBUG_FAIL_KEY));
-  if (!Number.isFinite(left) || left < 1) return false;
-  if (left === 1) storage.removeItem(DEBUG_FAIL_KEY);
-  else storage.setItem(DEBUG_FAIL_KEY, String(left - 1));
-  return true;
-}
+export const takeDebugFailure = (storage: DebugStorage | undefined) => takeDebugCount(storage, DEBUG_FAIL_KEY);
+
+/**
+ * Klucz w localStorage do sprawdzania pętli poprawek (lib/ai/autofix.ts) bez prawdziwego modelu:
+ * liczba kolejnych scen, których pierwszą wersję udawane AI ma napisać niedbale (z błędem,
+ * który złapie parser albo strażnik prawdy). Prośby o poprawkę tego licznika nie zużywają.
+ */
+export const DEBUG_SLOPPY_KEY = "np.debug.aiSloppy";
+
+/** Zużywa jedną zaplanowaną niedbałą wersję. Zwraca true, gdy ta scena ma wyjść z błędem. */
+export const takeDebugSloppy = (storage: DebugStorage | undefined) => takeDebugCount(storage, DEBUG_SLOPPY_KEY);

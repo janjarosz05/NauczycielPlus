@@ -157,11 +157,30 @@ export interface SceneDraft {
   rationale: string;
 }
 
+/**
+ * Raport pętli poprawek (lib/ai/autofix.ts): co automatyczna kontrola odesłała AI do poprawki
+ * i którą wersję widzi nauczyciel. Zapisany przy propozycji, żeby poprawka nigdy nie była po cichu.
+ */
+export interface AutoFixReport {
+  /** Ile poprawek AI zrobiło po uwagach kontroli. */
+  rounds: number;
+  /** Uwagi do pierwszej wersji, które kontrola odesłała do AI. Puste, gdy pierwsza wersja przeszła. */
+  sent: string[];
+  /** Którą wersję widzi nauczyciel: poprawioną czy pierwszą (gdy poprawka wyszła gorzej albo się nie udała). */
+  shown: "fixed" | "first";
+  /** Ile uwag kontrola miała do wersji, którą widzi nauczyciel, w chwili gdy AI ją oddało. */
+  remaining: number;
+  /** Komunikat błędu, gdy AI nie odpowiedziało na prośbę o poprawkę. */
+  fixError?: string;
+}
+
 /** Propozycja sceny przypisana do punktu scenariusza. */
 export interface SceneProposal extends Proposal<SceneDraft> {
   itemId: string;
   /** Punkt scenariusza taki, jaki był, gdy AI pisało tę scenę. Brak pola: stare dane, bez sprawdzenia. */
   forItem?: StoryboardDraft;
+  /** Jest tylko wtedy, gdy kontrola miała uwagi do pierwszej wersji od AI. */
+  autoFix?: AutoFixReport;
 }
 
 /** Filmik animowany kodem, zapisany w przeglądarce nauczyciela. */
