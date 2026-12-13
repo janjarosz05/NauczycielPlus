@@ -22,6 +22,8 @@ function h(tag, props, ...children) {
       if (k === "class") el.className = v;
       else if (k === "text") el.textContent = String(v);
       else if (k === "dataset") Object.assign(el.dataset, v);
+      // Zmienne i właściwości CSS przez CSSOM: polityka CSP blokuje atrybut style, ale nie to.
+      else if (k === "style") for (const [p, val] of Object.entries(v)) el.style.setProperty(p, val);
       else if (k.startsWith("on") && typeof v === "function") el.addEventListener(k.slice(2).toLowerCase(), v);
       else if (PROPS.has(k)) el[k] = v;
       else el.setAttribute(k, v === true ? "" : String(v));

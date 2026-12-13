@@ -18,6 +18,10 @@ const DEFAULT_SETTINGS = {
   reduceMotion: false,
   hideKeyByDefault: false,
   introDismissed: false,
+  // Wygląd materiałów: motyw prezentacji i styl arkusza na start, własne motywy nauczyciela.
+  slideTheme: "szalwia",
+  sheetStyle: "klasyczny",
+  ownThemes: [],
 };
 
 function freshState() {
@@ -40,6 +44,10 @@ function reviveState(raw) {
   if (!Array.isArray(s.settings.gradeScale) || scaleProblems(s.settings.gradeScale).length) {
     s.settings.gradeScale = clone(DEFAULT_GRADE_SCALE);
   }
+  s.settings.ownThemes = reviveOwnThemes(s.settings.ownThemes);
+  const own = s.settings.ownThemes.map((o) => o.id);
+  if (!THEMES.some((t) => t.id === s.settings.slideTheme) && !own.includes(s.settings.slideTheme)) s.settings.slideTheme = DEFAULT_THEME.id;
+  s.settings.sheetStyle = (findSheetStyle(s.settings.sheetStyle) || DEFAULT_SHEET_STYLE).id;
   for (const k of ["exams", "presentations", "research"]) {
     s[k] = Array.isArray(raw[k]) ? raw[k].filter((d) => d && typeof d === "object" && typeof d.id === "string") : [];
   }
