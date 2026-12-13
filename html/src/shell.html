@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="%CSP%">
+<meta name="referrer" content="no-referrer">
+<title>Nauczyciel Plus</title>
+<style>%STYLE%</style>
+</head>
+<body>
+<button type="button" class="skip-link" id="skip-link">Przejdź do treści</button>
+<div class="app">
+  <header class="topbar">
+    <a class="brand" href="#/">Nauczyciel&nbsp;Plus</a>
+    <span class="mode" id="mode-badge"></span>
+    <span class="save-status" id="save-status" aria-live="off"></span>
+  </header>
+  <nav class="sidebar" aria-label="Główna nawigacja">
+    <ul>
+      <li><a href="#/" data-nav="start">Start</a></li>
+      <li><a href="#/klasowki" data-nav="klasowki">Klasówki</a></li>
+      <li><a href="#/prezentacje" data-nav="prezentacje">Prezentacje</a></li>
+      <li><a href="#/research" data-nav="research">Research</a></li>
+      <li><a href="#/ustawienia" data-nav="ustawienia">Ustawienia</a></li>
+      <li><a href="#/pomoc" data-nav="pomoc">Pomoc</a></li>
+    </ul>
+  </nav>
+  <main id="main" tabindex="-1">
+    <noscript><p>Ta strona potrzebuje JavaScriptu. Włącz go w przeglądarce.</p></noscript>
+  </main>
+</div>
+<div id="sr-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+<div id="sr-alert" class="sr-only" role="alert"></div>
+<div id="overlay-root"></div>
+<div id="print-root"></div>
+<script>%SCRIPT%</script>
+</body>
+</html>
