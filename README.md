@@ -56,6 +56,12 @@ npm test        # testy logiki, silnika animacji i eksportu
    `/prezentacje/[id]`: najpierw konspekt, potem decyzja o każdym slajdzie.
    `/filmiki/[id]`: najpierw scenariusz, potem decyzja o każdej scenie, na końcu zapis filmiku.
 
+## Wersja HTML (jeden plik)
+
+`html/nauczyciel-plus.html` to osobna, lżejsza wersja: jeden plik otwierany w przeglądarce, który sam
+łączy się z OpenAI kluczem nauczyciela (albo działa w trybie próbnym bez klucza). Klasówki, prezentacje
+i research z tą samą zasadą decyzji nauczyciela. Opis i budowa: [html/README.md](html/README.md).
+
 ## Plan
 
 1. Szkielet, profil nauczyciela, udawane AI, przegląd propozycji ✓

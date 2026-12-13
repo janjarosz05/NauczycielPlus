@@ -9,7 +9,9 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "html": "node html/build.mjs",
+    "e2e:html": "node html/build.mjs --check && playwright test -c html/playwright.config.ts"
   },
   "dependencies": {
     "docx": "9.16.2",
