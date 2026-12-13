@@ -63,14 +63,20 @@ function makeTask(type: TaskType, input: ProposeTasksInput, n: number): TaskDraf
         points: 1,
         rationale: why + " Luka wymaga od Ciebie wpisania klucza, bo udawane AI go nie zna.",
       };
-    case "obliczeniowe":
+    case "obliczeniowe": {
+      // Prawdziwy rachunek albo równanie, żeby strażnik klucza i grupa B miały co liczyć także w trybie próbnym.
+      const a = (n % 7) + 2;
+      const b = (n % 5) + 3;
+      const c = (n % 9) + 1;
+      const equation = n % 2 === 0;
       return {
         type,
-        content: `Zadanie obliczeniowe związane z tematem „${topic}”: oblicz wartość dla danych a = ${n + 2}, b = ${n * 3}. [wariant ${n}]`,
-        answer: `a + b = ${n + 2 + n * 3}`,
+        content: equation ? `Rozwiąż równanie: ${a}x + ${c} = ${a * b + c}.` : `Oblicz: ${a * 4} · ${b} + ${c}.`,
+        answer: equation ? `x = ${b}` : String(a * 4 * b + c),
         points: 2,
-        rationale: why,
+        rationale: why + " Udawane AI nie łączy rachunku z tematem: to tylko przykład zadania, które logika umie sprawdzić.",
       };
+    }
   }
 }
 

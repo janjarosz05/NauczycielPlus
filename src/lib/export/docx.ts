@@ -15,7 +15,18 @@ import {
   TextRun,
   WidthType,
 } from "docx";
-import { LETTERS, answerLines, excerpt, metaLine, type SheetModel, type SheetTask, type SheetVariant } from "./sheet";
+import {
+  LETTERS,
+  answerLines,
+  excerpt,
+  gradeLines,
+  gradeNote,
+  groupSuffix,
+  metaLine,
+  type SheetModel,
+  type SheetTask,
+  type SheetVariant,
+} from "./sheet";
 
 // A4 z marginesami 2 cm, wymiary w twipach (1/20 pt).
 const PAGE = { width: 11906, height: 16838, margin: 1134 };
@@ -72,7 +83,11 @@ function studentParagraphs(m: SheetModel): Paragraph[] {
       ],
       children: [new TextRun({ text: "Imię i nazwisko: \t Klasa: \t Data: \t", size: 20 })],
     }),
-    new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(m.title)] }),
+    new Paragraph({
+      heading: HeadingLevel.TITLE,
+      tabStops: [{ type: TabStopType.RIGHT, position: CONTENT }],
+      children: [new TextRun(m.title), ...(m.group ? [new TextRun({ text: `\tGrupa ${m.group}`, size: 28 })] : [])],
+    }),
     new Paragraph({ spacing: { after: 200 }, children: [new TextRun({ text: metaLine(m), color: GREY, size: 20 })] }),
     ...(m.instructions
       ? [new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: m.instructions, italics: true })] })]
@@ -89,7 +104,7 @@ function keyChildren(m: SheetModel): (Paragraph | Table)[] {
   const right = (text: string, bold = false) =>
     new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text, bold })] });
   return [
-    new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun("Klucz odpowiedzi")] }),
+    new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun(`Klucz odpowiedzi${groupSuffix(m)}`)] }),
     new Paragraph({
       spacing: { after: 240 },
       children: [new TextRun({ text: `${m.title}${m.subtitle ? ` · ${m.subtitle}` : ""}`, color: GREY, size: 20 })],
@@ -132,13 +147,52 @@ function keyChildren(m: SheetModel): (Paragraph | Table)[] {
         }),
       ],
     }),
+    ...(m.grades ? gradeChildren(m) : []),
+  ];
+}
+
+/** Skala ocen pod kluczem: progi z profilu nauczyciela przeliczone na punkty tej klasówki. */
+function gradeChildren(m: SheetModel): (Paragraph | Table)[] {
+  const widths = [CONTENT - 4200, 2400, 1800];
+  const bold = (text: string) => new Paragraph({ children: [new TextRun({ text, bold: true })] });
+  const right = (text: string, isBold = false) =>
+    new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text, bold: isBold })] });
+  return [
+    new Paragraph({
+      spacing: { before: 440, after: 120 },
+      keepNext: true,
+      children: [new TextRun({ text: "Skala ocen", bold: true, size: 26 })],
+    }),
+    new Table({
+      width: { size: CONTENT, type: WidthType.DXA },
+      columnWidths: widths,
+      rows: [
+        new TableRow({
+          tableHeader: true,
+          cantSplit: true,
+          children: [cell([bold("Ocena")], widths[0]), cell([bold("Próg")], widths[1]), cell([right("Punkty", true)], widths[2])],
+        }),
+        ...gradeLines(m).map(
+          ([label, threshold, points]) =>
+            new TableRow({
+              cantSplit: true,
+              children: [
+                cell([new Paragraph(label)], widths[0]),
+                cell([new Paragraph({ children: [new TextRun({ text: threshold, color: GREY })] })], widths[1]),
+                cell([right(points)], widths[2]),
+              ],
+            }),
+        ),
+      ],
+    }),
+    new Paragraph({ spacing: { before: 120 }, children: [new TextRun({ text: gradeNote(m), color: GREY, size: 18 })] }),
   ];
 }
 
 export function docxDocument(m: SheetModel, variant: SheetVariant): Document {
   return new Document({
     creator: "Nauczyciel Plus",
-    title: variant === "klucz" ? `${m.title}: klucz odpowiedzi` : m.title,
+    title: `${m.title}${groupSuffix(m)}${variant === "klucz" ? ": klucz odpowiedzi" : ""}`,
     styles: {
       default: { document: { run: { font: "Calibri", size: 22 } } },
       paragraphStyles: [
@@ -169,7 +223,12 @@ export function docxDocument(m: SheetModel, variant: SheetVariant): Document {
                   new TextRun({
                     size: 16,
                     color: "888888",
-                    children: [`${m.title}${variant === "klucz" ? " · klucz" : ""} · strona `, PageNumber.CURRENT, " z ", PageNumber.TOTAL_PAGES],
+                    children: [
+                      `${m.title}${groupSuffix(m)}${variant === "klucz" ? " · klucz" : ""} · strona `,
+                      PageNumber.CURRENT,
+                      " z ",
+                      PageNumber.TOTAL_PAGES,
+                    ],
                   }),
                 ],
               }),

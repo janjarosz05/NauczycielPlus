@@ -2,6 +2,7 @@
 // o której losie decyduje nauczyciel.
 
 import type { SceneKind } from "./animation/scene";
+import type { GradeStep } from "./exams/grades";
 
 export type TaskType =
   | "zamkniete"
@@ -35,6 +36,8 @@ export interface TeacherProfile {
   taskTypes: TaskType[];
   /** Dowolne wskazówki dla AI, np. "unikaj pytań podchwytliwych". */
   notes: string;
+  /** Skala ocen: progi procentowe do klucza odpowiedzi (lib/exams/grades.ts). */
+  gradeScale: GradeStep[];
 }
 
 /** Jedno zadanie na klasówkę, tak jak je proponuje AI. */
@@ -66,6 +69,29 @@ export interface Proposal<T> {
   source?: Source;
 }
 
+/**
+ * Wersja zadania dla grupy B. Robi ją logika (lib/exams/variant.ts), nie AI:
+ * - "numbers": inne liczby w rachunku albo równaniu i klucz policzony z nowej treści,
+ * - "options": te same odpowiedzi zadania zamkniętego w innej kolejności,
+ * - "same": to samo zadanie co w grupie A, bo logika nie umie go zmienić z pewnym kluczem,
+ * - "own": wersja wpisana przez nauczyciela.
+ */
+export interface TaskVariant {
+  draft: TaskDraft;
+  how: "numbers" | "options" | "same" | "own";
+  /** Jedno zdanie dla nauczyciela: co logika zrobiła albo dlaczego nic nie zmieniła. */
+  note: string;
+  /** Zadanie grupy A, z którego powstała ta wersja. Gdy A się zmieni, wersję logiki liczymy od nowa. */
+  basedOn: TaskDraft;
+  /** Które to losowanie liczb (0 to pierwsze). */
+  roll: number;
+}
+
+/** Zadanie w klasówce: propozycja z decyzją nauczyciela i, gdy klasówka ma dwie grupy, wersja dla grupy B. */
+export interface ExamItem extends Proposal<TaskDraft> {
+  variantB?: TaskVariant;
+}
+
 /** Klasówka (sprawdzian) zapisana w przeglądarce nauczyciela. */
 export interface Exam {
   id: string;
@@ -83,7 +109,11 @@ export interface Exam {
    * Wszystkie zadania: propozycje AI (każda z decyzją nauczyciela) i zadania nauczyciela.
    * Kolejność w tablicy to kolejność w arkuszu.
    */
-  items: Proposal<TaskDraft>[];
+  items: ExamItem[];
+  /** true: klasówka ma grupy A i B. Zadania w klasówce mają wtedy wersję B (ExamItem.variantB). */
+  groupB?: boolean;
+  /** false: klucz odpowiedzi bez skali ocen. Brak pola znaczy: ze skalą. */
+  gradesInKey?: boolean;
 }
 
 /** Punkt konspektu w wersji od AI: przyszły slajd. */

@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { TruthBox } from "@/components/TruthBox";
 import { checkTask } from "@/lib/exams/guard";
-import { isOwn, type Item } from "@/lib/exams/ops";
-import { TASK_TYPE_LABELS, type TaskDraft } from "@/lib/types";
+import { isOwn, isVariantStale, type Item } from "@/lib/exams/ops";
+import { TASK_TYPE_LABELS, type TaskDraft, type TaskVariant } from "@/lib/types";
 import { TaskForm } from "./TaskForm";
 import { TaskView } from "./TaskView";
 
@@ -17,10 +17,87 @@ interface Props {
   onSaveEdit: (draft: TaskDraft) => void;
   onTakeOut: () => void;
   onRevertToAi: () => void;
+  /** Działania na wersji dla grupy B. Brak pola: klasówka ma jedną grupę. */
+  groupB?: VariantActions;
+}
+
+interface VariantActions {
+  onReroll: () => void;
+  onSaveEdit: (draft: TaskDraft) => void;
+  onReset: () => void;
+  onKeep: () => void;
+}
+
+const HOW: Record<TaskVariant["how"], { label: string; cls: string }> = {
+  numbers: { label: "inne liczby, klucz policzony przez logikę", cls: "text-accent" },
+  options: { label: "inna kolejność odpowiedzi", cls: "text-accent" },
+  same: { label: "to samo zadanie co w grupie A", cls: "text-amber-700" },
+  own: { label: "Twoja wersja", cls: "text-accent" },
+};
+
+/** Wersja zadania dla grupy B: co zrobiła logika, z możliwością innego losowania i własnej wersji. */
+function VariantB({ item, variant, actions }: { item: Item; variant: TaskVariant; actions: VariantActions }) {
+  const [editing, setEditing] = useState(false);
+  const checks = checkTask(variant.draft);
+  const how = HOW[variant.how];
+  return (
+    <div className="space-y-2 rounded-md border border-border bg-background p-3 text-sm" data-testid="variant-b">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <strong className="text-sm">Grupa B</strong>
+        <span className={how.cls}>{how.label}</span>
+      </div>
+      {editing ? (
+        <TaskForm
+          initial={variant.draft}
+          lockPoints
+          saveLabel="Zapisz wersję B"
+          onSave={(d) => {
+            actions.onSaveEdit(d);
+            setEditing(false);
+          }}
+          onCancel={() => setEditing(false)}
+        />
+      ) : (
+        <>
+          {variant.how !== "same" && <TaskView draft={variant.draft} />}
+          <p className="text-muted">{variant.note}</p>
+          {isVariantStale(item) && (
+            <div className="space-y-2 rounded-md bg-card p-2 text-amber-700" data-testid="variant-stale">
+              <p>Zadanie w grupie A zmieniło się, odkąd powstała Twoja wersja B. Sprawdź, czy nadal do siebie pasują.</p>
+              <div className="flex flex-wrap gap-2">
+                <button className="btn" onClick={actions.onKeep}>
+                  Zostaw moją wersję B
+                </button>
+                <button className="btn" onClick={actions.onReset}>
+                  Policz wersję B od nowa
+                </button>
+              </div>
+            </div>
+          )}
+          {checks.some((c) => c.status === "problem") && <TruthBox checks={checks} />}
+          <div className="flex flex-wrap gap-2">
+            {(variant.how === "numbers" || variant.how === "options") && (
+              <button className="btn" onClick={actions.onReroll}>
+                {variant.how === "numbers" ? "Wylosuj inne liczby" : "Wylosuj inną kolejność"}
+              </button>
+            )}
+            <button className="btn" onClick={() => setEditing(true)}>
+              ✎ {variant.how === "same" ? "Wpisz własną wersję B" : "Popraw wersję B"}
+            </button>
+            {variant.how === "own" && (
+              <button className="btn" onClick={actions.onReset}>
+                Wróć do wersji logiki
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
 }
 
 /** Zadanie, które nauczyciel umieścił w klasówce. */
-export function ExamItemCard({ item, no, isFirst, isLast, onMove, onSaveEdit, onTakeOut, onRevertToAi }: Props) {
+export function ExamItemCard({ item, no, isFirst, isLast, onMove, onSaveEdit, onTakeOut, onRevertToAi, groupB }: Props) {
   const [editing, setEditing] = useState(false);
   const own = isOwn(item);
   const { draft } = item;
@@ -86,6 +163,8 @@ export function ExamItemCard({ item, no, isFirst, isLast, onMove, onSaveEdit, on
           </button>
         </div>
       )}
+
+      {groupB && item.variantB && !editing && <VariantB item={item} variant={item.variantB} actions={groupB} />}
     </div>
   );
 }

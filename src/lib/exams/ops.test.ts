@@ -73,3 +73,110 @@ describe("kolejność zadań w klasówce", () => {
     expect(ids(e.items)).toEqual(["a", "b", "b2", "c", "d", "own"]);
   });
 });
+
+describe("grupa B", () => {
+  const calc = draft("Oblicz: 12 · 3 + 4.", { type: "obliczeniowe", answer: "40" });
+
+  /** Klasówka z trzema zadaniami: rachunek, zadanie otwarte i zamknięte zadanie nauczyciela. */
+  function threeTasks() {
+    let e = sampleExam();
+    e = ops.saveEdit(e, "a", calc);
+    e = ops.accept(e, "b");
+    return e;
+  }
+
+  it("jedno kliknięcie daje wersję B każdemu zadaniu w klasówce i tylko im", () => {
+    const e = ops.createGroupB(threeTasks());
+    expect(e.groupB).toBe(true);
+    expect(e.items.map((p) => [p.id, p.variantB?.how])).toEqual([
+      ["a", "numbers"],
+      ["b", "same"],
+      ["c", undefined],
+      ["d", undefined],
+      ["own", "options"],
+    ]);
+    expect(ops.groupBSummary(e)).toEqual({ numbers: 1, options: 1, same: 1, own: 0, stale: 0 });
+    const a = e.items[0];
+    expect(a.variantB?.draft.content).not.toBe(a.draft.content);
+    expect(a.variantB?.basedOn).toEqual(a.draft);
+    expect(ops.draftFor(a, "A")).toBe(a.draft);
+    expect(ops.draftFor(a, "B")).toBe(a.variantB?.draft);
+  });
+
+  it("bez grupy B nic się nie dzieje, a po jej usunięciu wersje znikają", () => {
+    const one = threeTasks();
+    expect(ops.syncGroupB(one)).toBe(one);
+    const back = ops.removeGroupB(ops.createGroupB(one));
+    expect(back.groupB).toBe(false);
+    expect(back.items.every((p) => !("variantB" in p))).toBe(true);
+  });
+
+  it("nowe zadanie w klasówce od razu dostaje wersję B", () => {
+    let e = ops.createGroupB(threeTasks());
+    e = ops.syncGroupB(ops.accept(e, "c"));
+    expect(e.items.find((p) => p.id === "c")?.variantB?.how).toBe("same");
+  });
+
+  it("gdy nauczyciel zmieni zadanie A, logika liczy wersję B od nowa", () => {
+    let e = ops.createGroupB(threeTasks());
+    const before = e.items[0].variantB;
+    e = ops.syncGroupB(ops.saveEdit(e, "a", { ...calc, content: "Oblicz: 20 · 4 + 6.", answer: "86", points: 5 }));
+    const after = e.items[0].variantB;
+    expect(after?.how).toBe("numbers");
+    expect(after?.draft.content).not.toBe(before?.draft.content);
+    expect(after?.draft.points).toBe(5);
+    expect(after?.basedOn.content).toBe("Oblicz: 20 · 4 + 6.");
+    // Bez zmian w klasówce pilnowanie niczego nie rusza (ten sam obiekt).
+    expect(ops.syncGroupB(e)).toBe(e);
+  });
+
+  it("zły klucz w grupie A zatrzymuje liczenie wersji B, a poprawiony je wznawia", () => {
+    let e = ops.createGroupB(threeTasks());
+    e = ops.syncGroupB(ops.saveEdit(e, "a", { ...calc, answer: "41" }));
+    expect(e.items[0].variantB?.how).toBe("same");
+    expect(e.items[0].variantB?.note).toContain("Klucz grupy A nie zgadza się");
+    e = ops.syncGroupB(ops.saveEdit(e, "a", calc));
+    expect(e.items[0].variantB?.how).toBe("numbers");
+  });
+
+  it("inne losowanie daje inne liczby", () => {
+    let e = ops.createGroupB(threeTasks());
+    const seen = new Set([e.items[0].variantB?.draft.content]);
+    for (let i = 0; i < 5; i++) {
+      e = ops.rerollVariant(e, "a");
+      seen.add(e.items[0].variantB?.draft.content);
+    }
+    expect(seen.size).toBe(6);
+    expect(e.items[0].variantB?.roll).toBeGreaterThanOrEqual(5);
+    // Zadanie „bez zmian” nie ma czego losować.
+    const same = e.items[1].variantB;
+    expect(ops.rerollVariant(e, "b").items[1].variantB).toBe(same);
+  });
+
+  it("własna wersja B zostaje przy zmianach w grupie A, ale punkty idą za grupą A", () => {
+    let e = ops.createGroupB(threeTasks());
+    e = ops.saveVariantEdit(e, "b", draft("Zadanie B dla drugiej grupy", { points: 9 }));
+    let b = e.items[1];
+    expect(b.variantB?.how).toBe("own");
+    expect(b.variantB?.draft.points).toBe(b.draft.points);
+    expect(ops.isVariantStale(b)).toBe(false);
+
+    e = ops.syncGroupB(ops.saveEdit(e, "b", draft("Zadanie B po zmianie", { points: 4 })));
+    b = e.items[1];
+    expect(b.variantB?.draft.content).toBe("Zadanie B dla drugiej grupy");
+    expect(b.variantB?.draft.points).toBe(4);
+    expect(ops.isVariantStale(b)).toBe(true);
+    expect(ops.groupBSummary(e)).toMatchObject({ own: 1, stale: 1 });
+
+    expect(ops.isVariantStale(ops.keepVariant(e, "b").items[1])).toBe(false);
+    const reset = ops.resetVariant(e, "b").items[1];
+    expect(reset.variantB?.how).toBe("same");
+    expect(reset.variantB?.draft).toEqual(reset.draft);
+  });
+
+  it("zapis wersji B bez zmian nie robi z niej wersji nauczyciela", () => {
+    const e = ops.createGroupB(threeTasks());
+    const logic = e.items[0].variantB!;
+    expect(ops.saveVariantEdit(e, "a", logic.draft).items[0].variantB?.how).toBe("numbers");
+  });
+});

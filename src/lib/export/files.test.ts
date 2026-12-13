@@ -7,7 +7,8 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { Packer } from "docx";
 import { describe, expect, it } from "vitest";
-import { sampleExam } from "../exams/fixtures";
+import { draft, sampleExam } from "../exams/fixtures";
+import { DEFAULT_GRADE_SCALE } from "../exams/grades";
 import * as ops from "../exams/ops";
 import type { TDocumentDefinitions } from "pdfmake/interfaces";
 import { docxDocument } from "./docx";
@@ -21,9 +22,24 @@ const pdfmake = require("pdfmake") as {
 };
 pdfmake.addFonts(require("pdfmake/fonts/Roboto"));
 
-const model = buildSheet(ops.accept(ops.accept(sampleExam(), "a"), "b"));
+// Klasówka z grupami i skalą ocen, żeby pliki zawierały oznaczenie grupy i tabelę skali.
+const exam = ops.createGroupB(
+  ops.saveEdit(ops.accept(sampleExam(), "b"), "a", draft("Oblicz: 12 · 3 + 4.", { type: "obliczeniowe", answer: "40", points: 4 })),
+);
+const model = buildSheet(exam, { group: "B", gradeScale: DEFAULT_GRADE_SCALE });
 const out = process.env.EXPORT_DIR;
 if (out) mkdirSync(out, { recursive: true });
+
+describe("eksport: model z grupą i skalą", () => {
+  it("ma grupę B i skalę ocen", () => {
+    expect(model.group).toBe("B");
+    expect(model.grades?.rows).toHaveLength(6);
+    expect(JSON.stringify(pdfDefinition(model, "klucz"))).toContain("Skala ocen");
+    expect(JSON.stringify(pdfDefinition(model, "klucz"))).toContain("Klucz odpowiedzi · grupa B");
+    expect(JSON.stringify(pdfDefinition(model, "uczen"))).toContain("Grupa B");
+    expect(JSON.stringify(pdfDefinition(model, "uczen"))).not.toContain("Skala ocen");
+  });
+});
 
 describe.each<SheetVariant>(["uczen", "klucz"])("eksport: %s", (variant) => {
   it("PDF", async () => {

@@ -5,9 +5,10 @@
  * Zwróć uwagę: każda zmiana decyzji to reakcja na kliknięcie nauczyciela.
  * Kod AI nie woła żadnej z tych funkcji.
  */
-import type { Exam, Proposal, TaskDraft } from "../types";
+import type { Exam, ExamItem, TaskDraft, TaskVariant } from "../types";
+import { makeVariant } from "./variant";
 
-export type Item = Proposal<TaskDraft>;
+export type Item = ExamItem;
 
 /** Zadanie jest w klasówce, gdy nauczyciel je zaakceptował, poprawił albo sam napisał. */
 export const isKept = (p: Item) => p.decision === "accepted" || p.decision === "edited";
@@ -102,3 +103,101 @@ export function insertAfter(e: Exam, id: string, added: Item[]): Exam {
 }
 
 export const append = (e: Exam, added: Item[]): Exam => ({ ...e, items: [...e.items, ...added] });
+
+// ---------- Grupa B ----------
+
+/** Wersję B robi logika (lib/exams/variant.ts). Punkty i typ zawsze zostają jak w grupie A. */
+function logicVariant(p: Item, roll: number): TaskVariant {
+  return { ...makeVariant(p.draft, p.id, roll), basedOn: p.draft, roll };
+}
+
+/** Wersja B wpisana przez nauczyciela, do której zadanie grupy A zmieniło się później. */
+export const isVariantStale = (p: Item) => p.variantB?.how === "own" && !sameDraft(p.variantB.basedOn, p.draft);
+
+/**
+ * Pilnuje, żeby każde zadanie w klasówce miało aktualną wersję B. Wołane po każdej zmianie klasówki.
+ * - Brak wersji: logika ją tworzy.
+ * - Wersja logiki, a zadanie A się zmieniło: logika liczy ją od nowa (to wynik rachunku, nie decyzja).
+ * - Wersja nauczyciela: zostaje, nawet gdy A się zmieniło. Interfejs pokazuje wtedy ostrzeżenie.
+ * Punkty wersji B idą za grupą A, żeby obie grupy miały tę samą sumę.
+ */
+export function syncGroupB(e: Exam): Exam {
+  if (!e.groupB) return e;
+  let changed = false;
+  const items = e.items.map((p) => {
+    if (!isKept(p)) return p;
+    const b = p.variantB;
+    if (!b || (b.how !== "own" && !sameDraft(b.basedOn, p.draft))) {
+      changed = true;
+      return { ...p, variantB: logicVariant(p, b?.roll ?? 0) };
+    }
+    if (b.draft.points !== p.draft.points || b.draft.type !== p.draft.type) {
+      changed = true;
+      return { ...p, variantB: { ...b, draft: { ...b.draft, points: p.draft.points, type: p.draft.type } } };
+    }
+    return p;
+  });
+  return changed ? { ...e, items } : e;
+}
+
+/** Decyzja nauczyciela: klasówka ma dwie grupy. Logika od razu przygotowuje wersję B każdego zadania. */
+export const createGroupB = (e: Exam): Exam => syncGroupB({ ...e, groupB: true });
+
+/** Klasówka wraca do jednej grupy. Wersje B znikają, także te wpisane przez nauczyciela. */
+export const removeGroupB = (e: Exam): Exam => ({
+  ...e,
+  groupB: false,
+  items: e.items.map((p) => {
+    if (!p.variantB) return p;
+    const rest = { ...p };
+    delete rest.variantB;
+    return rest;
+  }),
+});
+
+/** Inne losowanie wersji B: nowe liczby albo inna kolejność odpowiedzi. */
+export const rerollVariant = (e: Exam, id: string) =>
+  patch(e, id, (p) => {
+    const current = p.variantB;
+    if (!current) return p;
+    // Dwa losowania mogą dać to samo, więc szukamy pierwszego, które naprawdę coś zmienia.
+    for (let roll = current.roll + 1; roll <= current.roll + 20; roll++) {
+      const next = logicVariant(p, roll);
+      if (!sameDraft(next.draft, current.draft)) return { ...p, variantB: next };
+    }
+    return p;
+  });
+
+/** Nauczyciel wpisuje własną wersję B. Punkty i typ zostają jak w grupie A. */
+export const saveVariantEdit = (e: Exam, id: string, draft: TaskDraft) =>
+  patch(e, id, (p) => {
+    const mine: TaskDraft = { ...draft, points: p.draft.points, type: p.draft.type };
+    const logic = logicVariant(p, p.variantB?.roll ?? 0);
+    // Zapis bez zmian względem wersji logiki nie robi z niej „wersji nauczyciela”.
+    if (sameDraft(mine, logic.draft)) return { ...p, variantB: logic };
+    return {
+      ...p,
+      variantB: { draft: mine, how: "own", note: "Twoja wersja dla grupy B.", basedOn: p.draft, roll: logic.roll },
+    };
+  });
+
+/** Powrót od własnej wersji B do wersji policzonej przez logikę. */
+export const resetVariant = (e: Exam, id: string) =>
+  patch(e, id, (p) => ({ ...p, variantB: logicVariant(p, p.variantB?.roll ?? 0) }));
+
+/** Nauczyciel zostawia swoją wersję B mimo zmiany zadania w grupie A. */
+export const keepVariant = (e: Exam, id: string) =>
+  patch(e, id, (p) => (p.variantB ? { ...p, variantB: { ...p.variantB, basedOn: p.draft } } : p));
+
+/** Zadanie tak, jak trafia do arkusza danej grupy. */
+export const draftFor = (p: Item, group: "A" | "B"): TaskDraft => (group === "B" && p.variantB ? p.variantB.draft : p.draft);
+
+export function groupBSummary(e: Exam) {
+  const out = { numbers: 0, options: 0, same: 0, own: 0, stale: 0 };
+  for (const p of keptItems(e)) {
+    if (!p.variantB) continue;
+    out[p.variantB.how] += 1;
+    if (isVariantStale(p)) out.stale += 1;
+  }
+  return out;
+}

@@ -1,13 +1,13 @@
 import type { Exam, Presentation } from "../types";
 import { buildDeck, deckFileName } from "./deck";
 import { saveBlob } from "./save";
-import { buildSheet, fileName, type SheetVariant } from "./sheet";
+import { buildSheet, fileName, type SheetOptions, type SheetVariant } from "./sheet";
 
 export type ExportFormat = "pdf" | "docx";
 
 /** Buduje arkusz z klasówki i pobiera go jako plik. Biblioteki ładują się dopiero tutaj. */
-export async function downloadExam(exam: Exam, variant: SheetVariant, format: ExportFormat) {
-  const model = buildSheet(exam);
+export async function downloadExam(exam: Exam, variant: SheetVariant, format: ExportFormat, opts: SheetOptions = {}) {
+  const model = buildSheet(exam, opts);
   const blob =
     format === "pdf"
       ? await (await import("./pdf")).sheetToPdf(model, variant)
