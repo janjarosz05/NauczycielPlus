@@ -15,7 +15,16 @@ import { docxDocument } from "./docx";
 import { pdfDefinition } from "./pdf";
 import { buildSheet, type SheetVariant } from "./sheet";
 import { SHEET_STYLES } from "./sheetStyle";
-import { PPTX_FONT, THEMES } from "../themes";
+import { PPTX_FONT, THEMES, ownToTheme, type Theme } from "../themes";
+
+/** Własny motyw nauczyciela: barwy szkoły, klasyczny krój i pasek z lewej. */
+const SCHOOL = ownToTheme({
+  id: "wlasny-szkola",
+  name: "Barwy szkoły",
+  base: { bg: "#FFFFFF", ink: "#1B1B3A", accent: "#003B8E", highlight: "#F2B705", cover: "#7A0019" },
+  font: "serif",
+  deco: "side",
+});
 
 const require = createRequire(import.meta.url);
 const pdfmake = require("pdfmake") as {
@@ -99,7 +108,7 @@ describe.each(SHEET_STYLES)("eksport: styl wydruku $name", (style) => {
 });
 
 describe("eksport: prezentacja", () => {
-  async function deck(theme?: (typeof THEMES)[number]["id"]) {
+  async function deck(theme?: Theme) {
     const { default: Pptx } = await import("pptxgenjs");
     const { fillDeck } = await import("./pptx");
     const { buildDeck } = await import("./deck");
@@ -108,7 +117,7 @@ describe("eksport: prezentacja", () => {
     let p = pres.approveOutline(samplePresentation());
     for (const o of p.outline) p = pres.addSlide(p, pres.newSlideProposal(`s-${o.id}`, o.id, slideDraft(o.title)));
     p = pres.acceptSlide(pres.acceptSlide(p, "s-o1"), "s-o3");
-    const pptx = fillDeck(new Pptx(), buildDeck({ ...p, theme }));
+    const pptx = fillDeck(new Pptx(), buildDeck(p, theme));
     return (await pptx.write({ outputType: "nodebuffer" })) as Buffer;
   }
 
@@ -126,8 +135,8 @@ describe("eksport: prezentacja", () => {
     if (out) writeFileSync(join(out, "prezentacja.pptx"), buf);
   });
 
-  it.each(THEMES)("PPTX w motywie $name ma jego kolory i krój pisma", async (theme) => {
-    const buf = await deck(theme.id);
+  it.each([...THEMES, SCHOOL])("PPTX w motywie $name ma jego kolory i krój pisma", async (theme) => {
+    const buf = await deck(theme);
     const xml = await slideXml(buf);
     const hex = (c: string) => c.slice(1).toUpperCase();
     for (const key of ["paper", "ink", "accent", "cover", "onCover"] as const) expect(xml).toContain(hex(theme.colors[key]));

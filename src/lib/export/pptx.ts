@@ -1,5 +1,5 @@
 import type PptxGenJS from "pptxgenjs";
-import { PPTX_FONT, themeOf, type Theme } from "../themes";
+import { PPTX_FONT, type Theme } from "../themes";
 import type { DeckModel } from "./deck";
 
 // Slajd 16:9 w calach.
@@ -18,7 +18,7 @@ const sizes = (t: Theme) =>
 
 /** Wypełnia prezentację slajdami. Wydzielone, żeby dało się to przetestować poza przeglądarką. */
 export function fillDeck(pptx: PptxGenJS, m: DeckModel) {
-  const theme = themeOf(m.theme);
+  const theme = m.theme;
   const c = theme.colors;
   const font = PPTX_FONT[theme.font];
   const size = sizes(theme);

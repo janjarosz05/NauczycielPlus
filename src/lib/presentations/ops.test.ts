@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildDeck, deckFileName } from "../export/deck";
+import { baseOf, DEFAULT_THEME, newOwnTheme, ownToTheme, themeOf } from "../themes";
 import { samplePresentation, slideDraft } from "./fixtures";
 import * as ops from "./ops";
 
@@ -94,11 +95,14 @@ describe("eksport prezentacji", () => {
     expect(deckFileName(m)).toBe("fotosynteza.pptx");
   });
 
-  it("motyw: bez wyboru domyślny, z profilu jego motyw, a wybór przy prezentacji wygrywa", () => {
+  it("motyw: bez wyboru domyślny albo zapisany przy prezentacji, a podany z edytora trafia do pliku", () => {
     const p = ops.acceptSlide(withSlides(), "s1");
-    expect(buildDeck(p).theme).toBe("szalwia");
-    expect(buildDeck(p, "noc").theme).toBe("noc");
-    expect(buildDeck({ ...p, theme: "kredki" }, "noc").theme).toBe("kredki");
+    expect(buildDeck(p).theme).toBe(DEFAULT_THEME);
+    expect(buildDeck({ ...p, theme: "kredki" }).theme.id).toBe("kredki");
+    expect(buildDeck(p, themeOf("noc")).theme.id).toBe("noc");
+    // Własny motyw nauczyciela jedzie do eksportu w całości, z kolorami.
+    const own = ownToTheme({ ...newOwnTheme("szkola", DEFAULT_THEME, "Szkoła"), base: { ...baseOf(DEFAULT_THEME), accent: "#003B8E" } });
+    expect(buildDeck({ ...p, theme: own.id }, own).theme.colors.accent).toBe("#003B8E");
     // Motyw to tylko wygląd: slajdy są te same.
     expect(buildDeck({ ...p, theme: "kredki" }).slides).toEqual(buildDeck(p).slides);
   });

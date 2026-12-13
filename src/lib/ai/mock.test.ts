@@ -48,4 +48,21 @@ describe("profil z zapisanych danych", () => {
     expect(reviveProfile({ theme: "noc", sheetStyle: "kratka" })).toMatchObject({ theme: "noc", sheetStyle: "kratka" });
     expect(reviveProfile({ theme: "tecza", sheetStyle: 5 })).toMatchObject({ theme: "szalwia", sheetStyle: "klasyczny" });
   });
+
+  it("własny motyw na start zostaje, dopóki jest na liście własnych motywów", () => {
+    const school = {
+      id: "wlasny-szkola",
+      name: "Barwy szkoły",
+      base: { bg: "#FFFFFF", ink: "#1B1B3A", accent: "#003B8E", highlight: "#F2B705", cover: "#7A0019" },
+      font: "serif",
+      deco: "side",
+    };
+    expect(reviveProfile({ name: "Pani Anna" }).ownThemes).toEqual([]);
+    const p = reviveProfile({ theme: "wlasny-szkola", ownThemes: [school] });
+    expect(p.theme).toBe("wlasny-szkola");
+    expect(p.ownThemes).toEqual([school]);
+    // Motyw usunięty z listy (albo zepsuty wpis) nie zostaje motywem na start.
+    expect(reviveProfile({ theme: "wlasny-szkola", ownThemes: [] }).theme).toBe("szalwia");
+    expect(reviveProfile({ theme: "wlasny-szkola", ownThemes: [{ ...school, base: {} }] })).toMatchObject({ theme: "szalwia", ownThemes: [] });
+  });
 });

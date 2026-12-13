@@ -2,18 +2,25 @@
 
 import { useState } from "react";
 import { BackupPanel } from "@/components/BackupPanel";
+import { OwnThemes } from "@/components/looks/OwnThemes";
 import { SheetStylePicker } from "@/components/looks/SheetStylePicker";
 import { ThemePicker } from "@/components/looks/ThemePicker";
 import { NumberField } from "@/components/NumberField";
 import { DEFAULT_GRADE_SCALE, MAX_GRADES, scaleProblems, type GradeStep } from "@/lib/exams/grades";
-import { useProfile } from "@/lib/profile";
+import { usePresentations } from "@/lib/presentations/store";
+import { profileOwnThemes, useProfile } from "@/lib/profile";
+import { DEFAULT_THEME_ID, themeOf, type OwnTheme } from "@/lib/themes";
 import { STYLE_LABELS, TASK_TYPE_LABELS, type Style, type TaskType, type TeacherProfile } from "@/lib/types";
+import { useVideos } from "@/lib/videos/store";
 
 export default function ProfilPage() {
   const [saved, save] = useProfile();
   const [form, setForm] = useState<TeacherProfile | null>(null);
   const [message, setMessage] = useState("");
+  const presentations = usePresentations();
+  const videos = useVideos();
   const p = form ?? saved;
+  const own = profileOwnThemes(p);
 
   const update = (patch: Partial<TeacherProfile>) => {
     setForm({ ...p, ...patch });
@@ -32,6 +39,22 @@ export default function ProfilPage() {
     const rest = scale.filter((_, j) => j !== i);
     // Najniższa ocena zawsze zaczyna się od 0%.
     update({ gradeScale: rest.map((g, j) => (j === 0 ? { ...g, from: 0 } : g)) });
+  };
+
+  const usage = (id: string) => presentations.filter((x) => x.theme === id).length + videos.filter((x) => x.theme === id).length;
+
+  /**
+   * Własne motywy zapisują się od razu (nie czekają na „Zapisz profil”), bo materiały mogą już ich używać.
+   * Niezapisane zmiany w reszcie profilu zostają tym, czym były: szkicem.
+   */
+  const storeOwnThemes = (ownThemes: OwnTheme[], removed?: string) => {
+    const apply = (x: TeacherProfile): TeacherProfile => ({
+      ...x,
+      ownThemes,
+      theme: removed && x.theme === removed ? DEFAULT_THEME_ID : x.theme,
+    });
+    save(apply(saved));
+    if (form) setForm(apply(form));
   };
 
   return (
@@ -153,7 +176,14 @@ export default function ProfilPage() {
               a ten wybór zostaje tylko przy niej.
             </p>
           </div>
-          <ThemePicker label="Motyw prezentacji i filmików" value={p.theme} onChange={(theme) => update({ theme })} />
+          <ThemePicker label="Motyw prezentacji i filmików" value={p.theme} own={own} onChange={(theme) => update({ theme })} />
+          <OwnThemes
+            themes={p.ownThemes}
+            startFrom={themeOf(p.theme, own)}
+            defaultId={p.theme}
+            usage={usage}
+            onStore={storeOwnThemes}
+          />
           <SheetStylePicker label="Styl wydruku klasówek" value={p.sheetStyle} onChange={(sheetStyle) => update({ sheetStyle })} />
         </section>
 

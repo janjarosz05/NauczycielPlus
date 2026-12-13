@@ -4,7 +4,11 @@
  * Motyw to tylko wygląd. Nie zmienia treści, układu ani czasu scen, więc strażnik prawdy
  * i kontrola miejsca na tekst działają tak samo w każdym motywie.
  * Wybiera go nauczyciel: domyślny w profilu, inny przy konkretnej prezentacji albo filmiku.
+ * Oprócz gotowej listy nauczyciel może ułożyć własny motyw z pięciu kolorów (zob. „Własne motywy” niżej).
  */
+import { BLACK, WHITE, contrast, isHexColor, luminance, mix, normalizeHex, nudge } from "./color";
+
+export { contrast, luminance } from "./color";
 
 export const THEME_IDS = ["szalwia", "tablica", "atrament", "kredki", "noc", "kontrast", "lawenda"] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
@@ -50,7 +54,8 @@ export type ThemeFont = "sans" | "serif" | "friendly";
 export type SlideDeco = "stripe" | "band" | "side";
 
 export interface Theme {
-  id: ThemeId;
+  /** Gotowe motywy mają nazwę z THEME_IDS, własne zaczynają się od „wlasny-”. */
+  id: string;
   name: string;
   /** Jedno zdanie dla nauczyciela: jak to wygląda i kiedy się przydaje. */
   hint: string;
@@ -58,6 +63,8 @@ export interface Theme {
   colors: ThemeColors;
   font: ThemeFont;
   deco: SlideDeco;
+  /** Motyw ułożony przez nauczyciela w profilu, a nie z gotowej listy. */
+  own?: boolean;
 }
 
 export const THEMES: readonly Theme[] = [
@@ -257,14 +264,22 @@ export const DEFAULT_THEME = THEMES[0];
 
 export const isThemeId = (v: unknown): v is ThemeId => typeof v === "string" && (THEME_IDS as readonly string[]).includes(v);
 
-/** Motyw o danej nazwie. Nieznana albo pusta nazwa (stare zapisy, uszkodzony plik) daje motyw domyślny. */
-export function themeOf(id: unknown): Theme {
-  return THEMES.find((t) => t.id === id) ?? DEFAULT_THEME;
+/** Motyw o danej nazwie wśród gotowych i własnych motywów nauczyciela, albo nic. */
+export function findTheme(id: unknown, own: readonly Theme[] = []): Theme | undefined {
+  return THEMES.find((t) => t.id === id) ?? own.find((t) => t.id === id);
 }
 
-/** Motyw materiału: wybrany przy nim, a gdy nauczyciel nic nie wybrał, domyślny z profilu. */
-export function resolveTheme(own: unknown, fromProfile?: unknown): Theme {
-  return isThemeId(own) ? themeOf(own) : themeOf(fromProfile);
+/**
+ * Motyw o danej nazwie. Nieznana albo pusta nazwa (stare zapisy, uszkodzony plik,
+ * usunięty własny motyw) daje motyw domyślny.
+ */
+export function themeOf(id: unknown, own: readonly Theme[] = []): Theme {
+  return findTheme(id, own) ?? DEFAULT_THEME;
+}
+
+/** Motyw materiału: wybrany przy nim, a gdy nauczyciel nic nie wybrał (albo usunął ten motyw), domyślny z profilu. */
+export function resolveTheme(mine: unknown, fromProfile?: unknown, own: readonly Theme[] = []): Theme {
+  return findTheme(mine, own) ?? themeOf(fromProfile, own);
 }
 
 /** Kroje pisma w pliku PPTX. Wszystkie trzy są w Windows i macOS, więc plik wygląda tak samo u każdego. */
@@ -278,21 +293,6 @@ export const CSS_FONT: Record<ThemeFont, string> = {
 };
 
 // ---------- Czytelność ----------
-
-/** Jasność koloru według WCAG (0 czarny, 1 biały). */
-export function luminance(hex: string): number {
-  const m = /^#([0-9a-f]{6})$/i.exec(hex);
-  if (!m) return Number.NaN;
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255);
-  const lin = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-}
-
-/** Kontrast dwóch kolorów według WCAG: od 1 (ten sam kolor) do 21 (czarny na białym). */
-export function contrast(a: string, b: string): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-}
 
 type ColorKey = keyof ThemeColors;
 
@@ -326,4 +326,292 @@ export function contrastProblems(c: ThemeColors): string[] {
   return CONTRAST_RULES.filter(([fg, bg, min]) => !(contrast(c[fg], c[bg]) >= min)).map(
     ([fg, bg, min]) => `${fg} na ${bg}: ${contrast(c[fg], c[bg]).toFixed(2)} (potrzeba ${min})`,
   );
+}
+
+// ---------- Własne motywy ----------
+
+/**
+ * Kolory, które wybiera nauczyciel. Pozostałe role (tła kart, podpisy, kolor „dobrze”, napisy na kolorach)
+ * wylicza deriveColors tak, żeby każda para „tekst na tle” z CONTRAST_RULES była czytelna, o ile się da.
+ */
+export const BASE_KEYS = ["bg", "ink", "accent", "highlight", "cover"] as const;
+export type BaseKey = (typeof BASE_KEYS)[number];
+export type BaseColors = Record<BaseKey, string>;
+
+export const BASE_LABELS: Record<BaseKey, { label: string; hint: string }> = {
+  bg: { label: "Tło", hint: "Tło slajdów z treścią i scen filmiku." },
+  ink: { label: "Tekst", hint: "Zwykły tekst na tle." },
+  accent: { label: "Kolor przewodni", hint: "Tytuły, numery kroków, linia wykresu, pasek slajdu." },
+  highlight: { label: "Drugi kolor", hint: "Podkreślenia, punkty na wykresie, odliczanie. Nie niesie tekstu." },
+  cover: { label: "Slajd tytułowy", hint: "Tło slajdu tytułowego i planszy na początku filmiku." },
+};
+
+export const THEME_FONTS: readonly ThemeFont[] = ["sans", "serif", "friendly"];
+export const FONT_LABELS: Record<ThemeFont, string> = {
+  sans: "Prosty (Calibri)",
+  serif: "Klasyczny (Georgia)",
+  friendly: "Przyjazny (Trebuchet MS)",
+};
+
+export const SLIDE_DECOS: readonly SlideDeco[] = ["stripe", "band", "side"];
+export const DECO_LABELS: Record<SlideDeco, string> = {
+  stripe: "Pasek u góry",
+  band: "Tytuł w kolorowej belce",
+  side: "Pasek z lewej",
+};
+
+export const OWN_THEME_PREFIX = "wlasny-";
+export const MAX_OWN_THEMES = 12;
+export const MAX_THEME_NAME = 40;
+
+/** Motyw ułożony przez nauczyciela. Zapisany w profilu, więc trafia też do kopii zapasowej. */
+export interface OwnTheme {
+  id: string;
+  name: string;
+  base: BaseColors;
+  font: ThemeFont;
+  deco: SlideDeco;
+}
+
+/** Kolory nauczyciela wzięte z gotowego motywu: punkt wyjścia do własnego. */
+export function baseOf(t: Theme): BaseColors {
+  const c = t.colors;
+  return { bg: c.paper, ink: c.ink, accent: c.accent, highlight: c.highlight, cover: c.cover };
+}
+
+/** Kolory od `from` do `to` w równych krokach: od najbardziej pożądanego do najbezpieczniejszego. */
+const ramp = (from: string, to: string, n: number) => Array.from({ length: n + 1 }, (_, i) => mix(from, to, i / n));
+
+/** Kolor, a po nim na przemian coraz ciemniejsze i coraz jaśniejsze jego wersje. */
+function around(center: string, n = 12): string[] {
+  const out = [center];
+  for (let i = 1; i <= n; i++) out.push(mix(center, BLACK, i / n), mix(center, WHITE, i / n));
+  return out;
+}
+
+const enough = (a: string, b: string, min: number) => contrast(a, b) >= min;
+
+/** Zieleń poprawnej odpowiedzi pod jasnym napisem i pod ciemnym. */
+const GREEN_UNDER_LIGHT = "#2E7D4F";
+const GREEN_UNDER_DARK = "#8EE0A8";
+
+function computeColors(base: BaseColors): ThemeColors {
+  const { bg, ink, accent, highlight, cover } = base;
+  const dark = luminance(bg) < luminance(ink);
+  const [darkest, lightest] = dark ? [bg, ink] : [ink, bg];
+
+  // Karty odrobinę jaśniejsze od tła (na ciemnym: odrobinę bliżej tekstu), ale nigdy kosztem czytelności.
+  const surface =
+    ramp(dark ? mix(bg, ink, 0.07) : mix(bg, WHITE, 0.75), bg, 10).find((c) => enough(ink, c, 7) && enough(accent, c, 3)) ?? bg;
+  const grid = mix(bg, ink, 0.14);
+  const accentSoft = ramp(mix(bg, accent, dark ? 0.25 : 0.14), bg, 14).find((c) => enough(ink, c, 4.5)) ?? bg;
+  const muted = ramp(mix(ink, bg, 0.4), ink, 20).find((c) => enough(c, bg, 4.5) && enough(c, accentSoft, 4)) ?? ink;
+
+  // Napis na kolorze przewodnim jest też napisem na zieleni poprawnej odpowiedzi, więc dobieramy je razem.
+  let trio: { onAccent: string; good: string; goodSoft: string } | undefined;
+  search: for (const on of [WHITE, darkest, BLACK, lightest]) {
+    if (!enough(on, accent, 4.5)) continue;
+    for (const good of around(luminance(on) > 0.5 ? GREEN_UNDER_LIGHT : GREEN_UNDER_DARK)) {
+      if (!enough(on, good, 4.5)) continue;
+      const goodSoft = ramp(mix(bg, good, dark ? 0.3 : 0.16), bg, 8).find((c) => enough(good, c, 3) && enough(ink, c, 4.5));
+      if (goodSoft) {
+        trio = { onAccent: on, good, goodSoft };
+        break search;
+      }
+    }
+  }
+  trio ??= {
+    onAccent: contrast(WHITE, accent) >= contrast(BLACK, accent) ? WHITE : BLACK,
+    good: GREEN_UNDER_LIGHT,
+    goodSoft: mix(bg, GREEN_UNDER_LIGHT, 0.16),
+  };
+
+  const onCover =
+    [WHITE, lightest, darkest, BLACK].find((c) => enough(c, cover, 7)) ??
+    (contrast(WHITE, cover) >= contrast(BLACK, cover) ? WHITE : BLACK);
+  const onCoverSoft = ramp(mix(onCover, cover, 0.25), onCover, 10).find((c) => enough(c, cover, 4.5)) ?? onCover;
+  const caption = ramp(darkest, BLACK, 10).find((c) => enough(WHITE, c, 7)) ?? BLACK;
+
+  return {
+    bg,
+    paper: bg,
+    surface,
+    ink,
+    muted,
+    grid,
+    accent,
+    accentSoft,
+    highlight,
+    ...trio,
+    cover,
+    onCover,
+    onCoverSoft,
+    caption,
+    captionInk: WHITE,
+  };
+}
+
+const colorCache = new Map<string, ThemeColors>();
+
+/** Pełny zestaw kolorów motywu z pięciu kolorów nauczyciela. Te same kolory zawsze dają ten sam wynik. */
+export function deriveColors(base: BaseColors): ThemeColors {
+  const key = BASE_KEYS.map((k) => base[k]).join();
+  let colors = colorCache.get(key);
+  if (!colors) {
+    if (colorCache.size > 300) colorCache.clear();
+    colors = computeColors(base);
+    colorCache.set(key, colors);
+  }
+  return colors;
+}
+
+/** Własny motyw w tej samej postaci co gotowe, więc slajdy, filmiki i eksport traktują go tak samo. */
+export function ownToTheme(o: OwnTheme): Theme {
+  return {
+    id: o.id,
+    name: o.name,
+    hint: "Twój motyw, ułożony w profilu.",
+    dark: luminance(o.base.bg) < luminance(o.base.ink),
+    colors: deriveColors(o.base),
+    font: o.font,
+    deco: o.deco,
+    own: true,
+  };
+}
+
+export const ownThemesToThemes = (list: readonly OwnTheme[]): Theme[] => list.map(ownToTheme);
+
+/** Za którą z barw nauczyciela odpowiada para z CONTRAST_RULES (tło jest prawie w każdej, więc liczy się druga strona). */
+function ruleOwner(fg: ColorKey): BaseKey {
+  if (fg === "accent" || fg === "onAccent" || fg === "good") return "accent";
+  if (fg === "onCover" || fg === "onCoverSoft") return "cover";
+  return "ink";
+}
+
+export interface OwnThemeProblem {
+  key: BaseKey;
+  text: string;
+}
+
+const ratio = (v: number) => `${(Math.floor(v * 10) / 10).toFixed(1).replace(".", ",")} : 1`;
+
+/** Co w kolorach nauczyciela jest za mało czytelne, po ludzku. Pusta lista: motyw przechodzi tak jak gotowe. */
+export function ownThemeProblems(base: BaseColors): OwnThemeProblem[] {
+  const c = deriveColors(base);
+  const failing = CONTRAST_RULES.filter(([fg, bg, min]) => !(contrast(c[fg], c[bg]) >= min));
+  const keys = BASE_KEYS.filter((k) => failing.some(([fg]) => ruleOwner(fg) === k));
+  return keys.map((key) => {
+    if (key === "ink") {
+      const r = contrast(base.ink, base.bg);
+      return {
+        key,
+        text:
+          r < 7
+            ? `Tekst jest za słabo widoczny na tle: kontrast ${ratio(r)}, a potrzeba co najmniej 7 : 1.`
+            : "Tekst jest za słabo widoczny na jaśniejszych polach motywu (karty, wyróżnienia).",
+      };
+    }
+    if (key === "accent") {
+      const r = contrast(base.accent, base.bg);
+      return {
+        key,
+        text:
+          r < 4.5
+            ? `Kolor przewodni ginie na tle: tytuły i strzałki w tym kolorze miałyby kontrast ${ratio(r)}, a potrzeba co najmniej 4,5 : 1.`
+            : "Na kolorze przewodnim żaden napis nie byłby dobrze widoczny.",
+      };
+    }
+    return {
+      key,
+      text: `Napis na slajdzie tytułowym byłby za słabo widoczny: najlepszy możliwy kontrast to ${ratio(contrast(c.onCover, base.cover))}, a potrzeba co najmniej 7 : 1.`,
+    };
+  });
+}
+
+const failsFor = (b: BaseColors, key: BaseKey) => ownThemeProblems(b).some((p) => p.key === key);
+
+/** Biel albo czerń: ta, która ma większy kontrast z danym kolorem. */
+const farthest = (c: string) => (contrast(BLACK, c) >= contrast(WHITE, c) ? BLACK : WHITE);
+
+/** Kierunek poprawki: kolor zostaje po tej stronie tła, po której wybrał go nauczyciel (ciemniejszy zostaje ciemniejszy). */
+const sideOf = (color: string, bg: string) => (luminance(color) <= luminance(bg) ? BLACK : WHITE);
+const opposite = (c: string) => (c === BLACK ? WHITE : BLACK);
+
+/**
+ * Propozycja poprawki: najmniejsza zmiana jasności kolorów nauczyciela, po której motyw jest czytelny.
+ * Odcienie zostają te same, a ciemny tekst na jasnym tle zostaje ciemny (i odwrotnie).
+ * Nic nie zmienia się samo: nauczyciel widzi propozycję i decyduje. Zwraca null, gdy nie ma czego poprawiać.
+ */
+export function proposeFix(base: BaseColors): BaseColors | null {
+  if (!ownThemeProblems(base).length) return null;
+  let b = { ...base };
+
+  if (failsFor(b, "ink")) {
+    const toward = sideOf(b.ink, b.bg);
+    const inkFor = (bg: string) => nudge(b.ink, toward, (c) => enough(c, bg, 7.05));
+    let bg = b.bg;
+    let ink = inkFor(bg);
+    if (!ink) {
+      // Nawet czarny (albo biały) tekst nie wystarcza na tym tle: tło przesuwa się o tyle, ile trzeba.
+      bg = ramp(b.bg, opposite(toward), 100).find((c) => inkFor(c) !== null) ?? opposite(toward);
+      ink = inkFor(bg) ?? toward;
+    }
+    b = { ...b, bg, ink };
+    if (failsFor(b, "ink")) b = { ...b, ink: nudge(b.ink, toward, (c) => !failsFor({ ...b, ink: c }, "ink")) ?? toward };
+  }
+
+  if (failsFor(b, "accent")) {
+    const passes = (c: string) => !failsFor({ ...b, accent: c }, "accent");
+    const fix = (toward: string) => {
+      const quick = nudge(b.accent, toward, (c) => enough(c, b.bg, 4.55));
+      return quick && (passes(quick) ? quick : nudge(quick, toward, passes));
+    };
+    const toward = sideOf(b.accent, b.bg);
+    b = { ...b, accent: fix(toward) ?? fix(opposite(toward)) ?? farthest(b.bg) };
+  }
+
+  if (failsFor(b, "cover")) {
+    const toward = farthest(b.cover);
+    const best = (c: string) => Math.max(...[WHITE, BLACK, b.ink, b.bg].map((x) => contrast(x, c)));
+    const quick = nudge(b.cover, toward, (c) => best(c) >= 7.05) ?? toward;
+    const passes = (c: string) => !failsFor({ ...b, cover: c }, "cover");
+    b = { ...b, cover: passes(quick) ? quick : (nudge(quick, toward, passes) ?? toward) };
+  }
+
+  return b;
+}
+
+const isFont = (v: unknown): v is ThemeFont => typeof v === "string" && (THEME_FONTS as readonly string[]).includes(v);
+const isDeco = (v: unknown): v is SlideDeco => typeof v === "string" && (SLIDE_DECOS as readonly string[]).includes(v);
+
+/**
+ * Własne motywy z zapisanych danych (profil, kopia zapasowa). Wpis bez poprawnych pięciu kolorów
+ * albo z powtórzonym id jest pomijany; brakująca nazwa, krój albo ozdoba dostają wartości domyślne.
+ */
+export function reviveOwnThemes(raw: unknown): OwnTheme[] {
+  if (!Array.isArray(raw)) return [];
+  const out: OwnTheme[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const o = item as Partial<Record<keyof OwnTheme, unknown>>;
+    if (typeof o.id !== "string" || !o.id.startsWith(OWN_THEME_PREFIX) || out.some((x) => x.id === o.id)) continue;
+    const rawBase = (o.base && typeof o.base === "object" ? o.base : {}) as Record<string, unknown>;
+    const colors = BASE_KEYS.map((k) => (typeof rawBase[k] === "string" ? normalizeHex(rawBase[k] as string) : null));
+    if (colors.some((c) => !c || !isHexColor(c))) continue;
+    const name = typeof o.name === "string" ? o.name.trim().slice(0, MAX_THEME_NAME) : "";
+    out.push({
+      id: o.id,
+      name: name || "Mój motyw",
+      base: Object.fromEntries(BASE_KEYS.map((k, i) => [k, colors[i]!])) as BaseColors,
+      font: isFont(o.font) ? o.font : "sans",
+      deco: isDeco(o.deco) ? o.deco : "stripe",
+    });
+    if (out.length >= MAX_OWN_THEMES) break;
+  }
+  return out;
+}
+
+/** Nowy własny motyw na start: kolory, krój i ozdoba wzięte z gotowego motywu. */
+export function newOwnTheme(id: string, from: Theme = DEFAULT_THEME, name = ""): OwnTheme {
+  return { id: `${OWN_THEME_PREFIX}${id}`, name, base: baseOf(from), font: from.font, deco: from.deco };
 }

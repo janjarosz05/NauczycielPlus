@@ -17,8 +17,8 @@ import { downloadPresentation } from "@/lib/export/download";
 import { plural } from "@/lib/pl";
 import * as ops from "@/lib/presentations/ops";
 import { updatePresentation, usePresentation } from "@/lib/presentations/store";
-import { useProfile } from "@/lib/profile";
-import { resolveTheme, type ThemeId } from "@/lib/themes";
+import { profileOwnThemes, useProfile } from "@/lib/profile";
+import { resolveTheme, type Theme } from "@/lib/themes";
 import { useHydrated } from "@/lib/store";
 import type { OutlineItem, Presentation, TeacherProfile } from "@/lib/types";
 
@@ -84,7 +84,8 @@ function Editor({ p, profile }: { p: Presentation; profile: TeacherProfile }) {
   }
 
   // Motyw wybrany przy tej prezentacji, a gdy go nie ma, domyślny z profilu.
-  const theme = resolveTheme(p.theme, profile.theme);
+  const own = profileOwnThemes(profile);
+  const theme = resolveTheme(p.theme, profile.theme, own);
 
   return (
     <ThemeProvider theme={theme}>
@@ -92,7 +93,7 @@ function Editor({ p, profile }: { p: Presentation; profile: TeacherProfile }) {
         <Link href="/prezentacje" className="text-sm text-muted hover:text-foreground">
           ← Wszystkie prezentacje
         </Link>
-        <Settings p={p} up={up} themeId={theme.id} />
+        <Settings p={p} up={up} themeId={theme.id} own={own} />
         <Stepper stage={p.stage} />
         {p.stage === "outline" ? (
           <OutlineStage p={p} profile={profile} up={up} onApprove={approve} />
@@ -104,7 +105,7 @@ function Editor({ p, profile }: { p: Presentation; profile: TeacherProfile }) {
   );
 }
 
-function Settings({ p, up, themeId }: { p: Presentation; up: Up; themeId: ThemeId }) {
+function Settings({ p, up, themeId, own }: { p: Presentation; up: Up; themeId: string; own: readonly Theme[] }) {
   const text =
     (key: "subject" | "level" | "topic" | "context") => (e: React.ChangeEvent<HTMLInputElement>) =>
       up((x) => ({ ...x, [key]: e.target.value }));
@@ -143,8 +144,9 @@ function Settings({ p, up, themeId }: { p: Presentation; up: Up; themeId: ThemeI
       <ThemePicker
         label="Wygląd prezentacji"
         value={themeId}
+        own={own}
         onChange={(id) => up((x) => ({ ...x, theme: id }))}
-        note="Motyw zmienia kolory, krój pisma i ozdobę slajdów. Treść zostaje ta sama. Motyw na start ustawiasz w profilu."
+        note="Motyw zmienia kolory, krój pisma i ozdobę slajdów. Treść zostaje ta sama. Motyw na start i własne motywy ustawiasz w profilu."
       />
     </section>
   );
@@ -371,7 +373,7 @@ function ExportPanel({ p }: { p: Presentation }) {
     setRunning(true);
     setError("");
     try {
-      await downloadPresentation(p, theme.id);
+      await downloadPresentation(p, theme);
     } catch (err) {
       console.error(err);
       setError("Nie udało się utworzyć pliku. Spróbuj jeszcze raz.");

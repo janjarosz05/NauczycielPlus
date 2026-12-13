@@ -17,8 +17,8 @@ import { newId } from "@/lib/collection";
 import { saveBlob } from "@/lib/export/save";
 import { fileBaseName } from "@/lib/export/sheet";
 import { plural } from "@/lib/pl";
-import { useProfile } from "@/lib/profile";
-import { resolveTheme, type ThemeId } from "@/lib/themes";
+import { profileOwnThemes, useProfile } from "@/lib/profile";
+import { resolveTheme, type Theme } from "@/lib/themes";
 import { useHydrated } from "@/lib/store";
 import type { StoryboardItem, TeacherProfile, Video } from "@/lib/types";
 import * as ops from "@/lib/videos/ops";
@@ -97,7 +97,8 @@ function Editor({ v, profile }: { v: Video; profile: TeacherProfile }) {
   }
 
   // Motyw wybrany przy tym filmiku, a gdy go nie ma, domyślny z profilu.
-  const theme = resolveTheme(v.theme, profile.theme);
+  const own = profileOwnThemes(profile);
+  const theme = resolveTheme(v.theme, profile.theme, own);
 
   return (
     <ThemeProvider theme={theme}>
@@ -105,7 +106,7 @@ function Editor({ v, profile }: { v: Video; profile: TeacherProfile }) {
         <Link href="/filmiki" className="text-sm text-muted hover:text-foreground">
           ← Wszystkie filmiki
         </Link>
-        <Settings v={v} up={up} themeId={theme.id} />
+        <Settings v={v} up={up} themeId={theme.id} own={own} />
         <Stepper stage={v.stage} />
         {v.stage === "storyboard" ? (
           <StoryboardStage v={v} profile={profile} up={up} onApprove={approve} />
@@ -117,7 +118,7 @@ function Editor({ v, profile }: { v: Video; profile: TeacherProfile }) {
   );
 }
 
-function Settings({ v, up, themeId }: { v: Video; up: Up; themeId: ThemeId }) {
+function Settings({ v, up, themeId, own }: { v: Video; up: Up; themeId: string; own: readonly Theme[] }) {
   const text =
     (key: "subject" | "level" | "topic" | "context") => (e: React.ChangeEvent<HTMLInputElement>) =>
       up((x) => ({ ...x, [key]: e.target.value }));
@@ -156,8 +157,9 @@ function Settings({ v, up, themeId }: { v: Video; up: Up; themeId: ThemeId }) {
       <ThemePicker
         label="Wygląd filmiku"
         value={themeId}
+        own={own}
         onChange={(id) => up((x) => ({ ...x, theme: id }))}
-        note="Motyw zmienia kolory scen. Treść, układ i czas scen zostają te same. Motyw na start ustawiasz w profilu."
+        note="Motyw zmienia kolory scen. Treść, układ i czas scen zostają te same. Motyw na start i własne motywy ustawiasz w profilu."
       />
     </section>
   );

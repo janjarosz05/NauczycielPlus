@@ -4,7 +4,7 @@
 import type { SceneKind } from "./animation/scene";
 import type { GradeStep } from "./exams/grades";
 import type { SheetStyleId } from "./export/sheetStyle";
-import type { ThemeId } from "./themes";
+import type { OwnTheme } from "./themes";
 
 export type TaskType =
   | "zamkniete"
@@ -40,8 +40,10 @@ export interface TeacherProfile {
   notes: string;
   /** Skala ocen: progi procentowe do klucza odpowiedzi (lib/exams/grades.ts). */
   gradeScale: GradeStep[];
-  /** Domyślny motyw prezentacji i filmików (lib/themes.ts). */
-  theme: ThemeId;
+  /** Domyślny motyw prezentacji i filmików: gotowy (lib/themes.ts) albo własny z listy niżej. */
+  theme: string;
+  /** Motywy ułożone przez nauczyciela. */
+  ownThemes: OwnTheme[];
   /** Domyślny styl wydruku klasówek (lib/export/sheetStyle.ts). */
   sheetStyle: SheetStyleId;
 }
@@ -169,7 +171,7 @@ export interface Presentation {
   /** Wszystkie propozycje slajdów, także odrzucone (historia decyzji). */
   slides: SlideProposal[];
   /** Motyw wybrany dla tej prezentacji. Brak pola: domyślny z profilu. */
-  theme?: ThemeId;
+  theme?: string;
   createdAt: number;
   updatedAt: number;
 }
@@ -237,7 +239,7 @@ export interface Video {
   /** Wszystkie propozycje scen, także odrzucone (historia decyzji). */
   scenes: SceneProposal[];
   /** Motyw wybrany dla tego filmiku. Brak pola: domyślny z profilu. */
-  theme?: ThemeId;
+  theme?: string;
   createdAt: number;
   updatedAt: number;
 }
