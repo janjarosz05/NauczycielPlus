@@ -6,24 +6,15 @@
  */
 import { angleText, degStep, piStep, xAxisMode } from "./angles";
 import { parseExpr, prettyFormula } from "./expr";
+import { DEFAULT_THEME, type ThemeColors } from "../themes";
 import { LETTERS, totalDuration, type SceneContent, type SceneSpec } from "./scene";
 
 export const W = 1280;
 export const H = 720;
 
-export const THEME = {
-  bg: "#F7F5EF",
-  ink: "#1F2A27",
-  muted: "#5F6B66",
-  accent: "#2F5D50",
-  accentSoft: "#DCE8E3",
-  highlight: "#E9B44C",
-  good: "#2E7D4F",
-  goodSoft: "#DDF0E4",
-  grid: "#E2DED3",
-  white: "#FFFFFF",
-  caption: "#1F2A27",
-};
+/** Kolory, którymi silnik rysuje scenę. Bez podania: motyw domyślny. */
+export type Palette = ThemeColors;
+export const DEFAULT_PALETTE: Palette = DEFAULT_THEME.colors;
 
 export type Weight = 400 | 500 | 600 | 700;
 
@@ -197,6 +188,8 @@ interface Ctx {
   ops: Op[];
   /** Dolna granica treści (nad napisem). */
   bottom: number;
+  /** Kolory motywu. */
+  th: Palette;
 }
 
 const LEFT = 80;
@@ -219,15 +212,15 @@ function header(c: Ctx, title: string | undefined): number {
   const { lines, size } = f;
   const lh = size * 1.2;
   lines.forEach((ln, i) =>
-    textOp(c, { x: LEFT, y: 52 + i * lh + (1 - p) * 14, text: ln, size, weight: 700, color: THEME.ink, alpha: p, ...tag("title", f, i) }),
+    textOp(c, { x: LEFT, y: 52 + i * lh + (1 - p) * 14, text: ln, size, weight: 700, color: c.th.ink, alpha: p, ...tag("title", f, i) }),
   );
   const y = 52 + lines.length * lh + 12;
-  c.ops.push({ op: "rect", x: LEFT, y, w: 120 * appear(c.t, 0.2, 0.7), h: 6, r: 3, fill: THEME.highlight });
+  c.ops.push({ op: "rect", x: LEFT, y, w: 120 * appear(c.t, 0.2, 0.7), h: 6, r: 3, fill: c.th.highlight });
   return y + 44;
 }
 
 /** Napis na dole ekranu. Liczony najpierw (żeby treść go omijała), rysowany na końcu (na wierzchu). */
-function caption(out: Op[], text: string | undefined, t: number, m: Measure): number {
+function caption(out: Op[], text: string | undefined, t: number, m: Measure, th: Palette = DEFAULT_PALETTE): number {
   if (!text) return H - 56;
   const f = fit(text, W - 260, 28, 20, 2, 500, m);
   const { lines, size } = f;
@@ -236,7 +229,7 @@ function caption(out: Op[], text: string | undefined, t: number, m: Measure): nu
   const h = lines.length * lh + 30;
   const y = H - h - 28;
   const p = appear(t, 0.3, 0.5);
-  out.push({ op: "rect", x: (W - width) / 2, y, w: width, h, r: 14, fill: THEME.caption, alpha: 0.9 * p });
+  out.push({ op: "rect", x: (W - width) / 2, y, w: width, h, r: 14, fill: th.caption, alpha: 0.9 * p });
   lines.forEach((ln, i) =>
     out.push({
       op: "text",
@@ -245,7 +238,7 @@ function caption(out: Op[], text: string | undefined, t: number, m: Measure): nu
       text: ln,
       size,
       weight: 500,
-      color: THEME.white,
+      color: th.captionInk,
       align: "center",
       alpha: p,
       ...tag("caption", f, i),
@@ -255,7 +248,7 @@ function caption(out: Op[], text: string | undefined, t: number, m: Measure): nu
 }
 
 function plansza(s: Extract<SceneSpec, { kind: "plansza" }>, c: Ctx) {
-  c.ops.push({ op: "rect", x: 0, y: 0, w: W, h: H, fill: THEME.accent });
+  c.ops.push({ op: "rect", x: 0, y: 0, w: W, h: H, fill: c.th.cover });
   const title = fit(s.title || " ", W - 240, 72, 40, 3, 700, c.m);
   const lh = title.size * 1.15;
   const sub = s.subtitle ? fit(s.subtitle, W - 320, 32, 22, 2, 400, c.m) : null;
@@ -270,7 +263,7 @@ function plansza(s: Extract<SceneSpec, { kind: "plansza" }>, c: Ctx) {
       text: ln,
       size: title.size,
       weight: 700,
-      color: THEME.white,
+      color: c.th.onCover,
       align: "center",
       alpha: p,
       ...tag("title", title, i),
@@ -278,7 +271,7 @@ function plansza(s: Extract<SceneSpec, { kind: "plansza" }>, c: Ctx) {
   );
   const lineY = top + title.lines.length * lh + 16;
   const lw = 160 * appear(c.t, 0.5, 0.6);
-  c.ops.push({ op: "rect", x: W / 2 - lw / 2, y: lineY, w: lw, h: 5, r: 2.5, fill: THEME.highlight });
+  c.ops.push({ op: "rect", x: W / 2 - lw / 2, y: lineY, w: lw, h: 5, r: 2.5, fill: c.th.highlight });
   if (sub) {
     const q = appear(c.t, 0.8, 0.6);
     sub.lines.forEach((ln, i) =>
@@ -287,7 +280,7 @@ function plansza(s: Extract<SceneSpec, { kind: "plansza" }>, c: Ctx) {
         y: lineY + 36 + i * sub.size * 1.35,
         text: ln,
         size: sub.size,
-        color: THEME.accentSoft,
+        color: c.th.onCoverSoft,
         align: "center",
         alpha: q,
         ...tag("subtitle", sub, i),
@@ -311,9 +304,9 @@ function punkty(s: Extract<SceneSpec, { kind: "punkty" }>, c: Ctx) {
   let y = top;
   blocks.forEach((lines, i) => {
     const p = appear(c.t, times[i], 0.5);
-    c.ops.push({ op: "circle", x: LEFT + 14, y: y + size * 0.6, r: 10 * (0.4 + 0.6 * p), fill: THEME.accent, alpha: p });
+    c.ops.push({ op: "circle", x: LEFT + 14, y: y + size * 0.6, r: 10 * (0.4 + 0.6 * p), fill: c.th.accent, alpha: p });
     lines.forEach((ln, j) =>
-      textOp(c, { x: textX + (1 - p) * 24, y: y + j * size * 1.25, text: ln, size, color: THEME.ink, alpha: p, ref: `item:${i}` }),
+      textOp(c, { x: textX + (1 - p) * 24, y: y + j * size * 1.25, text: ln, size, color: c.th.ink, alpha: p, ref: `item:${i}` }),
     );
     y += lines.length * size * 1.25 + size * 0.8;
   });
@@ -347,15 +340,15 @@ function kroki(s: Extract<SceneSpec, { kind: "kroki" }>, c: Ctx) {
     const p = appear(c.t, times[i], 0.5);
     const h = rowH(r, size);
     if (i === active) {
-      c.ops.push({ op: "rect", x: LEFT - 16, y, w: RIGHT - LEFT + 32, h, r: 12, fill: THEME.accentSoft, alpha: p });
+      c.ops.push({ op: "rect", x: LEFT - 16, y, w: RIGHT - LEFT + 32, h, r: 12, fill: c.th.accentSoft, alpha: p });
     }
     if (i === last) {
       const q = appear(c.t, times[last] + 0.9, 0.4);
-      c.ops.push({ op: "rect", x: LEFT - 16, y, w: RIGHT - LEFT + 32, h, r: 12, stroke: THEME.highlight, lw: 4, alpha: q });
+      c.ops.push({ op: "rect", x: LEFT - 16, y, w: RIGHT - LEFT + 32, h, r: 12, stroke: c.th.highlight, lw: 4, alpha: q });
     }
     const cy = y + h / 2;
-    c.ops.push({ op: "circle", x: LEFT + 16, y: cy, r: 17, fill: THEME.accent, alpha: p });
-    textOp(c, { x: LEFT + 16, y: cy, text: String(i + 1), size: 18, weight: 700, color: THEME.white, align: "center", baseline: "middle", alpha: p });
+    c.ops.push({ op: "circle", x: LEFT + 16, y: cy, r: 17, fill: c.th.accent, alpha: p });
+    textOp(c, { x: LEFT + 16, y: cy, text: String(i + 1), size: 18, weight: 700, color: c.th.onAccent, align: "center", baseline: "middle", alpha: p });
     const textTop = cy - (r.lines.length * size * 1.2) / 2 + size * 0.08;
     r.lines.forEach((ln, j) =>
       textOp(c, {
@@ -364,7 +357,7 @@ function kroki(s: Extract<SceneSpec, { kind: "kroki" }>, c: Ctx) {
         text: ln,
         size,
         weight: 600,
-        color: THEME.ink,
+        color: c.th.ink,
         alpha: p * (active > i ? 0.78 : 1),
         ref: `step:${i}`,
       }),
@@ -374,7 +367,7 @@ function kroki(s: Extract<SceneSpec, { kind: "kroki" }>, c: Ctx) {
       const q = appear(c.t, times[i] + 0.3, 0.5);
       const noteTop = cy - (nt.lines.length * nt.size * 1.25) / 2;
       nt.lines.forEach((ln, j) =>
-        textOp(c, { x: noteX, y: noteTop + j * nt.size * 1.25, text: ln, size: nt.size, italic: true, color: THEME.muted, alpha: q, ...tag(`note:${i}`, nt, j) }),
+        textOp(c, { x: noteX, y: noteTop + j * nt.size * 1.25, text: ln, size: nt.size, italic: true, color: c.th.muted, alpha: q, ...tag(`note:${i}`, nt, j) }),
       );
     }
     y += h + 10;
@@ -435,36 +428,36 @@ function wykres(s: Extract<SceneSpec, { kind: "wykres" }>, c: Ctx) {
   const xText = (v: number) => angleText(v, mode, formatNumber);
   const xs = ticks(x0, x1, xStep);
   const ys = ticks(y0, y1, niceStep(y1 - y0, 6));
-  for (const v of xs) c.ops.push({ op: "line", pts: [[sx(v), box.y], [sx(v), box.y + box.h]], color: THEME.grid, lw: 1.5, alpha: g });
-  for (const v of ys) c.ops.push({ op: "line", pts: [[box.x, sy(v)], [box.x + box.w, sy(v)]], color: THEME.grid, lw: 1.5, alpha: g });
+  for (const v of xs) c.ops.push({ op: "line", pts: [[sx(v), box.y], [sx(v), box.y + box.h]], color: c.th.grid, lw: 1.5, alpha: g });
+  for (const v of ys) c.ops.push({ op: "line", pts: [[box.x, sy(v)], [box.x + box.w, sy(v)]], color: c.th.grid, lw: 1.5, alpha: g });
 
   // Osie przez zero, a jeśli zera nie ma w zakresie: przy brzegu wykresu.
   const axisY = y0 <= 0 && y1 >= 0 ? sy(0) : y0 > 0 ? box.y + box.h : box.y;
   const axisX = x0 <= 0 && x1 >= 0 ? sx(0) : x0 > 0 ? box.x : box.x + box.w;
   const a = appear(c.t, 0.2, 0.8);
-  c.ops.push({ op: "line", pts: [[box.x - 10, axisY], [box.x - 10 + (box.w + 34) * a, axisY]], color: THEME.ink, lw: 3, head: a > 0.98, alpha: g });
-  c.ops.push({ op: "line", pts: [[axisX, box.y + box.h + 10], [axisX, box.y + box.h + 10 - (box.h + 34) * a]], color: THEME.ink, lw: 3, head: a > 0.98, alpha: g });
+  c.ops.push({ op: "line", pts: [[box.x - 10, axisY], [box.x - 10 + (box.w + 34) * a, axisY]], color: c.th.ink, lw: 3, head: a > 0.98, alpha: g });
+  c.ops.push({ op: "line", pts: [[axisX, box.y + box.h + 10], [axisX, box.y + box.h + 10 - (box.h + 34) * a]], color: c.th.ink, lw: 3, head: a > 0.98, alpha: g });
   // Nazwy osi stoją tam, gdzie nie ma podpisów podziałki: „x” nad osią (podpisy są pod nią, a ostatni,
   // np. „360°”, sięga końca strzałki), „y” na prawo od strzałki (podpisy są na lewo od osi).
-  textOp(c, { x: box.x + box.w + 18, y: axisY - 38, text: "x", size: 24, italic: true, weight: 600, color: THEME.ink, alpha: a });
-  textOp(c, { x: axisX + 12, y: box.y - 30, text: "y", size: 24, italic: true, weight: 600, color: THEME.ink, alpha: a });
+  textOp(c, { x: box.x + box.w + 18, y: axisY - 38, text: "x", size: 24, italic: true, weight: 600, color: c.th.ink, alpha: a });
+  textOp(c, { x: axisX + 12, y: box.y - 30, text: "y", size: 24, italic: true, weight: 600, color: c.th.ink, alpha: a });
 
   // Podpisy podziałki rysujemy dopiero na wykresie, z obwódką w kolorze tła. Sinus przecina oś dokładnie
   // przy π, 2π…, więc bez tego krzywa przechodziłaby przez środek podpisów.
   const tickLabels = () => {
     const tickAlpha = appear(c.t, 0.6, 0.6);
-    const halo = THEME.bg;
+    const halo = c.th.bg;
     const labelBelow = axisY + 30 < box.y + box.h + 34;
     for (const v of xs) {
       if (Math.abs(v) < 1e-9 && axisX === sx(0)) continue;
-      textOp(c, { x: sx(v), y: labelBelow ? axisY + 10 : axisY - 30, text: xText(v), size: 20, color: THEME.muted, align: "center", alpha: tickAlpha, halo });
+      textOp(c, { x: sx(v), y: labelBelow ? axisY + 10 : axisY - 30, text: xText(v), size: 20, color: c.th.muted, align: "center", alpha: tickAlpha, halo });
     }
     for (const v of ys) {
       if (Math.abs(v) < 1e-9) continue;
-      textOp(c, { x: axisX - 10, y: sy(v), text: formatNumber(v), size: 20, color: THEME.muted, align: "right", baseline: "middle", alpha: tickAlpha, halo });
+      textOp(c, { x: axisX - 10, y: sy(v), text: formatNumber(v), size: 20, color: c.th.muted, align: "right", baseline: "middle", alpha: tickAlpha, halo });
     }
     if (x0 <= 0 && x1 >= 0 && y0 <= 0 && y1 >= 0) {
-      textOp(c, { x: sx(0) - 10, y: sy(0) + 10, text: "0", size: 20, color: THEME.muted, align: "right", alpha: tickAlpha, halo });
+      textOp(c, { x: sx(0) - 10, y: sy(0) + 10, text: "0", size: 20, color: c.th.muted, align: "right", alpha: tickAlpha, halo });
     }
   };
 
@@ -479,7 +472,7 @@ function wykres(s: Extract<SceneSpec, { kind: "wykres" }>, c: Ctx) {
   const spanY = y1 - y0;
   let seg: [number, number][] = [];
   const flush = () => {
-    if (seg.length > 1) c.ops.push({ op: "line", pts: seg, color: THEME.accent, lw: 5, clip: box });
+    if (seg.length > 1) c.ops.push({ op: "line", pts: seg, color: c.th.accent, lw: 5, clip: box });
     seg = [];
   };
   let prev = NaN;
@@ -514,13 +507,13 @@ function wykres(s: Extract<SceneSpec, { kind: "wykres" }>, c: Ctx) {
     if (p <= 0) return;
     const px = sx(pt.x);
     const py = sy(pt.y);
-    c.ops.push({ op: "line", pts: [[px, py], [px, axisY]], color: THEME.muted, lw: 2, dash: [6, 6], alpha: p * 0.8 });
-    c.ops.push({ op: "line", pts: [[px, py], [axisX, py]], color: THEME.muted, lw: 2, dash: [6, 6], alpha: p * 0.8 });
-    c.ops.push({ op: "circle", x: px, y: py, r: 10 * p, fill: THEME.highlight, stroke: THEME.white, lw: 3 });
+    c.ops.push({ op: "line", pts: [[px, py], [px, axisY]], color: c.th.muted, lw: 2, dash: [6, 6], alpha: p * 0.8 });
+    c.ops.push({ op: "line", pts: [[px, py], [axisX, py]], color: c.th.muted, lw: 2, dash: [6, 6], alpha: p * 0.8 });
+    c.ops.push({ op: "circle", x: px, y: py, r: 10 * p, fill: c.th.highlight, stroke: c.th.surface, lw: 3 });
     const label = `(${xText(pt.x)}; ${formatNumber(pt.y)})${pt.label ? ` ${pt.label}` : ""}`;
     const { x: lx, y: ly, w: lw } = labels[i];
-    c.ops.push({ op: "rect", x: lx, y: ly, w: lw, h: LABEL_H, r: 8, fill: THEME.white, stroke: THEME.grid, lw: 1.5, alpha: p });
-    textOp(c, { x: lx + 10, y: ly + LABEL_H / 2, text: label, size: 22, weight: 600, color: THEME.ink, baseline: "middle", alpha: p, ref: `point:${i}` });
+    c.ops.push({ op: "rect", x: lx, y: ly, w: lw, h: LABEL_H, r: 8, fill: c.th.surface, stroke: c.th.grid, lw: 1.5, alpha: p });
+    textOp(c, { x: lx + 10, y: ly + LABEL_H / 2, text: label, size: 22, weight: 600, color: c.th.ink, baseline: "middle", alpha: p, ref: `point:${i}` });
   });
 }
 
@@ -627,16 +620,16 @@ function schemat(s: Extract<SceneSpec, { kind: "schemat" }>, c: Ctx) {
               [b.x + boxW / 2, b.y - 8],
             ];
       const q = clamp01((c.t - (times[i] - 0.5)) / 0.45);
-      if (q > 0) c.ops.push({ op: "line", pts: partial(pts, q), color: THEME.accent, lw: 4, head: q >= 1 });
+      if (q > 0) c.ops.push({ op: "line", pts: partial(pts, q), color: c.th.accent, lw: 4, head: q >= 1 });
     }
     const p = appear(c.t, times[i], 0.5);
     const lift = (1 - p) * 16;
-    c.ops.push({ op: "rect", x: b.x, y: b.y + lift, w: boxW, h: boxH, r: 16, fill: THEME.white, stroke: THEME.accent, lw: 3, alpha: p });
+    c.ops.push({ op: "rect", x: b.x, y: b.y + lift, w: boxW, h: boxH, r: 16, fill: c.th.surface, stroke: c.th.accent, lw: 3, alpha: p });
     const f = fitted[i];
     const lh = size * 1.25;
     const ty = b.y + lift + boxH / 2 - (f.lines.length * lh) / 2 + size * 0.1;
     f.lines.forEach((ln, j) =>
-      textOp(c, { x: b.x + boxW / 2, y: ty + j * lh, text: ln, size, weight: 600, color: THEME.ink, align: "center", alpha: p, ...tag(`item:${i}`, f, j) }),
+      textOp(c, { x: b.x + boxW / 2, y: ty + j * lh, text: ln, size, weight: 600, color: c.th.ink, align: "center", alpha: p, ...tag(`item:${i}`, f, j) }),
     );
   });
 }
@@ -671,12 +664,12 @@ function osCzasu(s: Extract<SceneSpec, { kind: "os-czasu" }>, c: Ctx) {
   }
 
   const lp = appear(c.t, 0.3, 1);
-  c.ops.push({ op: "line", pts: [[x0, lineY], [x0 + (x1 - x0) * lp, lineY]], color: THEME.accent, lw: 6, head: lp > 0.98 });
+  c.ops.push({ op: "line", pts: [[x0, lineY], [x0 + (x1 - x0) * lp, lineY]], color: c.th.accent, lw: 6, head: lp > 0.98 });
   const times = stagger(n, 1.2, c.d);
   s.events.forEach((_, i) => {
     const p = appear(c.t, times[i], 0.5);
     const cx = x0 + slot * (i + 0.5);
-    c.ops.push({ op: "circle", x: cx, y: lineY, r: 14 * (0.5 + 0.5 * p), fill: THEME.highlight, stroke: THEME.white, lw: 4, alpha: p });
+    c.ops.push({ op: "circle", x: cx, y: lineY, r: 14 * (0.5 + 0.5 * p), fill: c.th.highlight, stroke: c.th.surface, lw: 4, alpha: p });
     const date = dates[i];
     const dateTop = lineY - 34 - date.lines.length * dateSize * 1.1 - (1 - p) * 10;
     date.lines.forEach((ln, j) =>
@@ -686,7 +679,7 @@ function osCzasu(s: Extract<SceneSpec, { kind: "os-czasu" }>, c: Ctx) {
         text: ln,
         size: dateSize,
         weight: 700,
-        color: THEME.accent,
+        color: c.th.accent,
         align: "center",
         alpha: p,
         ...tag(`date:${i}`, date, j),
@@ -699,7 +692,7 @@ function osCzasu(s: Extract<SceneSpec, { kind: "os-czasu" }>, c: Ctx) {
         y: labelTop + j * labelSize * 1.3 + (1 - p) * 10,
         text: ln,
         size: labelSize,
-        color: THEME.ink,
+        color: c.th.ink,
         align: "center",
         alpha: p,
         ...tag(`event:${i}`, label, j),
@@ -712,8 +705,8 @@ function pytanie(s: Extract<SceneSpec, { kind: "pytanie" }>, c: Ctx) {
   const p0 = appear(c.t, 0, 0.5);
   const pill = "PYTANIE DO KLASY";
   const pillW = c.m(pill, 18, 700) + 36;
-  c.ops.push({ op: "rect", x: LEFT, y: 44, w: pillW, h: 38, r: 19, fill: THEME.accent, alpha: p0 });
-  textOp(c, { x: LEFT + 18, y: 63, text: pill, size: 18, weight: 700, color: THEME.white, baseline: "middle", alpha: p0 });
+  c.ops.push({ op: "rect", x: LEFT, y: 44, w: pillW, h: 38, r: 19, fill: c.th.accent, alpha: p0 });
+  textOp(c, { x: LEFT + 18, y: 63, text: pill, size: 18, weight: 700, color: c.th.onAccent, baseline: "middle", alpha: p0 });
 
   const q = fit(s.question || " ", RIGHT - LEFT - 40, 42, 26, 3, 700, c.m);
   const qa = appear(c.t, 0.1, 0.6);
@@ -724,7 +717,7 @@ function pytanie(s: Extract<SceneSpec, { kind: "pytanie" }>, c: Ctx) {
       text: ln,
       size: q.size,
       weight: 700,
-      color: THEME.ink,
+      color: c.th.ink,
       alpha: qa,
       ...tag("question", q, i),
     }),
@@ -760,17 +753,17 @@ function pytanie(s: Extract<SceneSpec, { kind: "pytanie" }>, c: Ctx) {
     const y = startY + Math.floor(i / cols) * (h + gap) + (1 - p) * 14;
     const correct = i === s.answer;
     const fade = correct ? 1 : 1 - 0.55 * r;
-    c.ops.push({ op: "rect", x, y, w: optW, h, r: 14, fill: THEME.white, stroke: THEME.grid, lw: 2, alpha: p * fade });
-    if (correct) c.ops.push({ op: "rect", x, y, w: optW, h, r: 14, fill: THEME.goodSoft, stroke: THEME.good, lw: 4, alpha: r });
-    c.ops.push({ op: "circle", x: x + 42, y: y + h / 2, r: 24, fill: correct && r > 0.5 ? THEME.good : THEME.accent, alpha: p * fade });
-    textOp(c, { x: x + 42, y: y + h / 2, text: LETTERS[i], size: 24, weight: 700, color: THEME.white, align: "center", baseline: "middle", alpha: p * fade });
+    c.ops.push({ op: "rect", x, y, w: optW, h, r: 14, fill: c.th.surface, stroke: c.th.grid, lw: 2, alpha: p * fade });
+    if (correct) c.ops.push({ op: "rect", x, y, w: optW, h, r: 14, fill: c.th.goodSoft, stroke: c.th.good, lw: 4, alpha: r });
+    c.ops.push({ op: "circle", x: x + 42, y: y + h / 2, r: 24, fill: correct && r > 0.5 ? c.th.good : c.th.accent, alpha: p * fade });
+    textOp(c, { x: x + 42, y: y + h / 2, text: LETTERS[i], size: 24, weight: 700, color: c.th.onAccent, align: "center", baseline: "middle", alpha: p * fade });
     const f = fitted[i];
     const ty = y + h / 2 - (f.lines.length * size * 1.25) / 2 + size * 0.1;
     f.lines.forEach((ln, j) =>
-      textOp(c, { x: x + 86, y: ty + j * size * 1.25, text: ln, size, color: THEME.ink, alpha: p * fade, ...tag(`option:${i}`, f, j) }),
+      textOp(c, { x: x + 86, y: ty + j * size * 1.25, text: ln, size, color: c.th.ink, alpha: p * fade, ...tag(`option:${i}`, f, j) }),
     );
     if (correct) {
-      textOp(c, { x: x + optW - 22, y: y + h / 2, text: "✓", size: 34, weight: 700, color: THEME.good, align: "right", baseline: "middle", alpha: r, ref: "answer" });
+      textOp(c, { x: x + optW - 22, y: y + h / 2, text: "✓", size: 34, weight: 700, color: c.th.good, align: "right", baseline: "middle", alpha: r, ref: "answer" });
     }
   });
 
@@ -780,19 +773,19 @@ function pytanie(s: Extract<SceneSpec, { kind: "pytanie" }>, c: Ctx) {
     const cx = RIGHT - 34;
     const cy = 64;
     const left = clamp01((reveal - c.t) / (reveal - thinkFrom));
-    c.ops.push({ op: "circle", x: cx, y: cy, r: 30, stroke: THEME.grid, lw: 8, alpha: k });
-    c.ops.push({ op: "arc", x: cx, y: cy, r: 30, from: -Math.PI / 2, to: -Math.PI / 2 + Math.PI * 2 * left, color: THEME.highlight, lw: 8, alpha: k });
-    textOp(c, { x: cx, y: cy, text: String(Math.max(1, Math.ceil(reveal - c.t))), size: 24, weight: 700, color: THEME.ink, align: "center", baseline: "middle", alpha: k });
-    textOp(c, { x: cx - 48, y: cy, text: "Pomyśl…", size: 22, color: THEME.muted, align: "right", baseline: "middle", alpha: k });
+    c.ops.push({ op: "circle", x: cx, y: cy, r: 30, stroke: c.th.grid, lw: 8, alpha: k });
+    c.ops.push({ op: "arc", x: cx, y: cy, r: 30, from: -Math.PI / 2, to: -Math.PI / 2 + Math.PI * 2 * left, color: c.th.highlight, lw: 8, alpha: k });
+    textOp(c, { x: cx, y: cy, text: String(Math.max(1, Math.ceil(reveal - c.t))), size: 24, weight: 700, color: c.th.ink, align: "center", baseline: "middle", alpha: k });
+    textOp(c, { x: cx - 48, y: cy, text: "Pomyśl…", size: 22, color: c.th.muted, align: "right", baseline: "middle", alpha: k });
   }
 }
 
 /** Jedna scena w chwili t (w sekundach od początku sceny). */
-export function renderScene(s: SceneSpec, t: number, m: Measure): Op[] {
-  const ops: Op[] = [{ op: "rect", x: 0, y: 0, w: W, h: H, fill: THEME.bg }];
+export function renderScene(s: SceneSpec, t: number, m: Measure, th: Palette = DEFAULT_PALETTE): Op[] {
+  const ops: Op[] = [{ op: "rect", x: 0, y: 0, w: W, h: H, fill: th.bg }];
   const top: Op[] = [];
   const time = Math.min(Math.max(t, 0), s.duration);
-  const c: Ctx = { t: time, d: s.duration, m, ops, bottom: caption(top, s.caption, time, m) };
+  const c: Ctx = { t: time, d: s.duration, m, ops, bottom: caption(top, s.caption, time, m, th), th };
   switch (s.kind) {
     case "plansza":
       plansza(s, c);
@@ -833,15 +826,21 @@ export function sceneAt(scenes: SceneSpec[], t: number): { index: number; local:
 export const FADE = 0.3;
 
 /** Klatka całego filmiku w chwili t: aktualna scena, z płynnym przejściem przez tło między scenami. */
-export function renderFrame(scenes: SceneSpec[], t: number, m: Measure, opts: { fades?: boolean } = {}): Op[] {
-  if (!scenes.length) return [{ op: "rect", x: 0, y: 0, w: W, h: H, fill: THEME.bg }];
+export function renderFrame(
+  scenes: SceneSpec[],
+  t: number,
+  m: Measure,
+  opts: { fades?: boolean; palette?: Palette } = {},
+): Op[] {
+  const th = opts.palette ?? DEFAULT_PALETTE;
+  if (!scenes.length) return [{ op: "rect", x: 0, y: 0, w: W, h: H, fill: th.bg }];
   const { index, local } = sceneAt(scenes, Math.min(t, totalDuration(scenes)));
   const s = scenes[index];
-  const ops = renderScene(s, local, m);
+  const ops = renderScene(s, local, m, th);
   if (opts.fades === false) return ops;
   const f = clamp01(Math.min(local / FADE, (s.duration - local) / FADE));
   if (f >= 1) return ops;
-  return [{ op: "rect", x: 0, y: 0, w: W, h: H, fill: THEME.bg }, ...ops.map((o) => ({ ...o, alpha: (o.alpha ?? 1) * f }))];
+  return [{ op: "rect", x: 0, y: 0, w: W, h: H, fill: th.bg }, ...ops.map((o) => ({ ...o, alpha: (o.alpha ?? 1) * f }))];
 }
 
 export interface LayoutProblem {

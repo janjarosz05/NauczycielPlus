@@ -3,6 +3,8 @@
 
 import type { SceneKind } from "./animation/scene";
 import type { GradeStep } from "./exams/grades";
+import type { SheetStyleId } from "./export/sheetStyle";
+import type { ThemeId } from "./themes";
 
 export type TaskType =
   | "zamkniete"
@@ -38,6 +40,10 @@ export interface TeacherProfile {
   notes: string;
   /** Skala ocen: progi procentowe do klucza odpowiedzi (lib/exams/grades.ts). */
   gradeScale: GradeStep[];
+  /** Domyślny motyw prezentacji i filmików (lib/themes.ts). */
+  theme: ThemeId;
+  /** Domyślny styl wydruku klasówek (lib/export/sheetStyle.ts). */
+  sheetStyle: SheetStyleId;
 }
 
 /** Jedno zadanie na klasówkę, tak jak je proponuje AI. */
@@ -114,6 +120,8 @@ export interface Exam {
   groupB?: boolean;
   /** false: klucz odpowiedzi bez skali ocen. Brak pola znaczy: ze skalą. */
   gradesInKey?: boolean;
+  /** Styl wydruku wybrany dla tej klasówki. Brak pola: domyślny z profilu. */
+  sheetStyle?: SheetStyleId;
 }
 
 /** Punkt konspektu w wersji od AI: przyszły slajd. */
@@ -160,6 +168,8 @@ export interface Presentation {
   outline: OutlineItem[];
   /** Wszystkie propozycje slajdów, także odrzucone (historia decyzji). */
   slides: SlideProposal[];
+  /** Motyw wybrany dla tej prezentacji. Brak pola: domyślny z profilu. */
+  theme?: ThemeId;
   createdAt: number;
   updatedAt: number;
 }
@@ -226,6 +236,8 @@ export interface Video {
   storyboard: StoryboardItem[];
   /** Wszystkie propozycje scen, także odrzucone (historia decyzji). */
   scenes: SceneProposal[];
+  /** Motyw wybrany dla tego filmiku. Brak pola: domyślny z profilu. */
+  theme?: ThemeId;
   createdAt: number;
   updatedAt: number;
 }

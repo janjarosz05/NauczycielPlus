@@ -39,9 +39,16 @@ npm test        # testy logiki, silnika animacji i eksportu
    - `paint.ts`: rysuje kształty na płótnie (canvas). To samo daje podgląd i plik wideo.
    - `encode.ts`: zapis do MP4 (H.264) albo WebM klatka po klatce, w przeglądarce
      (WebCodecs + mediabunny), bez serwera.
-7. `src/components/`: karty propozycji, formularze, podgląd slajdu, edytor konspektu,
-   odtwarzacz scen, edytor kodu sceny z podglądem na żywo, edytor scenariusza.
-8. `src/app/*`: strony. `/klasowki/[id]`: po lewej propozycje AI, po prawej „Twoja klasówka”.
+7. Wygląd materiałów. Wybiera go nauczyciel: domyślny w profilu, inny przy konkretnym materiale.
+   - `src/lib/themes.ts`: 7 motywów prezentacji i filmików (kolory, krój pisma, ozdoba slajdu).
+     Każdy kolor ma jedną rolę, a test sprawdza kontrast każdej pary „tekst na tle”.
+     Motyw zmienia tylko wygląd: test porównuje sceny w każdym motywie kształt po kształcie.
+   - `src/lib/export/sheetStyle.ts`: 5 stylów wydruku klasówki (klasyczny, oszczędny, duży druk,
+     w kratkę, z ramkami). Dotyczą arkusza ucznia, klucz zawsze wygląda tak samo.
+8. `src/components/`: karty propozycji, formularze, podgląd slajdu, edytor konspektu,
+   odtwarzacz scen, edytor kodu sceny z podglądem na żywo, edytor scenariusza,
+   wybór motywu i stylu wydruku (`looks/`).
+9. `src/app/*`: strony. `/klasowki/[id]`: po lewej propozycje AI, po prawej „Twoja klasówka”.
    `/prezentacje/[id]`: najpierw konspekt, potem decyzja o każdym slajdzie.
    `/filmiki/[id]`: najpierw scenariusz, potem decyzja o każdej scenie, na końcu zapis filmiku.
 

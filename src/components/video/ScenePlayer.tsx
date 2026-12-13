@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useTheme } from "@/components/looks/ThemeContext";
 import { measureWith, paint } from "@/lib/animation/paint";
 import { renderFrame, W } from "@/lib/animation/render";
 import { totalDuration, type SceneSpec } from "@/lib/animation/scene";
@@ -27,6 +28,7 @@ function clock(t: number, total: number) {
 export function ScenePlayer({ scenes, label, fades = false, poster = "end" }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const startFrom = useRef(0);
+  const theme = useTheme();
   const [time, setTime] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const total = totalDuration(scenes);
@@ -37,8 +39,8 @@ export function ScenePlayer({ scenes, label, fades = false, poster = "end" }: Pr
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
-    paint(ctx, renderFrame(scenes, shown, measureWith(ctx), { fades }), canvas.width / W);
-  }, [scenes, shown, fades]);
+    paint(ctx, renderFrame(scenes, shown, measureWith(ctx), { fades, palette: theme.colors }), canvas.width / W);
+  }, [scenes, shown, fades, theme]);
 
   useEffect(() => {
     if (!playing) return;
@@ -76,6 +78,7 @@ export function ScenePlayer({ scenes, label, fades = false, poster = "end" }: Pr
         height={720}
         role="img"
         aria-label={label}
+        data-theme={theme.id}
         onClick={toggle}
         className="aspect-video h-auto w-full cursor-pointer rounded-md border border-border bg-background"
       />

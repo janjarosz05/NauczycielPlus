@@ -6,6 +6,11 @@ import { clamp01, H, W, type Measure, type Op, type Weight } from "./render";
 
 type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
+/**
+ * Jeden krój pisma we wszystkich motywach. Kontrola miejsca na tekst (parser scen) sprawdza scenę
+ * dla szerokości właśnie takich krojów, więc scena, która ją przeszła, mieści się w każdym motywie.
+ * Motyw zmienia w filmiku tylko kolory.
+ */
 export const FONT_STACK = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
 export const cssFont = (size: number, weight: Weight = 400, italic = false) =>

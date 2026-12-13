@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { BackupPanel } from "@/components/BackupPanel";
+import { SheetStylePicker } from "@/components/looks/SheetStylePicker";
+import { ThemePicker } from "@/components/looks/ThemePicker";
 import { NumberField } from "@/components/NumberField";
 import { DEFAULT_GRADE_SCALE, MAX_GRADES, scaleProblems, type GradeStep } from "@/lib/exams/grades";
 import { useProfile } from "@/lib/profile";
@@ -140,6 +142,20 @@ export default function ProfilPage() {
             </button>
           </div>
         </fieldset>
+
+        <section className="space-y-4 rounded-lg border border-border bg-card p-4" aria-labelledby="looks-heading" data-testid="looks">
+          <div>
+            <h2 id="looks-heading" className="text-sm font-medium">
+              Wygląd materiałów
+            </h2>
+            <p className="text-sm text-muted">
+              Tak będą wyglądać nowe materiały. Przy każdej prezentacji, filmiku i klasówce możesz wybrać inny wygląd,
+              a ten wybór zostaje tylko przy niej.
+            </p>
+          </div>
+          <ThemePicker label="Motyw prezentacji i filmików" value={p.theme} onChange={(theme) => update({ theme })} />
+          <SheetStylePicker label="Styl wydruku klasówek" value={p.sheetStyle} onChange={(sheetStyle) => update({ sheetStyle })} />
+        </section>
 
         <label className="block space-y-1">
           <span className="text-sm font-medium">Wskazówki dla AI</span>

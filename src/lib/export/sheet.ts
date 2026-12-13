@@ -5,6 +5,7 @@
 import { gradeTable, pointRange, pointStep, thresholdText, type GradeRow, type GradeStep } from "../exams/grades";
 import { draftFor, keptItems } from "../exams/ops";
 import type { Exam, TaskType } from "../types";
+import { resolveSheetStyle, type SheetStyleId } from "./sheetStyle";
 
 export interface SheetTask {
   no: number;
@@ -35,6 +36,8 @@ export interface SheetModel {
   key: SheetKeyRow[];
   /** Skala ocen w punktach tej klasówki, drukowana pod kluczem. Brak pola: bez skali. */
   grades?: { rows: GradeRow[]; step: number };
+  /** Styl wydruku arkusza dla ucznia: wybrany przy klasówce albo domyślny z profilu. */
+  style: SheetStyleId;
 }
 
 export type SheetVariant = "uczen" | "klucz";
@@ -44,16 +47,11 @@ export interface SheetOptions {
   group?: Group;
   /** Skala ocen z profilu nauczyciela. Bez niej klucz nie ma skali. */
   gradeScale?: GradeStep[];
+  /** Domyślny styl wydruku z profilu nauczyciela. Liczy się, gdy klasówka nie ma własnego. */
+  style?: SheetStyleId;
 }
 
 export const LETTERS = "ABCDEFGHIJ";
-
-/** Ile linijek do pisania zostawić pod zadaniem. */
-export function answerLines(type: TaskType): number {
-  if (type === "otwarte") return 5;
-  if (type === "obliczeniowe") return 6;
-  return 0;
-}
 
 export function buildSheet(exam: Exam, opts: SheetOptions = {}): SheetModel {
   const group: Group | undefined = exam.groupB ? (opts.group ?? "A") : undefined;
@@ -74,6 +72,7 @@ export function buildSheet(exam: Exam, opts: SheetOptions = {}): SheetModel {
     totalPoints,
     tasks,
     key: drafts.map((d, i) => ({ no: i + 1, content: d.content.trim(), answer: d.answer.trim(), points: d.points })),
+    style: resolveSheetStyle(exam.sheetStyle, opts.style).id,
   };
   if (group) model.group = group;
   if (opts.gradeScale && exam.gradesInKey !== false && totalPoints > 0) {

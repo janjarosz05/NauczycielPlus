@@ -93,4 +93,13 @@ describe("eksport prezentacji", () => {
     expect(m.subtitle).toBe("biologia · 7 klasa");
     expect(deckFileName(m)).toBe("fotosynteza.pptx");
   });
+
+  it("motyw: bez wyboru domyślny, z profilu jego motyw, a wybór przy prezentacji wygrywa", () => {
+    const p = ops.acceptSlide(withSlides(), "s1");
+    expect(buildDeck(p).theme).toBe("szalwia");
+    expect(buildDeck(p, "noc").theme).toBe("noc");
+    expect(buildDeck({ ...p, theme: "kredki" }, "noc").theme).toBe("kredki");
+    // Motyw to tylko wygląd: slajdy są te same.
+    expect(buildDeck({ ...p, theme: "kredki" }).slides).toEqual(buildDeck(p).slides);
+  });
 });

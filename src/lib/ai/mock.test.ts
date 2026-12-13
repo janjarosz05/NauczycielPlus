@@ -42,4 +42,10 @@ describe("profil z zapisanych danych", () => {
     expect(reviveProfile({ gradeScale: "oops" }).gradeScale).toEqual(DEFAULT_GRADE_SCALE);
     expect(reviveProfile(null)).toEqual(DEFAULT_PROFILE);
   });
+
+  it("starszy zapis bez wyglądu dostaje dotychczasowy, a nieznany motyw albo styl wraca do domyślnego", () => {
+    expect(reviveProfile({ name: "Pani Anna" })).toMatchObject({ theme: "szalwia", sheetStyle: "klasyczny" });
+    expect(reviveProfile({ theme: "noc", sheetStyle: "kratka" })).toMatchObject({ theme: "noc", sheetStyle: "kratka" });
+    expect(reviveProfile({ theme: "tecza", sheetStyle: 5 })).toMatchObject({ theme: "szalwia", sheetStyle: "klasyczny" });
+  });
 });

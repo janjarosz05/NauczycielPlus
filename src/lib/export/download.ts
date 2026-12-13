@@ -1,3 +1,4 @@
+import type { ThemeId } from "../themes";
 import type { Exam, Presentation } from "../types";
 import { buildDeck, deckFileName } from "./deck";
 import { saveBlob } from "./save";
@@ -15,9 +16,9 @@ export async function downloadExam(exam: Exam, variant: SheetVariant, format: Ex
   saveBlob(blob, fileName(model, variant, format));
 }
 
-/** Buduje prezentację z zaakceptowanych slajdów i pobiera ją jako plik PPTX. */
-export async function downloadPresentation(p: Presentation) {
-  const model = buildDeck(p);
+/** Buduje prezentację z zaakceptowanych slajdów i pobiera ją jako plik PPTX, w motywie prezentacji albo domyślnym z profilu. */
+export async function downloadPresentation(p: Presentation, profileTheme?: ThemeId) {
+  const model = buildDeck(p, profileTheme);
   const blob = await (await import("./pptx")).deckToPptx(model);
   saveBlob(blob, deckFileName(model));
 }

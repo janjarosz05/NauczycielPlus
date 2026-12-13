@@ -122,3 +122,26 @@ describe("arkusz: skala ocen w kluczu", () => {
     expect(buildSheet({ ...sampleExam(), items: [] }, { gradeScale: DEFAULT_GRADE_SCALE }).grades).toBeUndefined();
   });
 });
+
+describe("arkusz: styl wydruku", () => {
+  it("bez wyboru jest klasyczny, z profilu bierze domyślny, a wybór przy klasówce wygrywa", () => {
+    const e = ops.accept(sampleExam(), "b");
+    expect(buildSheet(e).style).toBe("klasyczny");
+    expect(buildSheet(e, { style: "kratka" }).style).toBe("kratka");
+    expect(buildSheet({ ...e, sheetStyle: "ramki" }, { style: "kratka" }).style).toBe("ramki");
+  });
+
+  it("styl, którego już nie ma, nie psuje arkusza", () => {
+    const e = { ...ops.accept(sampleExam(), "b"), sheetStyle: "gotyk" as never };
+    expect(buildSheet(e).style).toBe("klasyczny");
+    expect(buildSheet(e, { style: "oszczedny" }).style).toBe("oszczedny");
+  });
+
+  it("styl nie zmienia zadań, klucza ani punktów", () => {
+    const e = ops.createGroupB(ops.accept(sampleExam(), "b"));
+    const classic = buildSheet(e, { group: "B", gradeScale: DEFAULT_GRADE_SCALE });
+    const large = buildSheet({ ...e, sheetStyle: "duzy-druk" }, { group: "B", gradeScale: DEFAULT_GRADE_SCALE });
+    expect(large.style).toBe("duzy-druk");
+    expect({ ...large, style: classic.style }).toEqual(classic);
+  });
+});

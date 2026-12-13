@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parseScene } from "./code";
 import { approxMeasure, fit, formatNumber, H, niceStep, renderFrame, renderScene, sceneAt, W, wrap, type Op } from "./render";
 import type { SceneSpec } from "./scene";
+import { DEFAULT_THEME, THEMES } from "../themes";
 
 const scene = (code: string): SceneSpec => {
   const r = parseScene(code);
@@ -115,5 +116,46 @@ describe("silnik animacji", () => {
     expect(mid).toEqual(renderScene(ALL[0], 2, approxMeasure));
     const fading = renderFrame(film, first - 0.1, approxMeasure);
     expect(Math.max(...fading.slice(1).map((o) => o.alpha ?? 1))).toBeLessThan(1);
+  });
+});
+
+describe("motyw wyglądu w filmiku", () => {
+  /** Wszystkie kolory użyte w klatce. */
+  const colorsOf = (ops: Op[]) =>
+    ops.flatMap((o) => {
+      const any = o as { fill?: string; stroke?: string; color?: string; halo?: string };
+      return [any.fill, any.stroke, any.color, any.halo].filter((c): c is string => typeof c === "string");
+    });
+  /** Klatka bez kolorów: sama treść, położenie, rozmiary i przezroczystość. */
+  const shape = (ops: Op[]) => ops.map((o) => ({ ...o, fill: undefined, stroke: undefined, color: undefined, halo: undefined }));
+  const moments = (s: SceneSpec) => [0, 0.4, s.duration / 2, s.duration - 0.2, s.duration];
+
+  it.each(THEMES)("$name: scena używa wyłącznie kolorów tego motywu", (theme) => {
+    const allowed = new Set(Object.values(theme.colors));
+    for (const s of ALL)
+      for (const t of moments(s))
+        for (const color of colorsOf(renderScene(s, t, approxMeasure, theme.colors))) expect(allowed.has(color)).toBe(true);
+  });
+
+  it.each(THEMES)("$name: zmienia tylko kolory, a treść, układ i czas zostają te same", (theme) => {
+    for (const s of ALL)
+      for (const t of moments(s))
+        expect(shape(renderScene(s, t, approxMeasure, theme.colors))).toEqual(shape(renderScene(s, t, approxMeasure)));
+  });
+
+  it("bez podanego motywu rysuje w domyślnym", () => {
+    for (const s of ALL) expect(renderScene(s, 1, approxMeasure)).toEqual(renderScene(s, 1, approxMeasure, DEFAULT_THEME.colors));
+    expect(renderFrame([], 0, approxMeasure)).toEqual([{ op: "rect", x: 0, y: 0, w: W, h: H, fill: DEFAULT_THEME.colors.bg }]);
+  });
+
+  it("cały filmik, razem z przejściem między scenami, jest w kolorach motywu", () => {
+    const noc = THEMES.find((t) => t.id === "noc")!.colors;
+    const allowed = new Set(Object.values(noc));
+    for (const t of [0, 0.1, ALL[0].duration - 0.1, ALL[0].duration + 0.1]) {
+      const ops = renderFrame(ALL, t, approxMeasure, { palette: noc });
+      expect(ops[0]).toMatchObject({ op: "rect", fill: noc.bg });
+      for (const color of colorsOf(ops)) expect(allowed.has(color)).toBe(true);
+    }
+    expect(renderFrame([], 0, approxMeasure, { palette: noc })).toEqual([{ op: "rect", x: 0, y: 0, w: W, h: H, fill: noc.bg }]);
   });
 });

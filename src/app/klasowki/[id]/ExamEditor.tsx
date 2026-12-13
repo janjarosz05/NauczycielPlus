@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { AiError } from "@/components/AiError";
 import { NumberField } from "@/components/NumberField";
+import { SheetStylePicker } from "@/components/looks/SheetStylePicker";
 import { ExamItemCard } from "@/components/tasks/ExamItemCard";
 import { InboxCard } from "@/components/tasks/InboxCard";
 import { TaskForm } from "@/components/tasks/TaskForm";
@@ -427,14 +428,14 @@ function ExportPanel({ exam, profile, up }: { exam: Exam; profile: TeacherProfil
   const [error, setError] = useState("");
   const s = ops.summary(exam);
   const withGrades = exam.gradesInKey !== false;
-  const preview = buildSheet(exam, { gradeScale: profile.gradeScale });
+  const preview = buildSheet(exam, { gradeScale: profile.gradeScale, style: profile.sheetStyle });
   const groups: (Group | undefined)[] = exam.groupB ? ["A", "B"] : [undefined];
 
   async function run(group: Group | undefined, variant: SheetVariant, format: ExportFormat) {
     setRunning(`${group}-${variant}-${format}`);
     setError("");
     try {
-      await downloadExam(exam, variant, format, { group, gradeScale: profile.gradeScale });
+      await downloadExam(exam, variant, format, { group, gradeScale: profile.gradeScale, style: profile.sheetStyle });
     } catch (err) {
       console.error(err);
       setError("Nie udało się utworzyć pliku. Spróbuj jeszcze raz.");
@@ -482,6 +483,15 @@ function ExportPanel({ exam, profile, up }: { exam: Exam; profile: TeacherProfil
         </div>
       ))}
       {error && <p className="text-sm text-red-600">{error}</p>}
+
+      <div className="border-t border-border pt-3">
+        <SheetStylePicker
+          label="Styl wydruku arkusza"
+          value={preview.style}
+          onChange={(id) => up((x) => ({ ...x, sheetStyle: id }))}
+          note="Styl zmienia wygląd arkusza dla ucznia: pismo, marginesy i miejsce na odpowiedź. Zadania i klucz zostają te same. Styl na start ustawiasz w profilu."
+        />
+      </div>
 
       <div className="space-y-2 border-t border-border pt-3 text-sm">
         <label className="flex items-center gap-2">

@@ -3,6 +3,7 @@
  * które nauczyciel zaakceptował albo poprawił, w kolejności konspektu.
  */
 import { deck } from "../presentations/ops";
+import { resolveTheme, type ThemeId } from "../themes";
 import type { Presentation } from "../types";
 import { fileBaseName } from "./sheet";
 
@@ -15,11 +16,14 @@ export interface DeckSlide {
 export interface DeckModel {
   title: string;
   subtitle: string;
+  /** Motyw wyglądu: wybrany przy prezentacji albo domyślny z profilu. */
+  theme: ThemeId;
   slides: DeckSlide[];
 }
 
-export function buildDeck(p: Presentation): DeckModel {
+export function buildDeck(p: Presentation, profileTheme?: ThemeId): DeckModel {
   return {
+    theme: resolveTheme(p.theme, profileTheme).id,
     title: p.title.trim() || "Prezentacja",
     subtitle: [p.subject, p.level].map((s) => s.trim()).filter(Boolean).join(" · "),
     slides: deck(p).map(({ slide }) => ({
