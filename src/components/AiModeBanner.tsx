@@ -9,7 +9,7 @@ const warn =
 
 /** Pasek nad każdą stroną: czy treści pisze prawdziwe AI, czy szablony trybu próbnego, i co zrobić, żeby to zmienić. */
 export function AiModeBanner() {
-  const { mode, status } = useAiState();
+  const { mode } = useAiState();
   switch (mode) {
     case "checking":
       return (
@@ -20,7 +20,7 @@ export function AiModeBanner() {
     case "real":
       return (
         <div role="note" data-testid="ai-mode" className={quiet}>
-          Prawdziwe AI: OpenAI, model {status?.model}. Każdą propozycję i tak sprawdzasz Ty.
+          Prawdziwe AI jest włączone. Każdą propozycję i tak sprawdzasz Ty.
         </div>
       );
     case "needs-code":

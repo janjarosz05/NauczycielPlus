@@ -8,6 +8,7 @@ import { NumberField } from "@/components/NumberField";
 import { OutlineEditor } from "@/components/slides/OutlineEditor";
 import { SlideCard } from "@/components/slides/SlideCard";
 import { ThemeProvider, useTheme } from "@/components/looks/ThemeContext";
+import { Fold } from "@/components/Fold";
 import { ThemePicker } from "@/components/looks/ThemePicker";
 import { SlidePreview } from "@/components/slides/SlidePreview";
 import { getProvider } from "@/lib/ai";
@@ -18,7 +19,7 @@ import { plural } from "@/lib/pl";
 import * as ops from "@/lib/presentations/ops";
 import { updatePresentation, usePresentation } from "@/lib/presentations/store";
 import { profileOwnThemes, useProfile } from "@/lib/profile";
-import { resolveTheme, type Theme } from "@/lib/themes";
+import { resolveTheme, themeOf, type Theme } from "@/lib/themes";
 import { useHydrated } from "@/lib/store";
 import type { OutlineItem, Presentation, TeacherProfile } from "@/lib/types";
 
@@ -118,19 +119,25 @@ function Settings({ p, up, themeId, own }: { p: Presentation; up: Up; themeId: s
         value={p.title}
         onChange={(e) => up((x) => ({ ...x, title: e.target.value }))}
       />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm">
-          Przedmiot
-          <input className="input" value={p.subject} onChange={text("subject")} />
-        </label>
-        <label className="block text-sm">
-          Klasa / poziom
-          <input className="input" value={p.level} onChange={text("level")} />
-        </label>
-        <label className="block text-sm">
-          Temat lekcji
-          <input className="input" placeholder="np. fotosynteza" value={p.topic} onChange={text("topic")} />
-        </label>
+      <label className="block text-sm font-medium">
+        Temat lekcji
+        <input className="input mt-1" placeholder="np. fotosynteza" value={p.topic} onChange={text("topic")} />
+      </label>
+      <Fold
+        title="Więcej ustawień"
+        hint={[p.subject, p.level, p.context].filter(Boolean).join(" · ") || "przedmiot, klasa, kontekst dla AI"}
+        testId="settings-more"
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm">
+            Przedmiot
+            <input className="input" value={p.subject} onChange={text("subject")} />
+          </label>
+          <label className="block text-sm">
+            Klasa / poziom
+            <input className="input" value={p.level} onChange={text("level")} />
+          </label>
+        </div>
         <label className="block text-sm">
           Kontekst dla AI (opcjonalnie)
           <input
@@ -140,14 +147,16 @@ function Settings({ p, up, themeId, own }: { p: Presentation; up: Up; themeId: s
             onChange={text("context")}
           />
         </label>
-      </div>
-      <ThemePicker
-        label="Wygląd prezentacji"
-        value={themeId}
-        own={own}
-        onChange={(id) => up((x) => ({ ...x, theme: id }))}
-        note="Motyw zmienia kolory, krój pisma i ozdobę slajdów. Treść zostaje ta sama. Motyw na start i własne motywy ustawiasz w profilu."
-      />
+      </Fold>
+      <Fold title="Wygląd prezentacji" hint={themeOf(themeId, own).name} testId="settings-look">
+        <ThemePicker
+          label="Wygląd prezentacji"
+          value={themeId}
+          own={own}
+          onChange={(id) => up((x) => ({ ...x, theme: id }))}
+          note="Motyw zmienia kolory, krój pisma i ozdobę slajdów. Treść zostaje ta sama. Motyw na start i własne motywy ustawiasz w profilu."
+        />
+      </Fold>
     </section>
   );
 }

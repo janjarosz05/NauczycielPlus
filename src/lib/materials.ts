@@ -12,10 +12,10 @@ import * as videos from "./videos/ops";
 
 export type MaterialKind = "exam" | "presentation" | "video";
 
-export const KIND_LABELS: Record<MaterialKind, { one: string; many: string; href: string }> = {
-  exam: { one: "Klasówka", many: "Klasówki", href: "/klasowki" },
-  presentation: { one: "Prezentacja", many: "Prezentacje", href: "/prezentacje" },
-  video: { one: "Filmik", many: "Filmiki", href: "/filmiki" },
+export const KIND_LABELS: Record<MaterialKind, { one: string; many: string; none: string; href: string }> = {
+  exam: { one: "Klasówka", many: "Klasówki", none: "żadnej klasówki", href: "/klasowki" },
+  presentation: { one: "Prezentacja", many: "Prezentacje", none: "żadnej prezentacji", href: "/prezentacje" },
+  video: { one: "Filmik", many: "Filmiki", none: "żadnego filmiku", href: "/filmiki" },
 };
 
 export interface Material {

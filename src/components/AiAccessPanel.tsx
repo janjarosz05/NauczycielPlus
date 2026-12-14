@@ -6,7 +6,7 @@ import { useLocalStore } from "@/lib/store";
 
 /**
  * Prawdziwe AI w Profilu: stan (działa, czeka na kod, nie ma go na serwerze) i kod dostępu.
- * Kod zapisuje się od razu, bez „Zapisz profil”, bo nie jest częścią profilu: nie trafia do kopii.
+ * Kod zapisuje się od razu i osobno, bo nie jest częścią profilu: nie trafia do kopii.
  */
 export function AiAccessPanel() {
   const { mode, status } = useAiState();
@@ -28,8 +28,8 @@ export function AiAccessPanel() {
     case "real":
       state = (
         <>
-          <strong className="text-foreground">Działa.</strong> Propozycje pisze OpenAI, model {status?.model}. Kod dostępu
-          pasuje.
+          <strong className="text-foreground">Działa.</strong> Propozycje pisze prawdziwe AI (OpenAI, model {status?.model}).
+          Kod dostępu pasuje.
         </>
       );
       break;
@@ -37,20 +37,20 @@ export function AiAccessPanel() {
       state =
         tried && saved ? (
           <>
-            <strong className="text-foreground">Ten kod nie pasuje.</strong> Sprawdź go u osoby, która prowadzi stronę.
+            <strong className="text-foreground">Ten kod nie pasuje.</strong> Sprawdź, czy nie ma literówki, albo poproś
+            o kod jeszcze raz.
           </>
         ) : (
           <>
-            Na tej stronie działa prawdziwe AI (OpenAI). Żeby z niego korzystać, wpisz kod dostępu od osoby, która
-            prowadzi stronę. Do tego czasu działa tryb próbny.
+            Żeby włączyć prawdziwe AI, wpisz kod dostępu, który dostajesz razem z aplikacją. Do tego czasu działa
+            tryb próbny: zamiast propozycji AI widzisz szablony.
           </>
         );
       break;
     case "mock":
       state = (
         <>
-          Na serwerze nie ma jeszcze prawdziwego AI, więc działa tryb próbny.
-          {status?.missing.length ? ` Właściciel strony musi jeszcze ustawić: ${status.missing.join(", ")}.` : ""}
+          AI nie jest jeszcze włączone na tej stronie, więc działa tryb próbny: zamiast propozycji AI widzisz szablony.
         </>
       );
       break;
@@ -89,7 +89,7 @@ export function AiAccessPanel() {
               autoComplete="off"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder={saved ? "kod jest zapisany; wpisz nowy, żeby go zmienić" : "kod od osoby, która prowadzi stronę"}
+              placeholder={saved ? "kod jest zapisany; wpisz nowy, żeby go zmienić" : "kod otrzymany razem z aplikacją"}
             />
           </label>
           <button type="submit" className="btn-primary" disabled={!draft.trim() || mode === "checking"}>
@@ -108,6 +108,11 @@ export function AiAccessPanel() {
         </button>
       )}
 
+      {mode === "mock" && status?.missing.length ? (
+        <p className="text-xs text-muted" data-testid="ai-access-owner">
+          Do ustawienia na serwerze (dla osoby, która prowadzi stronę): {status.missing.join(", ")}.
+        </p>
+      ) : null}
       <p className="text-xs text-muted">
         Kod zostaje tylko w tej przeglądarce i nie trafia do kopii zapasowej. Prośby do AI idą przez serwer tej strony do
         OpenAI: temat i kontekst, Twoje zadania, konspekt albo scenariusz, a z profilu przedmiot, poziom, styl i wskazówki.

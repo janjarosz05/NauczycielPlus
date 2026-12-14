@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { KIND_ICON, MaterialGrid } from "@/components/materials/MaterialGrid";
 import { useMaterials } from "@/components/materials/useMaterials";
+import { useWelcomed, Welcome } from "@/components/Welcome";
 import { useAiState } from "@/lib/ai/status";
 import { createExam } from "@/lib/exams/store";
 import { KIND_LABELS, type MaterialKind } from "@/lib/materials";
@@ -21,6 +21,7 @@ export default function Home() {
   const ai = useAiState();
   const hydrated = useHydrated();
   const configured = Boolean(profile.subject);
+  const [welcomed] = useWelcomed();
   const all = useMaterials();
   const [filter, setFilter] = useState<Filter>("all");
   const waiting = all.filter((m) => m.pending > 0);
@@ -29,18 +30,18 @@ export default function Home() {
   const count = (k: MaterialKind) => all.filter((m) => m.kind === k).length;
 
   return (
-    <div className="mx-auto max-w-[96rem] space-y-12">
-      <div className="stagger space-y-12">
+    <div className="mx-auto max-w-[96rem] space-y-10">
+      <div className="stagger space-y-10">
         <section className="max-w-3xl">
           <p className="text-lg font-semibold text-muted">
             {profile.name ? `Dzień dobry, ${profile.name}` : "Witaj w PoGodzinach"}
           </p>
-          <h1 className="mt-2 text-[clamp(2.2rem,5vw,3.6rem)] leading-[1.05]">
+          <h1 className="mt-1 text-[clamp(1.9rem,3.4vw,2.7rem)] leading-[1.1]">
             AI proponuje.{" "}
             <span className="relative inline-block text-pen">
               Ty decydujesz.
               <svg
-                className="pen-stroke absolute -bottom-2 left-0 h-3 w-full"
+                className="pen-stroke absolute -bottom-1.5 left-0 h-2.5 w-full"
                 viewBox="0 0 200 12"
                 preserveAspectRatio="none"
                 fill="none"
@@ -53,20 +54,19 @@ export default function Home() {
               </svg>
             </span>
           </h1>
-          <p className="mt-5 max-w-[62ch] text-lg text-muted">
-            Każde zadanie, slajd i scena filmiku przechodzi przez Twoje ręce: akceptujesz, poprawiasz albo odrzucasz.
+          <p className="mt-3 max-w-[62ch] text-muted">
+            Każde zadanie, slajd i scena przechodzi przez Twoje ręce: akceptujesz, poprawiasz albo odrzucasz.
           </p>
         </section>
 
-        {hydrated && !configured && (
-          <div className="max-w-3xl rounded-xl border border-dashed border-accent bg-card p-4">
-            Zacznij od{" "}
-            <Link href="/profil" className="font-semibold text-accent underline">
-              ustawienia profilu
-            </Link>
-            . AI będzie dopasowywać propozycje do Twojego przedmiotu, poziomu i stylu.
-          </div>
-        )}
+        {hydrated && !configured && !welcomed && <Welcome />}
+
+        <section aria-labelledby="create-heading" className="space-y-4">
+          <h2 id="create-heading" className="text-2xl font-bold">
+            Co dziś przygotowujesz?
+          </h2>
+          <StartCards />
+        </section>
 
         {waiting.length > 0 && (
           <section aria-labelledby="waiting-heading" className="space-y-4">
@@ -101,7 +101,13 @@ export default function Home() {
             </div>
           )}
           {hydrated && shown.length > 0 && <MaterialGrid items={shown} />}
-          {hydrated && shown.length === 0 && <StartCards only={filter === "all" ? undefined : filter} />}
+          {hydrated && shown.length === 0 && (
+            <p className="rounded-xl border border-dashed border-border p-5 text-muted">
+              {filter === "all"
+                ? "Tu pojawią się Twoje klasówki, prezentacje i filmiki. Zacznij od jednego z kafelków wyżej."
+                : `Nie masz jeszcze ${KIND_LABELS[filter].none}.`}
+            </p>
+          )}
         </section>
       </div>
 
@@ -123,8 +129,8 @@ const START: { kind: MaterialKind; title: string; text: string }[] = [
   { kind: "video", title: "Nowy filmik", text: "Scenariusz, potem sceny animowane kodem. Zapis do MP4." },
 ];
 
-/** Pusty start: trzy duże karty „zacznij od…”, każda od razu tworzy materiał. */
-function StartCards({ only }: { only?: MaterialKind }) {
+/** Trzy duże kafelki „co dziś przygotowujesz?”: każdy od razu tworzy materiał i otwiera go. */
+function StartCards() {
   const [profile] = useProfile();
   const router = useRouter();
   const create = (kind: MaterialKind) => {
@@ -133,24 +139,23 @@ function StartCards({ only }: { only?: MaterialKind }) {
     if (kind === "video") router.push(`/filmiki/${createVideo(profile).id}`);
   };
   return (
-    <div className="grid gap-5 sm:grid-cols-3">
-      {START.filter((s) => !only || s.kind === only).map((s, i) => {
+    <div className="grid gap-4 sm:grid-cols-3" data-testid="start-cards">
+      {START.map((s) => {
         const Icon = KIND_ICON[s.kind];
         return (
           <button
             key={s.kind}
             type="button"
             onClick={() => create(s.kind)}
-            className="group rounded-2xl border border-dashed border-line-strong bg-card p-5 text-left shadow-[var(--shadow)] transition hover:-translate-y-0.5 hover:border-accent hover:shadow-[var(--shadow-lift)]"
+            className="group flex items-start gap-4 rounded-2xl border border-border bg-card p-4 text-left shadow-[var(--shadow)] transition hover:-translate-y-0.5 hover:border-accent hover:shadow-[var(--shadow-lift)]"
           >
-            <span className="flex items-center justify-between">
-              <Icon className="h-8 w-8 text-accent" />
-              <span className="font-display text-3xl font-bold text-border group-hover:text-accent" aria-hidden>
-                {i + 1}
-              </span>
+            <span className="grid h-11 w-11 flex-none place-items-center rounded-xl bg-accent-soft text-accent">
+              <Icon className="h-6 w-6" />
             </span>
-            <span className="mt-4 block font-display text-xl font-bold">{s.title}</span>
-            <span className="mt-1 block text-muted">{s.text}</span>
+            <span>
+              <span className="block font-display text-lg font-bold group-hover:text-accent">{s.title}</span>
+              <span className="mt-0.5 block text-sm text-muted">{s.text}</span>
+            </span>
           </button>
         );
       })}
