@@ -88,11 +88,15 @@ describe.each(SHEET_STYLES)("eksport: styl wydruku $name", (style) => {
     expect(key.defaultStyle?.fontSize).toBe(11);
     expect(key.pageMargins).toEqual([48, 48, 48, 56]);
     const text = JSON.stringify(student);
-    // Kratka to same pełne linie, linie do pisania są kropkowane.
-    expect(text.includes('"dash"')).toBe(style.answer === "lines");
-    // Pole na zdobyte punkty jest tylko w stylu z ramkami.
-    expect(text.includes(".......... / 4 pkt")).toBe(style.frame);
-    expect(text.includes("(4 pkt)")).toBe(!style.frame);
+    // Linie do pisania są cienkie i jasne; styl z kratką ma zamiast nich kratkę.
+    expect(text.includes('"lineColor":"#b4b4b4"')).toBe(style.answer === "lines");
+    expect(text.includes('"dash"')).toBe(false);
+    // Pole na zdobyte punkty jest przy każdym zadaniu, a u góry pole na sumę punktów i ocenę.
+    expect(text).toContain(".......... / 4 pkt");
+    expect(text).not.toContain("(4 pkt)");
+    expect(text).toContain('"Punkty"');
+    expect(text).toContain(`"/ ${sheet.totalPoints}"`);
+    expect(text).toContain('"Ocena"');
   });
 
   it("PDF i DOCX powstają", async () => {

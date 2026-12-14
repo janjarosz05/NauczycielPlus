@@ -30,7 +30,15 @@ import {
   type SheetTask,
   type SheetVariant,
 } from "./sheet";
-import { DEFAULT_SHEET_STYLE, gridRowsFor, sheetStyleOf, writingLinesFor, type SheetStyle } from "./sheetStyle";
+import {
+  ADAPTED_STYLE,
+  DEFAULT_SHEET_STYLE,
+  TASK_GUIDE,
+  gridRowsFor,
+  sheetStyleOf,
+  writingLinesFor,
+  type SheetStyle,
+} from "./sheetStyle";
 
 // A4, wymiary w twipach (1/20 pt). Klasyczny margines to 2 cm.
 const PAGE = { width: 11906, height: 16838 };
@@ -46,11 +54,15 @@ const contentWidth = (st: SheetStyle) => PAGE.width - 2 * pageMargin(st);
 /** Wielkość pisma w połówkach punktu, jak chce Word. */
 const half = (pt: number) => Math.round(pt * 2);
 
-/** Linijka do pisania: tabulator z kropkowym wypełnieniem na całą szerokość. */
+/** Linijka do pisania: tabulator z ciągłą cienką linią na całą szerokość (jak w PDF). */
 const writingLine = (width: number, st: SheetStyle): IParagraphOptions => ({
-  tabStops: [{ type: TabStopType.RIGHT, position: width, leader: LeaderType.DOT }],
-  spacing: { before: Math.max(40, Math.round((st.lineGap - st.fontSize * 1.27) * 20)) },
-  children: [new TextRun({ text: "\t", color: "9A9A9A" })],
+  tabStops: [{ type: TabStopType.RIGHT, position: width, leader: LeaderType.UNDERSCORE }],
+  spacing: {
+    before: Math.max(40, Math.round((st.lineGap - st.fontSize * 1.27) * 20)),
+    line: Math.round(st.fontSize * 1.2 * 20),
+    lineRule: LineRuleType.EXACT,
+  },
+  children: [new TextRun({ text: "\t", color: "B4B4B4" })],
 });
 
 /** Kratka 5 mm: tabela z pustymi komórkami o stałej wysokości. */
@@ -93,30 +105,35 @@ function taskChildren(t: SheetTask, st: SheetStyle): (Paragraph | Table)[] {
   const width = contentWidth(st) - (st.frame ? 2 * FRAME_PAD : 0);
   type Part = IParagraphOptions | { grid: number };
   const parts: Part[] = [
-    st.frame
-      ? {
-          tabStops: [{ type: TabStopType.RIGHT, position: width }],
-          children: [
-            new TextRun({ text: `Zadanie ${t.no}.`, bold: true }),
-            new TextRun({ text: `\t.......... / ${t.points} pkt`, color: GREY }),
-          ],
-        }
-      : {
-          spacing: { before: Math.round(st.taskGap * 17.5) },
-          children: [
-            new TextRun({ text: `Zadanie ${t.no}. `, bold: true }),
-            new TextRun({ text: `(${t.points} pkt)`, color: GREY, size: small }),
-          ],
-        },
+    {
+      // Pole na zdobyte punkty po prawej, przy każdym zadaniu.
+      tabStops: [{ type: TabStopType.RIGHT, position: width }],
+      spacing: st.frame ? undefined : { before: Math.round(st.taskGap * 17.5) },
+      children: [
+        new TextRun({ text: `Zadanie ${t.no}.`, bold: true }),
+        new TextRun({ text: `\t.......... / ${t.points} pkt`, color: GREY, size: st.frame ? undefined : small }),
+      ],
+    },
     { spacing: { before: 60, after: 80 }, children: [new TextRun(t.content)] },
   ];
+  // Wersja dostosowana: jedno dosłowne polecenie, pogrubione (bez kursywy i podkreśleń).
+  if (st.adapted) parts.push({ spacing: { after: 100 }, children: [new TextRun({ text: TASK_GUIDE[t.type], bold: true })] });
   t.options?.forEach((o, i) =>
-    parts.push({ indent: { left: 280 }, spacing: { after: 20 }, children: [new TextRun(`${LETTERS[i]}. ${o}`)] }),
+    parts.push({
+      indent: { left: 280 },
+      spacing: { after: st.adapted ? 80 : 20 },
+      children: [new TextRun({ text: `${LETTERS[i]}. `, bold: st.adapted }), new TextRun(o)],
+    }),
   );
   if (t.type === "prawda-falsz") {
-    parts.push({ indent: { left: 280 }, children: [new TextRun("Zakreśl:   P (prawda)   /   F (fałsz)")] });
+    parts.push({
+      indent: { left: 280 },
+      children: st.adapted
+        ? [new TextRun({ text: "P", bold: true }), new TextRun(" (prawda)          "), new TextRun({ text: "F", bold: true }), new TextRun(" (fałsz)")]
+        : [new TextRun("Zakreśl:   P (prawda)   /   F (fałsz)")],
+    });
   }
-  if (t.type === "obliczeniowe") {
+  if (t.type === "obliczeniowe" && !st.adapted) {
     parts.push({ spacing: { after: st.answer === "grid" ? 80 : 0 }, children: [new TextRun({ text: "Obliczenia:", color: GREY, size: small })] });
   }
   const lines = writingLinesFor(t.type, st);
@@ -182,11 +199,22 @@ function studentChildren(m: SheetModel, st: SheetStyle): (Paragraph | Table)[] {
       ],
     }),
     new Paragraph({
-      spacing: { after: 200 },
-      children: [new TextRun({ text: metaLine(m), color: GREY, size: half(st.fontSize - 1) })],
+      spacing: { after: 120 },
+      children: [new TextRun({ text: metaLine(m, { time: !st.adapted }), color: GREY, size: half(st.fontSize - 1) })],
+    }),
+    // Pole na wynik: suma punktów i ocena, wpisywane przez nauczyciela.
+    new Paragraph({
+      spacing: { after: 240 },
+      tabStops: [
+        { type: TabStopType.LEFT, position: Math.round(width * 0.42), leader: LeaderType.DOT },
+        { type: TabStopType.RIGHT, position: width, leader: LeaderType.DOT },
+      ],
+      children: [
+        new TextRun({ text: `Punkty: \t / ${m.totalPoints}    Ocena: \t`, size: half(Math.max(10, st.fontSize - 2)) }),
+      ],
     }),
     ...(m.instructions
-      ? [new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: m.instructions, italics: true })] })]
+      ? [new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: m.instructions, italics: !st.adapted })] })]
       : []),
     ...m.tasks.flatMap((t) => taskChildren(t, st)),
   ];
@@ -289,14 +317,20 @@ function gradeChildren(m: SheetModel): (Paragraph | Table)[] {
 }
 
 export function docxDocument(m: SheetModel, variant: SheetVariant): Document {
-  // Styl wydruku dotyczy arkusza dla ucznia. Klucz zawsze wygląda tak samo.
-  const st = variant === "klucz" ? DEFAULT_SHEET_STYLE : sheetStyleOf(m.style);
+  // Styl wydruku dotyczy arkusza dla ucznia. Klucz zawsze wygląda tak samo, wersja dostosowana też.
+  const st = variant === "klucz" ? DEFAULT_SHEET_STYLE : variant === "dostosowany" ? ADAPTED_STYLE : sheetStyleOf(m.style);
   const margin = pageMargin(st);
   return new Document({
     creator: "PoGodzinach",
     title: `${m.title}${groupSuffix(m)}${variant === "klucz" ? ": klucz odpowiedzi" : ""}`,
     styles: {
-      default: { document: { run: { font: st.docxFont, size: half(st.fontSize) } } },
+      default: {
+        document: {
+          // Odstęp między literami Word liczy w dwudziestych częściach punktu, interlinię w 240-tych.
+          run: { font: st.docxFont, size: half(st.fontSize), characterSpacing: Math.round((st.letterSpacing ?? 0) * 20) },
+          paragraph: st.lineHeight ? { spacing: { line: Math.round(st.lineHeight * 240) } } : undefined,
+        },
+      },
       paragraphStyles: [
         {
           id: "Title",

@@ -95,6 +95,7 @@ test("grupa B: inne liczby z policzonym kluczem, inna kolejność odpowiedzi i w
   for (const [name, file] of [
     ["Grupa B, klucz odpowiedzi (PDF)", "sprawdzian-probny-grupa-b-klucz.pdf"],
     ["Grupa A, arkusz dla ucznia (PDF)", "sprawdzian-probny-grupa-a.pdf"],
+    ["Grupa B, arkusz dostosowany (PDF)", "sprawdzian-probny-grupa-b-dostosowany.pdf"],
   ]) {
     const downloading = page.waitForEvent("download");
     await exportPanel.getByRole("button", { name }).click();

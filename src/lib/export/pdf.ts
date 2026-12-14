@@ -10,11 +10,25 @@ import {
   type SheetTask,
   type SheetVariant,
 } from "./sheet";
-import { DEFAULT_SHEET_STYLE, GRID_PT, gridRowsFor, sheetStyleOf, writingLinesFor, type SheetStyle } from "./sheetStyle";
+import { fitPages, probe } from "./fit";
+import {
+  ADAPTED_STYLE,
+  DEFAULT_SHEET_STYLE,
+  GRID_PT,
+  MAX_TIGHTEN,
+  TASK_GUIDE,
+  gridRowsFor,
+  sheetStyleOf,
+  tightenStyle,
+  writingLinesFor,
+  type SheetStyle,
+} from "./sheetStyle";
 
 const A4_WIDTH = 595.28;
 const GREY = "#666666";
 const RULE = "#9a9a9a";
+/** Linie do pisania: cienkie i jasne, żeby nie zagłuszały pisma ucznia. */
+const WRITING_RULE = "#b4b4b4";
 /** Odstęp treści od ramki zadania (styl „Z ramkami”). */
 const FRAME_PAD = 8;
 
@@ -29,9 +43,8 @@ function writingLines(count: number, width: number, st: SheetStyle): Content {
       y1: st.lineGap * (i + 1),
       x2: width,
       y2: st.lineGap * (i + 1),
-      lineWidth: 0.6,
-      lineColor: RULE,
-      dash: { length: 1.5, space: 2 },
+      lineWidth: 0.5,
+      lineColor: WRITING_RULE,
     })),
     margin: [0, 0, 0, 4],
   };
@@ -59,34 +72,42 @@ function gridArea(rows: number, width: number): Content {
   };
 }
 
+/** Pole na punkty przy zadaniu: nauczyciel wpisuje zdobyte punkty, a suma jest szybciej policzona. */
+const pointsField = (points: number) => `.......... / ${points} pkt`;
+
 function taskBlock(t: SheetTask, st: SheetStyle): Content {
   const small = st.fontSize - 1;
   const width = contentWidth(st) - (st.frame ? 2 * FRAME_PAD + 2 : 0);
   const parts: Content[] = [
-    st.frame
-      ? {
-          columns: [
-            { text: `Zadanie ${t.no}.`, bold: true, width: "*" },
-            { text: `.......... / ${t.points} pkt`, width: "auto", color: GREY },
-          ],
-        }
-      : { text: [{ text: `Zadanie ${t.no}. `, bold: true }, { text: `(${t.points} pkt)`, color: GREY, fontSize: small }] },
-    { text: t.content, margin: [0, 3, 0, 5] },
+    {
+      columns: [
+        { text: `Zadanie ${t.no}.`, bold: true, width: "*" },
+        { text: pointsField(t.points), width: "auto", color: GREY, fontSize: st.frame ? st.fontSize : small },
+      ],
+    },
+    { text: t.content, margin: [0, 3, 0, st.adapted ? 4 : 5] },
   ];
+  // Wersja dostosowana: jedno dosłowne polecenie, pogrubione (bez kursywy i podkreśleń).
+  if (st.adapted) parts.push({ text: TASK_GUIDE[t.type], bold: true, margin: [0, 0, 0, 6] });
   if (t.options?.length) {
+    const gap = st.adapted ? 4 : 1;
     parts.push({
-      stack: t.options.map((o, i) => ({ text: `${LETTERS[i]}. ${o}`, margin: [0, 1, 0, 1] })),
+      stack: t.options.map((o, i) => ({ text: [{ text: `${LETTERS[i]}. `, bold: st.adapted }, o], margin: [0, gap, 0, gap] })),
       margin: [14, 0, 0, 2],
     });
   }
   if (t.type === "prawda-falsz") {
-    parts.push({ text: "Zakreśl:   P (prawda)   /   F (fałsz)", margin: [14, 0, 0, 2] });
+    parts.push(
+      st.adapted
+        ? { text: [{ text: "P", bold: true }, " (prawda)          ", { text: "F", bold: true }, " (fałsz)"], margin: [14, 2, 0, 2] }
+        : { text: "Zakreśl:   P (prawda)   /   F (fałsz)", margin: [14, 0, 0, 2] },
+    );
   }
-  if (t.type === "obliczeniowe") {
+  if (t.type === "obliczeniowe" && !st.adapted) {
     parts.push({ text: "Obliczenia:", color: GREY, fontSize: small });
   }
-  const lines = writingLinesFor(t.type, st);
-  if (lines) parts.push(st.answer === "grid" ? gridArea(gridRowsFor(t.type, st), width) : writingLines(lines, width, st));
+  const lines = writingLinesFor(t.type, st, t.points);
+  if (lines) parts.push(st.answer === "grid" ? gridArea(gridRowsFor(t.type, st, t.points), width) : writingLines(lines, width, st));
   if (t.type === "obliczeniowe") {
     parts.push({ text: `Odpowiedź: ${dots(70, st.fontSize)}`, margin: [0, 6, 0, 0] });
   }
@@ -110,8 +131,39 @@ function taskBlock(t: SheetTask, st: SheetStyle): Content {
 /** Kropki do wpisania odpowiedzi: przy większym piśmie jest ich mniej, żeby linia miała tę samą długość. */
 const dots = (count: number, fontSize: number) => ".".repeat(Math.round((count * 11) / fontSize));
 
+/** Pole na wynik w prawym górnym rogu: suma punktów i ocena, wpisywane przez nauczyciela. */
+function scoreBox(m: SheetModel, st: SheetStyle): Content {
+  const size = Math.max(10, st.fontSize - 2);
+  const row = (label: string, right: string): TableCell[] => [
+    { text: label, margin: [0, 5, 0, 5] },
+    { text: right, color: GREY, alignment: "right", margin: [0, 5, 0, 5] },
+  ];
+  return {
+    table: { widths: ["auto", Math.round(size * 5.5)], body: [row("Punkty", `/ ${m.totalPoints}`), row("Ocena", "")] },
+    layout: {
+      hLineWidth: () => 0.7,
+      vLineWidth: () => 0.7,
+      hLineColor: () => "#555555",
+      vLineColor: () => "#555555",
+      paddingLeft: () => 6,
+      paddingRight: () => 6,
+      paddingTop: () => 0,
+      paddingBottom: () => 0,
+    },
+    fontSize: size,
+  };
+}
+
 function studentContent(m: SheetModel, st: SheetStyle): Content[] {
   const head = Math.max(10, st.fontSize - 3);
+  const title: Content = m.group
+    ? {
+        columns: [
+          { text: m.title, style: "title", width: "*" },
+          { text: `Grupa ${m.group}`, style: "group", width: "auto" },
+        ],
+      }
+    : { text: m.title, style: "title" };
   return [
     {
       columns: [
@@ -122,16 +174,13 @@ function studentContent(m: SheetModel, st: SheetStyle): Content[] {
       fontSize: head,
       margin: [0, 0, 0, 22],
     },
-    m.group
-      ? {
-          columns: [
-            { text: m.title, style: "title", width: "*" },
-            { text: `Grupa ${m.group}`, style: "group", width: "auto" },
-          ],
-        }
-      : { text: m.title, style: "title" },
-    { text: metaLine(m), style: "meta" },
-    ...(m.instructions ? [{ text: m.instructions, italics: true, margin: [0, 0, 0, 14] } as Content] : []),
+    {
+      columns: [{ stack: [title, { text: metaLine(m, { time: !st.adapted }), style: "meta" }], width: "*" }, { stack: [scoreBox(m, st)], width: "auto" }],
+      columnGap: 16,
+    },
+    ...(m.instructions
+      ? [{ text: m.instructions, italics: !st.adapted, margin: [0, 0, 0, st.adapted ? 16 : 14] } as Content]
+      : []),
     ...m.tasks.map((t) => taskBlock(t, st)),
   ];
 }
@@ -190,9 +239,19 @@ function gradeBlock(m: SheetModel): Content {
   };
 }
 
-export function pdfDefinition(m: SheetModel, variant: SheetVariant): TDocumentDefinitions {
-  // Styl wydruku dotyczy arkusza dla ucznia. Klucz zawsze wygląda tak samo.
-  const st = variant === "klucz" ? DEFAULT_SHEET_STYLE : sheetStyleOf(m.style);
+/** Styl pliku: klucz zawsze klasyczny, wersja dostosowana zawsze taka sama, arkusz ucznia w stylu klasówki. */
+function styleFor(m: SheetModel, variant: SheetVariant, tighten: number): SheetStyle {
+  if (variant === "klucz") return DEFAULT_SHEET_STYLE;
+  if (variant === "dostosowany") return ADAPTED_STYLE;
+  return tightenStyle(sheetStyleOf(m.style), tighten);
+}
+
+/**
+ * Definicja pliku PDF. `tighten` (0–MAX_TIGHTEN) ściska arkusz ucznia, żeby oszczędzić kartkę;
+ * wybiera go algorytm „mniej kartek” w sheetToPdf. Klucza i wersji dostosowanej nie ściska.
+ */
+export function pdfDefinition(m: SheetModel, variant: SheetVariant, tighten = 0): TDocumentDefinitions {
+  const st = styleFor(m, variant, tighten);
   const scale = st.fontSize / 11;
   return {
     info: {
@@ -201,7 +260,7 @@ export function pdfDefinition(m: SheetModel, variant: SheetVariant): TDocumentDe
     },
     pageSize: "A4",
     pageMargins: [st.margin, st.margin, st.margin, st.margin + 8],
-    defaultStyle: { fontSize: st.fontSize, lineHeight: 1.2 },
+    defaultStyle: { fontSize: st.fontSize, lineHeight: st.lineHeight ?? 1.2, characterSpacing: st.letterSpacing ?? 0 },
     styles: {
       title: { fontSize: Math.round(18 * scale), bold: true, margin: [0, 0, 0, 4] },
       meta: { fontSize: st.fontSize - 1, color: GREY, margin: [0, 0, 0, 16] },
@@ -218,7 +277,11 @@ export function pdfDefinition(m: SheetModel, variant: SheetVariant): TDocumentDe
   };
 }
 
-/** Tworzy plik PDF w przeglądarce. Biblioteka i czcionki ładują się dopiero przy pierwszym eksporcie. */
+/**
+ * Tworzy plik PDF w przeglądarce. Biblioteka i czcionki ładują się dopiero przy pierwszym eksporcie.
+ * Arkusz ucznia przechodzi przez algorytm „mniej kartek” (fit.ts): gdy na ostatnią stronę spada tylko
+ * końcówka, układamy go ciaśniej, o ile to oszczędza kartkę.
+ */
 export async function sheetToPdf(m: SheetModel, variant: SheetVariant): Promise<Blob> {
   const [pdfMakeModule, vfsModule] = await Promise.all([
     import("pdfmake/build/pdfmake"),
@@ -229,5 +292,11 @@ export async function sheetToPdf(m: SheetModel, variant: SheetVariant): Promise<
   const pdfMake = ((pdfMakeModule as unknown as { default?: PdfMake }).default ?? pdfMakeModule) as PdfMake;
   const vfs = (vfsModule as { default?: unknown }).default ?? vfsModule;
   pdfMake.addVirtualFileSystem(vfs as Parameters<PdfMake["addVirtualFileSystem"]>[0]);
-  return pdfMake.createPdf(pdfDefinition(m, variant)).getBlob();
+  if (variant !== "uczen") return pdfMake.createPdf(pdfDefinition(m, variant)).getBlob();
+  const { result } = await fitPages(async (tighten) => {
+    const p = probe(pdfDefinition(m, variant, tighten));
+    const result = await pdfMake.createPdf(p.def).getBlob();
+    return { result, layout: p.layout() };
+  }, MAX_TIGHTEN);
+  return result;
 }
