@@ -24,7 +24,7 @@ test("menu „Utwórz”, materiał na stronie startowej i usuwanie z menu ⋮",
   await expect(page.getByText("Nie masz jeszcze żadnej klasówki.")).toBeVisible();
 });
 
-test("wygląd aplikacji: ciemny (tablica) zostaje po przeładowaniu, jasny wraca", async ({ page }) => {
+test("wygląd aplikacji: ciemny (grafit) zostaje po przeładowaniu, jasny wraca", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/");
   await page.waitForLoadState("networkidle");
@@ -32,13 +32,13 @@ test("wygląd aplikacji: ciemny (tablica) zostaje po przeładowaniu, jasny wraca
   await expect(html).toHaveAttribute("data-ui-theme", "light");
 
   await page.getByRole("button", { name: /^Wygląd aplikacji/ }).click();
-  await page.getByRole("radio", { name: /Ciemny: tablica/ }).click();
+  await page.getByRole("radio", { name: /Ciemny: grafit/ }).click();
   await expect(html).toHaveAttribute("data-ui-theme", "dark");
 
   await page.reload();
   await expect(html).toHaveAttribute("data-ui-theme", "dark");
 
   await page.getByRole("button", { name: /^Wygląd aplikacji/ }).click();
-  await page.getByRole("radio", { name: /Jasny: zeszyt/ }).click();
+  await page.getByRole("radio", { name: /^Jasny/ }).click();
   await expect(html).toHaveAttribute("data-ui-theme", "light");
 });

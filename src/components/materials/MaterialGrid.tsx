@@ -26,7 +26,7 @@ export function MaterialGrid({
   showKind?: boolean;
 }) {
   return (
-    <ul className="grid gap-x-5 gap-y-8 [grid-template-columns:repeat(auto-fill,minmax(15.5rem,1fr))]" data-testid="material-grid">
+    <ul className="grid gap-x-5 gap-y-8 [grid-template-columns:repeat(auto-fill,minmax(18rem,1fr))]" data-testid="material-grid">
       {items.map((m) => (
         <MaterialTile key={`${m.kind}-${m.id}`} m={m} onDelete={onDelete} showKind={showKind} />
       ))}

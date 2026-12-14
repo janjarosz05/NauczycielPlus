@@ -29,7 +29,7 @@ export default function Home() {
   const count = (k: MaterialKind) => all.filter((m) => m.kind === k).length;
 
   return (
-    <div className="sheet mx-auto max-w-[96rem] space-y-12 md:pl-16">
+    <div className="mx-auto max-w-[96rem] space-y-12">
       <div className="stagger space-y-12">
         <section className="max-w-3xl">
           <p className="text-lg font-semibold text-muted">

@@ -37,21 +37,17 @@ function Title({ text, className, style }: { text: string; className: string; st
   return <div data-title={text} className={`${className} before:content-[attr(data-title)]`} style={style} />;
 }
 
-const GRID: CSSProperties = {
-  backgroundColor: "#efe9dc",
-  backgroundImage:
-    "linear-gradient(rgb(52 92 150 / .16) 1px, transparent 1px), linear-gradient(90deg, rgb(52 92 150 / .16) 1px, transparent 1px)",
-  backgroundSize: "9px 9px",
-};
+/** Gładki, chłodny blat pod kartką (bez kratki, jak reszta jasnego motywu). */
+const DESK: CSSProperties = { background: "linear-gradient(160deg, #eef1f6, #e2e7ef)" };
 
 /** Wydrukowana kartka: tytuł, linijki zadań, kratki na punkty. Kartka zawsze biała, jak z drukarki. */
 function ExamSheet({ m }: { m: Material }) {
   const lines = Math.max(2, Math.min(m.lines, 5));
   return (
-    <div className="absolute inset-0" style={GRID}>
+    <div className="absolute inset-0" style={DESK}>
       <div
         className="absolute top-[12%] left-[14%] h-[100%] w-[58%] rounded-sm px-[6%] pt-[5%]"
-        style={{ background: "#fffdf6", color: "#17192e", transform: "rotate(-2.5deg)", boxShadow: "0 8px 18px -8px rgb(23 25 46 / .45)" }}
+        style={{ background: "#ffffff", color: "#17192e", transform: "rotate(-2.5deg)", boxShadow: "0 8px 18px -8px rgb(23 25 46 / .45)" }}
       >
         <Title text={m.title} className="truncate font-display text-[0.8rem] leading-tight font-bold" />
         <div className="mt-[3%] h-[3px] w-[45%] rounded" style={{ background: "#c43e24" }} />

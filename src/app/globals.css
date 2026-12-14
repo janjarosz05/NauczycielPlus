@@ -8,32 +8,34 @@
  * stoją po bokach dopełnienia: cynobrowy długopis nauczyciela (≈ 33°) i żółty zakreślacz (≈ 92°).
  * Morski „dobrze” (≈ 195°) jest barwą sąsiednią granatu, więc nie dokłada czwartego, obcego koloru.
  *
- * Proporcje 60-30-10: ~60% ciepły, prawie neutralny papier, ~30% granat (tekst, przyciski, linki),
+ * Proporcje 60-30-10: ~60% czysta, chłodna biel z odrobiną granatu, ~30% granat (tekst, przyciski, linki),
  * ~10% cynober (znak, „tu jesteś”, postęp). Żółty i morski tylko jako sygnały znaczeń:
  *   granat = to, co klikasz · cynober = gdzie jesteś i ile zrobione · żółty = czeka na Twoją decyzję
  *   morski = przyjęte, zgadza się · karmin = błąd, problem (zawsze razem z ✗ i słowem, nie sam kolor).
+ * Neutralne tła i linie mają barwę bazową (h 262°) przy prawie zerowym nasyceniu, więc biel i grafit
+ * „pasują” do granatu, a akcenty dalej odcinają się wyraźnie.
  * Jasności dobrane tak, że każdy tekst ma kontrast co najmniej 4,5:1 (WCAG AA), a obramowania pól 3:1.
  *
- * Jasny: „Zeszyt” (papier w kratkę). Ciemny: „Tablica” (zielona tablica, kreda; barwy akcentów te same,
- * tylko jaśniejsze, jak kreda). Motyw ustawia skrypt w layout.tsx na <html data-ui-theme="light|dark">.
+ * Jasny: czysta biel, bez faktury. Ciemny: grafit z nutą granatu (barwy akcentów te same, tylko jaśniejsze).
+ * Motyw ustawia skrypt w layout.tsx na <html data-ui-theme="light|dark">.
  */
 
 @custom-variant dark (&:where([data-ui-theme="dark"], [data-ui-theme="dark"] *));
 
 :root {
   color-scheme: light;
-  /* Papier: h 85°, prawie bez nasycenia (60%) */
-  --background: #f7f4ed; /* oklch(0.968 0.010 85) */
-  --card: #fefdfa; /* oklch(0.993 0.004 85) */
-  --card-sunk: #f1ede5; /* oklch(0.948 0.012 85) */
-  /* Granatowy atrament (30%) */
+  /* Tło: chłodna biel (60%) */
+  --background: #f8f9fb; /* oklch(0.982 0.003 262) */
+  --card: #ffffff;
+  --card-sunk: #f1f2f6; /* oklch(0.962 0.005 262) */
+  /* Granat (30%) */
   --foreground: #192334; /* oklch(0.255 0.035 262) */
   --muted: #535b69; /* oklch(0.47 0.025 262) */
-  --border: #ded8cf; /* oklch(0.885 0.014 80) */
-  --line-strong: #8d8579; /* oklch(0.62 0.02 80): obramowania pól, 3,6:1 */
+  --border: #e0e3e8; /* oklch(0.915 0.007 262) */
+  --line-strong: #81868f; /* oklch(0.62 0.015 262): obramowania pól, 3,6:1 */
   --accent: #2d54a0; /* oklch(0.46 0.13 262): przyciski, linki, fokus */
-  --on-accent: #fefdfa;
-  --accent-soft: #e2ecfd; /* oklch(0.94 0.025 262) */
+  --on-accent: #ffffff;
+  --accent-soft: #e7effe; /* oklch(0.95 0.022 262) */
   /* Cynobrowy długopis (10%) */
   --pen: #c43e24; /* oklch(0.555 0.175 33) */
   /* Zakreślacz: czeka na decyzję */
@@ -41,41 +43,35 @@
   --on-highlight: #192334;
   /* Znaczenia */
   --ok: #017272; /* oklch(0.50 0.085 195) */
-  --ok-soft: #d8f5f5; /* oklch(0.95 0.03 195) */
+  --ok-soft: #def6f5; /* oklch(0.955 0.025 195) */
   --warn: #915c08; /* oklch(0.52 0.11 70) */
   --danger: #b72533; /* oklch(0.51 0.18 22) */
-  /* Tło: kratka 5 mm w barwie atramentu, ledwo widoczna, i czerwony margines zeszytu */
-  --grid-line: rgb(94 115 143 / 0.075);
-  --margin-line: rgb(196 62 36 / 0.3);
-  --shadow: 0 1px 0 rgb(25 35 52 / 0.04), 0 8px 22px -16px rgb(25 35 52 / 0.22);
-  --shadow-lift: 0 2px 0 rgb(25 35 52 / 0.05), 0 18px 34px -18px rgb(25 35 52 / 0.32);
+  --shadow: 0 1px 2px rgb(25 35 52 / 0.05), 0 6px 18px -12px rgb(25 35 52 / 0.18);
+  --shadow-lift: 0 2px 4px rgb(25 35 52 / 0.06), 0 16px 32px -16px rgb(25 35 52 / 0.28);
 }
 
 :root[data-ui-theme="dark"] {
   color-scheme: dark;
-  /* Tablica: h 165° */
-  --background: #15271f; /* oklch(0.255 0.028 165) */
-  --card: #1f3129; /* oklch(0.295 0.028 165) */
-  --card-sunk: #1a2c24; /* oklch(0.275 0.028 165) */
-  /* Kreda */
-  --foreground: #ebece3; /* oklch(0.94 0.012 110) */
-  --muted: #b2beb4; /* oklch(0.79 0.02 150) */
-  --border: #364a41; /* oklch(0.39 0.03 165) */
-  --line-strong: #6d877b; /* oklch(0.60 0.035 165) */
-  --accent: #92c7f5; /* oklch(0.81 0.085 245): niebieska kreda */
-  --on-accent: #15271f;
-  --accent-soft: #263d51; /* oklch(0.35 0.045 245) */
-  --pen: #f5937a; /* oklch(0.76 0.125 35): cynobrowa kreda */
-  --highlight: #eed36e; /* oklch(0.87 0.125 95): żółta kreda */
-  --on-highlight: #15271f;
-  --ok: #8ed9c4; /* oklch(0.83 0.08 175) */
-  --ok-soft: #203f37; /* oklch(0.34 0.04 175) */
+  /* Grafit: h 262°, nasycenie ~0,013 */
+  --background: #14171d; /* oklch(0.205 0.012 262) */
+  --card: #1d2128; /* oklch(0.248 0.014 262) */
+  --card-sunk: #191d23; /* oklch(0.228 0.013 262) */
+  --foreground: #e9ebef; /* oklch(0.94 0.006 262) */
+  --muted: #b2b8c1; /* oklch(0.78 0.015 262) */
+  --border: #353942; /* oklch(0.345 0.016 262) */
+  --line-strong: #717884; /* oklch(0.57 0.02 262) */
+  --accent: #97c6f6; /* oklch(0.81 0.085 250) */
+  --on-accent: #14171d;
+  --accent-soft: #28394f; /* oklch(0.34 0.045 255) */
+  --pen: #f5937a; /* oklch(0.76 0.125 35) */
+  --highlight: #eed36e; /* oklch(0.87 0.125 95) */
+  --on-highlight: #14171d;
+  --ok: #8bd9c9; /* oklch(0.83 0.08 180) */
+  --ok-soft: #1b3c38; /* oklch(0.33 0.04 185) */
   --warn: #eed36e;
   --danger: #fa8785; /* oklch(0.75 0.14 22) */
-  --grid-line: rgb(235 236 227 / 0.04);
-  --margin-line: rgb(245 147 122 / 0.25);
-  --shadow: 0 1px 0 rgb(0 0 0 / 0.2), 0 10px 26px -18px rgb(0 0 0 / 0.6);
-  --shadow-lift: 0 2px 0 rgb(0 0 0 / 0.25), 0 18px 36px -18px rgb(0 0 0 / 0.7);
+  --shadow: 0 1px 0 rgb(0 0 0 / 0.25), 0 10px 26px -18px rgb(0 0 0 / 0.7);
+  --shadow-lift: 0 2px 0 rgb(0 0 0 / 0.3), 0 18px 36px -18px rgb(0 0 0 / 0.8);
 }
 
 @theme inline {
@@ -107,16 +103,15 @@
   --color-red-600: var(--danger);
   --color-red-300: color-mix(in oklab, var(--danger) 45%, transparent);
   --font-sans: var(--font-body), ui-sans-serif, sans-serif;
-  --font-display: var(--font-brygada), Georgia, serif;
+  --font-display: var(--font-body), ui-sans-serif, sans-serif;
   --font-mono: var(--font-code), ui-monospace, monospace;
 }
 
 /* ---------- Podstawa ---------- */
 
-/* Signika jest wąska, więc całość o stopień większa: tekst 17 px, małe napisy co najmniej ~13 px. */
+/* Recursive ma duże oczko liter, więc wystarcza zwykłe 16 px; najmniejsze napisy mają co najmniej 12 px. */
 html {
   scrollbar-gutter: stable;
-  font-size: 106.25%;
 }
 
 body {
@@ -125,24 +120,23 @@ body {
   font-family: var(--font-sans);
   font-size: 1rem;
   line-height: 1.6;
-  /* Kratka 5 mm: tylko faktura papieru, ledwo widoczna, żeby nie konkurowała z tekstem. */
-  background-image:
-    linear-gradient(var(--grid-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-  background-size: 19px 19px;
-  background-attachment: fixed;
 }
 
-/* Jasny tekst na ciemnej tablicy wygląda grubiej, więc Signika dostaje cieńszy „grade” (ta sama szerokość liter). */
-:root[data-ui-theme="dark"] body {
-  font-variation-settings: "GRAD" -30;
+/*
+ * Jeden krój, dwa charaktery (Recursive): nagłówki w odmianie swobodnej, jak pisane markerem na tablicy
+ * (oś CASL = 1), a tekst w odmianie prostej (CASL = 0), spokojnej do czytania.
+ */
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-display);
+  font-variation-settings: "CASL" 1;
 }
-
 h1,
 h2,
 h3 {
-  font-family: var(--font-display);
-  letter-spacing: -0.005em;
+  letter-spacing: -0.01em;
   text-wrap: balance;
 }
 h1 {
@@ -473,7 +467,7 @@ html[data-guide="mini"] .guide-link {
   flex-direction: column;
   gap: 0.25rem;
   padding: 0.6rem 0.1rem;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   text-align: center;
 }
 html[data-guide="mini"] .guide-label {
@@ -503,7 +497,7 @@ html[data-guide="mini"] .guide-link .tally {
     flex-direction: column;
     gap: 0.25rem;
     padding: 0.6rem 0.1rem;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     text-align: center;
   }
   html:not([data-guide="full"]) .guide-label {
@@ -552,7 +546,7 @@ html[data-guide="mini"] .guide-link .tally {
     flex-direction: column;
     gap: 0.15rem;
     padding: 0.45rem 0.1rem;
-    font-size: 0.68rem;
+    font-size: 0.75rem;
     text-align: center;
     border-radius: 0.75rem;
   }
@@ -579,23 +573,6 @@ html[data-guide="mini"] .guide-link .tally {
   html[data-guide] .shell-main {
     padding-left: 0;
     padding-bottom: calc(5rem + env(safe-area-inset-bottom));
-  }
-}
-
-/* Margines zeszytu: czerwona linia wzdłuż treści na szerokim ekranie. */
-.sheet {
-  position: relative;
-}
-@media (min-width: 768px) {
-  .sheet::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 2.25rem;
-    width: 0;
-    border-left: 1.5px solid var(--margin-line);
-    pointer-events: none;
   }
 }
 

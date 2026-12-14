@@ -26,7 +26,7 @@ export function MaterialsPage({
   const Icon = KIND_ICON[kind];
 
   return (
-    <div className="sheet mx-auto max-w-[96rem] md:pl-16">
+    <div className="mx-auto max-w-[96rem]">
       <div className="stagger space-y-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-3xl">

@@ -40,7 +40,7 @@ export function TopBar() {
 
 /**
  * Znak: zegar narysowany długopisem, wskazówki na 16:00, czyli praca „po godzinach”,
- * i nazwa krojem Brygada („Po” lżej, „Godzinach” grubo, bez dodatkowego koloru).
+ * i nazwa swobodną odmianą kroju (jak markerem) („Po” lżej, „Godzinach” grubo, bez dodatkowego koloru).
  */
 function Wordmark() {
   return (
@@ -124,8 +124,8 @@ function CreateMenu() {
 
 const THEMES: { value: UiTheme; label: string; hint: string; Icon: (p: { className?: string }) => React.ReactNode }[] = [
   { value: "system", label: "Jak w urządzeniu", hint: "Jasny w dzień, ciemny wieczorem, jeśli tak masz ustawione", Icon: IconDevice },
-  { value: "light", label: "Jasny: zeszyt", hint: "Kremowy papier w kratkę", Icon: IconSun },
-  { value: "dark", label: "Ciemny: tablica", hint: "Zielona tablica i kreda, mniej męczy oczy wieczorem", Icon: IconMoon },
+  { value: "light", label: "Jasny", hint: "Czysta biel, najlepszy w dzień", Icon: IconSun },
+  { value: "dark", label: "Ciemny: grafit", hint: "Ciemnoszary, mniej męczy oczy wieczorem", Icon: IconMoon },
 ];
 
 function ThemeMenu() {
