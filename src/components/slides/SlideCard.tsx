@@ -7,9 +7,9 @@ import { SlideForm } from "./SlideForm";
 import { SlidePreview } from "./SlidePreview";
 
 const BADGE = {
-  pending: { label: "Czeka na Twoją decyzję", cls: "text-amber-600" },
-  accepted: { label: "W prezentacji (z AI, zaakceptowany)", cls: "text-accent" },
-  edited: { label: "W prezentacji (poprawiony przez Ciebie)", cls: "text-accent" },
+  pending: { label: "Czeka na Twoją decyzję", cls: "badge-wait" },
+  accepted: { label: "W prezentacji (z AI, zaakceptowany)", cls: "badge-kept" },
+  edited: { label: "W prezentacji (poprawiony przez Ciebie)", cls: "badge-kept" },
   rejected: { label: "Odrzucony", cls: "text-muted" },
 } as const;
 
@@ -80,7 +80,10 @@ export function SlideCard(props: Props) {
   const kept = slide.decision === "accepted" || slide.decision === "edited";
 
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-card p-4" data-testid="slide-card">
+    <div
+      className={`${kept ? "kept" : slide.decision === "pending" ? "proposal" : ""} space-y-3 rounded-lg border border-border bg-card p-4`}
+      data-testid="slide-card"
+    >
       {header}
       {mode === "edit" ? (
         <SlideForm
@@ -148,10 +151,10 @@ export function SlideCard(props: Props) {
             )}
 
             {mode === "view" && (
-              <div className="flex flex-wrap gap-2">
+              <div className="decide">
                 {kept ? (
                   <>
-                    <button className="btn" onClick={() => setMode("edit")}>
+                    <button className="btn btn-edit" onClick={() => setMode("edit")}>
                       ✎ Popraw
                     </button>
                     <button className="btn" onClick={props.onUndo}>
@@ -160,13 +163,13 @@ export function SlideCard(props: Props) {
                   </>
                 ) : (
                   <>
-                    <button className="btn" onClick={props.onAccept}>
+                    <button className="btn btn-accept" onClick={props.onAccept}>
                       ✓ Akceptuj
                     </button>
-                    <button className="btn" onClick={() => setMode("edit")}>
+                    <button className="btn btn-edit" onClick={() => setMode("edit")}>
                       ✎ Edytuj
                     </button>
-                    <button className="btn" onClick={() => setMode("reject")}>
+                    <button className="btn btn-reject" onClick={() => setMode("reject")}>
                       ✗ Odrzuć
                     </button>
                   </>

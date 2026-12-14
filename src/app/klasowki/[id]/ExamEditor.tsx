@@ -212,7 +212,7 @@ function SheetSettings({ exam, up }: { exam: Exam; up: Up }) {
   return (
     <section className="space-y-3 rounded-lg border border-border bg-card p-4" aria-label="Ustawienia arkusza">
       <input
-        className="w-full bg-transparent text-2xl font-semibold outline-none"
+        className="w-full bg-transparent font-display text-2xl font-bold outline-none sm:text-[1.75rem]"
         aria-label="Tytuł klasówki"
         placeholder="Tytuł klasówki"
         value={exam.title}

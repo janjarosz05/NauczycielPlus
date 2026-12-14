@@ -105,7 +105,7 @@ export function ExamItemCard({ item, no, isFirst, isLast, onMove, onSaveEdit, on
   const origin = own ? "Twoje zadanie" : item.decision === "edited" ? "Z AI, poprawione przez Ciebie" : "Z AI, zaakceptowane";
 
   return (
-    <div className="space-y-2 rounded-lg border border-border bg-card p-4" data-testid="exam-item">
+    <div className="kept space-y-2 rounded-lg border border-border bg-card p-4" data-testid="exam-item">
       <div className="flex items-center justify-between gap-2 text-xs">
         <span>
           <strong className="text-sm">Zadanie {no}.</strong>{" "}
@@ -113,7 +113,7 @@ export function ExamItemCard({ item, no, isFirst, isLast, onMove, onSaveEdit, on
             {TASK_TYPE_LABELS[draft.type]} · {draft.points} pkt
           </span>
         </span>
-        <span className="text-accent">{origin}</span>
+        <span className="badge-kept">{origin}</span>
       </div>
 
       {editing ? (

@@ -25,12 +25,13 @@ export function InboxCard({ item, onAccept, onSaveEdit, onReject }: Props) {
   const problems = countChecks(checks).problem;
 
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-card p-4" data-testid="inbox-card">
-      <div className="flex items-center justify-between text-xs">
-        <span className="text-muted">
-          Propozycja AI · {TASK_TYPE_LABELS[draft.type]} · {draft.points} pkt
+    <div className="proposal space-y-3 rounded-lg border border-border bg-card p-4" data-testid="inbox-card">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span className="flex flex-wrap items-center gap-2 text-muted">
+          <span className="badge-ai">Propozycja AI</span>
+          {TASK_TYPE_LABELS[draft.type]} · {draft.points} pkt
         </span>
-        <span className="text-amber-600">Czeka na Twoją decyzję</span>
+        <span className="badge-wait">Czeka na Twoją decyzję</span>
       </div>
 
       {mode === "edit" ? (
@@ -83,14 +84,14 @@ export function InboxCard({ item, onAccept, onSaveEdit, onReject }: Props) {
       )}
 
       {mode === "view" && (
-        <div className="flex flex-wrap gap-2">
-          <button className="btn" onClick={onAccept}>
+        <div className="decide">
+          <button className="btn btn-accept" onClick={onAccept}>
             {problems > 0 ? "✓ Akceptuj mimo uwag" : "✓ Akceptuj"}
           </button>
-          <button className="btn" onClick={() => setMode("edit")}>
+          <button className="btn btn-edit" onClick={() => setMode("edit")}>
             ✎ Edytuj
           </button>
-          <button className="btn" onClick={() => setMode("reject")}>
+          <button className="btn btn-reject" onClick={() => setMode("reject")}>
             ✗ Odrzuć
           </button>
         </div>

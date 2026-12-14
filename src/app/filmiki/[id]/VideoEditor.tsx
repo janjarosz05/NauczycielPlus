@@ -125,7 +125,7 @@ function Settings({ v, up, themeId, own }: { v: Video; up: Up; themeId: string; 
   return (
     <section className="space-y-3 rounded-lg border border-border bg-card p-4" aria-label="Ustawienia filmiku">
       <input
-        className="w-full bg-transparent text-2xl font-semibold outline-none"
+        className="w-full bg-transparent font-display text-2xl font-bold outline-none sm:text-[1.75rem]"
         aria-label="Tytuł filmiku"
         placeholder="Tytuł filmiku"
         value={v.title}

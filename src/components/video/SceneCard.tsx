@@ -25,9 +25,9 @@ function staleChanges(was: StoryboardDraft, now: StoryboardDraft): string {
 }
 
 const BADGE = {
-  pending: { label: "Czeka na Twoją decyzję", cls: "text-amber-600" },
-  accepted: { label: "W filmiku (z AI, zaakceptowana)", cls: "text-accent" },
-  edited: { label: "W filmiku (poprawiona przez Ciebie)", cls: "text-accent" },
+  pending: { label: "Czeka na Twoją decyzję", cls: "badge-wait" },
+  accepted: { label: "W filmiku (z AI, zaakceptowana)", cls: "badge-kept" },
+  edited: { label: "W filmiku (poprawiona przez Ciebie)", cls: "badge-kept" },
   rejected: { label: "Odrzucona", cls: "text-muted" },
 } as const;
 
@@ -133,7 +133,10 @@ export function SceneCard(props: Props) {
   }
 
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-card p-4" data-testid="scene-card">
+    <div
+      className={`${kept ? "kept" : scene.decision === "pending" ? "proposal" : ""} space-y-3 rounded-lg border border-border bg-card p-4`}
+      data-testid="scene-card"
+    >
       {header}
       <div className="grid gap-4 md:grid-cols-2">
         {spec ? (
@@ -235,10 +238,10 @@ export function SceneCard(props: Props) {
           )}
 
           {mode === "view" && (
-            <div className="flex flex-wrap gap-2">
+            <div className="decide">
               {kept ? (
                 <>
-                  <button className="btn" onClick={() => setMode("edit")}>
+                  <button className="btn btn-edit" onClick={() => setMode("edit")}>
                     ✎ Popraw kod
                   </button>
                   <button className="btn" onClick={props.onUndo}>
@@ -247,13 +250,13 @@ export function SceneCard(props: Props) {
                 </>
               ) : (
                 <>
-                  <button className="btn" disabled={!spec} onClick={props.onAccept}>
+                  <button className="btn btn-accept" disabled={!spec} onClick={props.onAccept}>
                     {notes > 0 ? "✓ Akceptuj mimo uwag" : "✓ Akceptuj"}
                   </button>
-                  <button className="btn" onClick={() => setMode("edit")}>
+                  <button className="btn btn-edit" onClick={() => setMode("edit")}>
                     ✎ Edytuj kod
                   </button>
-                  <button className="btn" onClick={() => setMode("reject")}>
+                  <button className="btn btn-reject" onClick={() => setMode("reject")}>
                     ✗ Odrzuć
                   </button>
                 </>
