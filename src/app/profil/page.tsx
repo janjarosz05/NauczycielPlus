@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { AiAccessPanel } from "@/components/AiAccessPanel";
 import { BackupPanel } from "@/components/BackupPanel";
 import { OwnThemes } from "@/components/looks/OwnThemes";
 import { SheetStylePicker } from "@/components/looks/SheetStylePicker";
@@ -202,6 +203,7 @@ export default function ProfilPage() {
           {message && <span className="text-sm text-accent">{message}</span>}
         </div>
       </form>
+      <AiAccessPanel />
       <BackupPanel />
     </div>
   );

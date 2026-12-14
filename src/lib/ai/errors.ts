@@ -5,14 +5,23 @@
  * i przycisk „Spróbuj jeszcze raz”, a dotychczasowa praca nauczyciela zostaje nietknięta.
  * Prawdziwy dostawca (krok 4) zamienia awarie sieci, limitów i formatu na AIError.
  */
-export type AIErrorKind = "network" | "limit" | "format" | "unknown";
+export type AIErrorKind = "network" | "limit" | "format" | "unknown" | "access" | "config" | "budget";
 
 const MESSAGES: Record<AIErrorKind, string> = {
   network: "Brak połączenia z AI. Sprawdź internet i spróbuj jeszcze raz.",
   limit: "AI dostało za dużo zapytań naraz. Odczekaj chwilę i spróbuj jeszcze raz.",
   format: "AI odpowiedziało w złym formacie, więc tej odpowiedzi nie pokazuję. Spróbuj jeszcze raz.",
   unknown: "AI nie odpowiedziało. Twoja praca jest zapisana, spróbuj jeszcze raz.",
+  access: "Kod dostępu do AI jest zły albo go brakuje. Wpisz go w Profilu.",
+  config: "Prawdziwe AI nie jest jeszcze ustawione na serwerze. Do tego czasu działa tryb próbny.",
+  budget: "Dzisiejszy limit wydatków na AI się wyczerpał. Twoja praca jest zapisana; AI wróci jutro.",
 };
+
+/** Rodzaje błędów, które może zgłosić serwer (do sprawdzania odpowiedzi trasy /api/ai). */
+export const AI_ERROR_KINDS = Object.keys(MESSAGES) as AIErrorKind[];
+
+/** Domyślny komunikat dla rodzaju błędu. */
+export const aiErrorText = (kind: AIErrorKind) => MESSAGES[kind];
 
 export class AIError extends Error {
   readonly kind: AIErrorKind;

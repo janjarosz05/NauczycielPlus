@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useProfile } from "@/lib/profile";
-import { getProvider } from "@/lib/ai";
+import { useAiState } from "@/lib/ai/status";
 
 export default function Home() {
   const [profile] = useProfile();
+  const ai = useAiState();
   const configured = Boolean(profile.subject);
 
   return (
@@ -40,7 +41,14 @@ export default function Home() {
         </Link>
       </div>
 
-      <p className="text-xs text-muted">Silnik: {getProvider().name}</p>
+      <p className="text-xs text-muted" data-testid="engine">
+        Silnik:{" "}
+        {ai.mode === "real"
+          ? `prawdziwe AI (OpenAI, model ${ai.status?.model})`
+          : ai.mode === "checking"
+            ? "sprawdzam…"
+            : "udawane AI (tryb próbny)"}
+      </p>
     </div>
   );
 }
