@@ -36,7 +36,7 @@ const CONFIG = {
   maxSourceChars: 30000,
   storageKey: "np.html.v1",
   keyStorageKey: "np.html.key",
-  version: "HTML 0.1",
+  version: "HTML 0.2",
 };
 
 const TASK_TYPES = {

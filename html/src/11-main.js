@@ -42,7 +42,30 @@ $("#skip-link").addEventListener("click", () => {
 });
 
 // Dostęp dla testów automatycznych (Playwright): czyste funkcje bez skutków ubocznych.
-window.NP = { checkTask, expectedFromQuestion, keyNumber, gradeTable, parseSSE, mapError, splitResearch, piiWarnings, visibleStream, plural };
+window.NP = {
+  checkTask,
+  expectedFromQuestion,
+  keyNumber,
+  gradeTable,
+  parseSSE,
+  mapError,
+  splitResearch,
+  piiWarnings,
+  visibleStream,
+  plural,
+  // Wygląd materiałów
+  THEMES,
+  contrast,
+  contrastProblems,
+  deriveColors,
+  baseOf,
+  ownThemeProblems,
+  proposeFix,
+  reviveOwnThemes,
+  normalizeHex,
+  findSheetStyle,
+  gridRowsFor,
+};
 
 applyLook();
 route();

@@ -12,9 +12,14 @@ function newPresentation() {
     form: { subject: s.subject, level: s.level, topic: "", count: "6", goal: "", hints: "", source: "" },
     outline: [],
     slides: [],
+    // Pusty motyw: ten z Ustawień. Wybór przy prezentacji zostaje tylko przy niej.
+    theme: "",
+    printColor: "theme",
     cost: 0,
   };
 }
+
+const presTitle = (p) => p.title || p.form.topic || "Prezentacja";
 
 const presSteps = (p) => [
   { id: "opis", label: "Opisz", enabled: true },
@@ -270,17 +275,66 @@ async function writeSlides(p, only) {
   rerender();
 }
 
-/** Slajd w proporcjach 16:9, ten sam w podglądzie, pokazie i wydruku. */
-function slideView(draft, { big = false } = {}) {
+/**
+ * Slajd z treścią 16:9 w motywie prezentacji. Ten sam w podglądzie, pokazie i wydruku.
+ * Rozmiary liczone od szerokości slajdu (cqi), więc proporcje są wszędzie te same.
+ */
+function slideView(draft, { theme = defaultTheme(), footer, number } = {}) {
   return h(
     "div",
-    { class: `slide${big ? " slide-big" : ""}` },
-    h("p", { class: "slide-title" }, draft.title),
+    { class: `slide deco-${theme.deco}`, style: themeVars(theme), "data-theme": theme.id },
     h(
-      "ul",
-      { class: "slide-bullets" },
-      draft.bullets.map((b) => h("li", null, b)),
+      "div",
+      { class: "slide-in" },
+      h("p", { class: "slide-title" }, draft.title || "(bez tytułu)"),
+      theme.deco === "side" ? h("span", { class: "slide-mark", "aria-hidden": "true" }) : null,
+      draft.bullets?.length ? h("ul", { class: "slide-bullets" }, draft.bullets.map((b) => h("li", null, b))) : null,
     ),
+    footer ? h("p", { class: "slide-foot" }, h("span", null, footer), number ? h("span", null, String(number)) : null) : null,
+  );
+}
+
+/** Slajd tytułowy: powstaje z opisu prezentacji (tytuł, przedmiot, klasa), nie z AI. */
+function coverView(p, { theme = themeFor(p) } = {}) {
+  const sub = [p.form.subject, p.form.level].map((x) => String(x || "").trim()).filter(Boolean).join(" · ");
+  return h(
+    "div",
+    { class: `slide slide-cover deco-${theme.deco}`, style: themeVars(theme), "data-theme": theme.id },
+    h(
+      "div",
+      { class: "slide-in" },
+      h("p", { class: "cover-title" }, presTitle(p)),
+      theme.deco !== "stripe" ? h("span", { class: "cover-mark", "aria-hidden": "true" }) : null,
+      sub ? h("p", { class: "cover-sub" }, sub) : null,
+    ),
+  );
+}
+
+/** Wszystkie slajdy pokazu i wydruku: tytułowy, potem zaakceptowane i poprawione. */
+function deckViews(p, theme = themeFor(p)) {
+  const kept = p.slides.filter(isKept);
+  return [coverView(p, { theme }), ...kept.map((s, i) => slideView(s.draft, { theme, footer: presTitle(p), number: i + 2 }))];
+}
+
+/** Wybór motywu przy prezentacji, schowany pod „Wygląd slajdów”, żeby nie zasłaniał pracy. */
+function presThemePanel(p) {
+  const t = themeFor(p);
+  return h(
+    "details",
+    { class: "disclosure", "data-fk": `pres-look-${p.id}` },
+    h("summary", null, `Wygląd slajdów: ${t.name}`),
+    themePicker({
+      legend: "Motyw tej prezentacji",
+      value: t.id,
+      fk: "pres-theme",
+      note: "Motyw zmienia tylko kolory, krój pisma i ozdobę. Treść zostaje ta sama. Motyw dla nowych prezentacji ustawisz w Ustawieniach.",
+      onPick: (id) => {
+        p.theme = id;
+        touch(p);
+        announce(`Motyw prezentacji: ${findTheme(id)?.name}.`);
+        rerender();
+      },
+    }),
   );
 }
 
@@ -314,6 +368,7 @@ function presSlidesView(p) {
         { kind: open === 0 && kept ? "primary" : "secondary", fk: "to-show", disabled: !kept },
       ),
     ),
+    presThemePanel(p),
     unfinished.length && !busy ? notice("warn", `${unfinished.length} ${plural(unfinished.length, "slajd nie został napisany", "slajdy nie zostały napisane", "slajdów nie zostało napisanych")}.`, null, [btn("Dokończ resztę", () => writeSlides(p, unfinished), { kind: "primary", fk: "finish-rest" })]) : null,
     h(
       "section",
@@ -345,7 +400,7 @@ function slideCard(p, s, i, n, onChange, busy) {
     body = h(
       "div",
       { class: s.decision === "rejected" ? "is-collapsed" : null },
-      slideView(s.draft),
+      slideView(s.draft, { theme: themeFor(p) }),
       s.decision !== "rejected" && s.draft.notes
         ? h("details", { class: "disclosure", "data-fk": `notes-${s.id}` }, h("summary", null, "Notatki dla nauczyciela"), h("p", null, s.draft.notes))
         : null,
@@ -441,23 +496,40 @@ async function regenerateSlide(p, s, reason) {
 function presShowView(p) {
   const kept = p.slides.filter(isKept);
   const open = p.slides.filter((s) => s.status === "ready" && s.decision === "proposal").length;
+  const deck = deckViews(p);
+  const printSlides = () => {
+    const t = themeFor(p);
+    const pages = deckViews(p, p.printColor === "bw" ? blackAndWhite(t) : t).map((v) => h("div", { class: "print-slide" }, v));
+    printNodes([h("div", { class: `print-slides${p.printColor === "bw" ? " print-bw" : ""}` }, pages)], "slides");
+  };
   return h(
     "section",
     { class: "stack", "aria-labelledby": "show-heading" },
     h("h2", { id: "show-heading" }, "4. Pokaz i wydruk"),
     open ? notice("warn", `${open} ${plural(open, "slajd czeka", "slajdy czekają", "slajdów czeka")} na decyzję.`, `W pokazie i na wydruku są tylko zaakceptowane i poprawione (${kept.length}).`) : null,
+    presThemePanel(p),
     h(
       "div",
       { class: "actions actions-main" },
       btn("Rozpocznij pokaz", () => startShow(p, 0), { kind: "primary", fk: "show-start", disabled: !kept.length, icon: "▶" }),
-      btn("Drukuj slajdy (lub zapisz PDF)", () => printNodes([h("div", { class: "print-slides" }, kept.map((s) => h("div", { class: "print-slide" }, slideView(s.draft, { big: true }))))], "slides"), { fk: "print-slides", disabled: !kept.length, icon: "⎙" }),
+      btn("Drukuj slajdy (lub zapisz PDF)", printSlides, { fk: "print-slides", disabled: !kept.length, icon: "⎙" }),
       btn("Drukuj notatki", () => printNodes([presNotesSheet(p)], "exam"), { fk: "print-notes", disabled: !kept.length }),
+    ),
+    radioGroup(
+      "Kolory na wydruku slajdów",
+      p,
+      "printColor",
+      [
+        ["theme", "W kolorach motywu", "jak na ekranie, np. do PDF"],
+        ["bw", "Czarno na białym", "oszczędza tusz"],
+      ],
+      { fk: "print-color", onValue: () => touch(p) },
     ),
     h("p", { class: "hint" }, "Pokaz: strzałki ← → zmieniają slajd, Esc kończy. Pełny ekran włączysz klawiszem F11."),
     h(
       "ol",
-      { class: "thumbs" },
-      kept.map((s, i) => h("li", null, slideView(s.draft), h("p", { class: "muted small" }, `Slajd ${i + 1}`))),
+      { class: "thumbs", "aria-label": "Slajdy w pokazie" },
+      deck.map((v, i) => h("li", null, v, h("p", { class: "muted small" }, i === 0 ? "Slajd 1 · tytułowy" : `Slajd ${i + 1}`))),
     ),
   );
 }
@@ -467,7 +539,7 @@ function presNotesSheet(p) {
   return h(
     "section",
     { class: "sheet" },
-    h("h2", { class: "sheet-title" }, `Notatki: ${p.title}`),
+    h("h2", { class: "sheet-title" }, `Notatki: ${presTitle(p)}`),
     h(
       "ol",
       { class: "key-list" },
@@ -478,8 +550,8 @@ function presNotesSheet(p) {
 
 /** Pokaz slajdów na całym oknie. Klawiatura: ←/→, Home/End, Esc. */
 function startShow(p, index) {
-  const kept = p.slides.filter(isKept);
-  if (!kept.length) return;
+  if (!p.slides.some(isKept)) return;
+  const kept = deckViews(p);
   const opener = document.activeElement;
   const root = $("#overlay-root");
   let i = Math.max(0, Math.min(index, kept.length - 1));
@@ -487,7 +559,7 @@ function startShow(p, index) {
   const counter = h("p", { class: "show-counter", "aria-live": "polite" });
   const go = (k) => {
     i = Math.max(0, Math.min(k, kept.length - 1));
-    stage.replaceChildren(slideView(kept[i].draft, { big: true }));
+    stage.replaceChildren(kept[i]);
     counter.textContent = `Slajd ${i + 1} z ${kept.length}`;
   };
   const close = () => {
@@ -506,7 +578,7 @@ function startShow(p, index) {
   };
   const overlay = h(
     "div",
-    { class: "show", role: "dialog", "aria-modal": "true", "aria-label": `Pokaz: ${p.title}` },
+    { class: "show", role: "dialog", "aria-modal": "true", "aria-label": `Pokaz: ${presTitle(p)}` },
     stage,
     h(
       "div",

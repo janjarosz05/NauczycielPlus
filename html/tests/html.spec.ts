@@ -361,14 +361,171 @@ test("prezentacja w trybie próbnym: konspekt → slajdy → pokaz z klawiatury"
   await expect(page.locator("article.card")).toHaveCount(4);
   for (let i = 0; i < 4; i++) await card(page, i).getByRole("button", { name: "Akceptuj" }).click();
   await page.click('[data-fk="to-show"]');
+
+  // Motyw tej prezentacji: Noc. Zmienia tylko wygląd, treść slajdów zostaje.
+  await page.locator("summary", { hasText: "Wygląd slajdów: Szałwia" }).click();
+  await page.locator('label:has([data-fk="pres-theme-noc"])').click();
+  await expect(page.locator("summary", { hasText: "Wygląd slajdów: Noc" })).toBeVisible();
+  await expect(page.locator(".thumbs .slide")).toHaveCount(5);
+  await expect(page.locator(".thumbs .slide").first()).toHaveAttribute("data-theme", "noc");
+  await expect(page.locator(".thumbs .slide").nth(1)).toHaveCSS("background-color", "rgb(21, 26, 34)");
+  await expect(page.locator(".thumbs .slide").nth(1).locator(".slide-title")).toHaveText(second);
+
+  // Pokaz: najpierw slajd tytułowy z opisu prezentacji, potem slajdy w kolejności z konspektu.
   await page.click('[data-fk="show-start"]');
-  await expect(page.locator(".show-counter")).toHaveText("Slajd 1 z 4");
-  await expect(page.locator(".show .slide-title")).toHaveText(second);
+  await expect(page.locator(".show-counter")).toHaveText("Slajd 1 z 5");
+  await expect(page.locator(".show .cover-title")).toHaveText("Fotosynteza");
+  await expect(page.locator(".show .cover-sub")).toHaveText("Biologia · klasa 7");
   await page.keyboard.press("ArrowRight");
-  await expect(page.locator(".show-counter")).toHaveText("Slajd 2 z 4");
+  await expect(page.locator(".show-counter")).toHaveText("Slajd 2 z 5");
+  await expect(page.locator(".show .slide-title")).toHaveText(second);
   await page.keyboard.press("Escape");
   await expect(page.locator(".show")).toHaveCount(0);
   await expect(page.locator('[data-fk="show-start"]')).toBeFocused();
+
+  // Wydruk czarno na białym: te same slajdy, bez kolorów motywu.
+  await page.locator('label:has([data-fk="print-color-bw"])').click();
+  await page.evaluate(() => (window.print = () => {}));
+  await page.click('[data-fk="print-slides"]');
+  await expect(page.locator("#print-root .print-slide")).toHaveCount(5);
+  await expect(page.locator("#print-root .print-bw .slide").nth(1)).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  expect(problems).toEqual([]);
+});
+
+test("motywy: gotowe są czytelne, własny motyw z poprawką kontrastu, motyw na start i usuwanie", async ({ page }) => {
+  const problems = await openApp(page);
+
+  // Logika: każdy gotowy motyw przechodzi próby kontrastu; własny z kolorów gotowego też.
+  const logic = await page.evaluate(() => {
+    type Base = Record<"bg" | "ink" | "accent" | "highlight" | "cover", string>;
+    type Theme = { id: string; colors: Record<string, string> };
+    const NP = (
+      window as unknown as {
+        NP: {
+          THEMES: Theme[];
+          contrastProblems: (c: Record<string, string>) => string[];
+          baseOf: (t: Theme) => Base;
+          ownThemeProblems: (b: Base) => { key: string }[];
+          proposeFix: (b: Base) => Base;
+          reviveOwnThemes: (raw: unknown) => unknown[];
+          findSheetStyle: (id: string) => { id: string };
+          gridRowsFor: (type: string, st: { id: string }) => number;
+        };
+      }
+    ).NP;
+    const builtIn = NP.THEMES.map((t) => [t.id, NP.contrastProblems(t.colors)] as const);
+    const derived = NP.THEMES.map((t) => [t.id, NP.ownThemeProblems(NP.baseOf(t)).length] as const);
+    const weak = { bg: "#FFFFFF", ink: "#999999", accent: "#F2CF63", highlight: "#E9B44C", cover: "#777777" };
+    const weakProblems = NP.ownThemeProblems(weak).map((p) => p.key);
+    const fixed = NP.proposeFix(weak);
+    return {
+      builtIn,
+      derived,
+      weakProblems,
+      fixedProblems: NP.ownThemeProblems(fixed).length,
+      fixedKeepsBg: fixed.bg,
+      revived: NP.reviveOwnThemes([
+        { id: "wlasny-a", name: " Szkoła ", base: { bg: "fff", ink: "#111111", accent: "#1F3A6E", highlight: "#C9962B", cover: "#14213D" }, font: "serif", deco: "zle" },
+        { id: "wlasny-a", name: "duplikat", base: weak },
+        { id: "obcy", name: "bez prefiksu", base: weak },
+        { id: "wlasny-b", name: "zly kolor", base: { ...weak, ink: "czarny" } },
+      ]),
+      legacy: NP.findSheetStyle("duzy").id,
+      gridRows: NP.gridRowsFor("obliczeniowe", NP.findSheetStyle("kratka")),
+    };
+  });
+  for (const [id, list] of logic.builtIn) expect(list, `motyw ${id}`).toEqual([]);
+  for (const [id, n] of logic.derived) expect(n, `własny z kolorów ${id}`).toBe(0);
+  expect(logic.weakProblems).toEqual(["ink", "accent", "cover"]);
+  expect(logic.fixedProblems).toBe(0);
+  expect(logic.fixedKeepsBg).toBe("#FFFFFF");
+  expect(logic.revived).toEqual([{ id: "wlasny-a", name: "Szkoła", base: { bg: "#FFFFFF", ink: "#111111", accent: "#1F3A6E", highlight: "#C9962B", cover: "#14213D" }, font: "serif", deco: "stripe" }]);
+  expect(logic.legacy).toBe("duzy-druk");
+  expect(logic.gridRows).toBe(10);
+
+  // Edytor: nieczytelny kolor przewodni blokuje zapis, propozycja poprawki go naprawia.
+  await page.goto(`${APP}#/ustawienia`);
+  await page.click('[data-fk="own-new"]');
+  await expect(page.locator('[data-fk="own-name"]')).toBeFocused();
+  await page.click('[data-fk="own-save"]');
+  await expect(page.getByText("Nadaj motywowi nazwę")).toBeVisible();
+  await page.fill('[data-fk="own-name"]', "Barwy szkoły");
+  await page.fill('[data-fk="own-hex-accent"]', "#F2CF63");
+  await expect(page.locator(".own-problems")).toContainText("Kolor przewodni ginie na tle");
+  await expect(page.locator(".color-row.is-flagged")).toHaveCount(1);
+  await page.click('[data-fk="own-save"]');
+  await expect(page.locator(".own-list")).toHaveCount(0);
+  await expect(page.locator("#sr-status")).toContainText("Motywu nie da się zapisać");
+  await page.click('[data-fk="own-fix"]');
+  await expect(page.locator(".own-problems")).toContainText("Kolory są czytelne.");
+  await expect(page.locator('[data-fk="own-hex-accent"]')).not.toHaveValue("#F2CF63");
+  await page.locator('label:has([data-fk="own-deco-band"])').click();
+  await page.click('[data-fk="own-save"]');
+  await expect(page.locator(".own-list li")).toHaveCount(1);
+  await expect(page.locator(".own-list")).toContainText("Barwy szkoły");
+
+  // Własny motyw jest na liście obok gotowych; jako motyw na start trafia do nowej prezentacji.
+  const ownId = await page.evaluate(() => JSON.parse(localStorage.getItem("np.html.v1")!).settings.ownThemes[0].id);
+  await page.locator(`label:has([data-fk="set-theme-${ownId}"])`).click();
+  await expect(page.locator(".own-list")).toContainText("To Twój motyw na start");
+  await page.goto(`${APP}#/prezentacje`);
+  await page.click('[data-fk="new-doc"]');
+  await page.fill('[data-fk="subject"]', "Historia");
+  await page.fill('[data-fk="level"]', "klasa 5");
+  await page.fill('[data-fk="topic"]', "Chrzest Polski");
+  await page.fill('[data-fk="count"]', "3");
+  await page.click('[data-fk="outline-submit"]');
+  await page.click('[data-fk="write-slides"]');
+  await expect(page.locator(".run")).toHaveCount(0);
+  await expect(page.locator("article.card .slide").first()).toHaveAttribute("data-theme", ownId);
+  await expect(page.locator("article.card .slide.deco-band").first()).toBeVisible();
+
+  // Usunięcie motywu: pytanie w oknie, potem prezentacja wraca do domyślnego.
+  await page.goto(`${APP}#/ustawienia`);
+  await page.click(`[data-fk="own-del-${ownId}"]`);
+  await expect(page.locator("dialog")).toContainText("Motywem na start znów będzie „Szałwia”");
+  await page.locator("dialog").getByRole("button", { name: "Tak, usuń" }).click();
+  await expect(page.locator(".own-list")).toHaveCount(0);
+  await expect(page.locator('[data-fk="set-theme-szalwia"]')).toBeChecked();
+  expect(problems).toEqual([]);
+});
+
+test("style wydruku klasówki: styl na start z Ustawień, inny przy klasówce, kratka i ramki", async ({ page }) => {
+  const problems = await openApp(page);
+  await page.goto(`${APP}#/ustawienia`);
+  await page.locator('label:has([data-fk="set-sheet-duzy-druk"])').click();
+  await page.goto(`${APP}#/`);
+  await page.click('[data-fk="new-exam"]');
+  await fillExamForm(page);
+  await page.click('[data-fk="plan-submit"]');
+  await page.click('[data-fk="write-tasks"]');
+  await expect(page.locator(".run")).toHaveCount(0);
+  while (await page.getByRole("button", { name: "Akceptuj" }).count()) await page.getByRole("button", { name: "Akceptuj" }).first().click();
+  await page.click('[data-fk="to-print"]');
+
+  // Styl na start: duży druk 16 pt.
+  const sheet = page.locator("#paper-preview .sheet-student");
+  await expect(sheet).toHaveAttribute("data-style", "duzy-druk");
+  await expect(page.locator('[data-fk="print-style-duzy-druk"]')).toBeChecked();
+  expect(parseFloat(await sheet.evaluate((el) => getComputedStyle(el).fontSize))).toBeCloseTo((16 * 4) / 3, 2);
+
+  // W kratkę: zamiast linii kratka przy zadaniach otwartych.
+  await page.locator('label:has([data-fk="print-style-kratka"])').click();
+  await expect(sheet).toHaveAttribute("data-style", "kratka");
+  await expect(sheet.locator(".answer-grid").first()).toBeVisible();
+  await expect(sheet.locator(".answer-lines")).toHaveCount(0);
+
+  // Z ramkami: każde zadanie w ramce, z numerem i polem na punkty.
+  await page.locator('label:has([data-fk="print-style-ramki"])').click();
+  await expect(sheet.locator(".frame-head").first()).toContainText("Zadanie 1.");
+  await expect(sheet.locator(".score-box").first()).toContainText("/ 1 pkt");
+  // Klucz wygląda zawsze tak samo.
+  await expect(page.locator("#paper-preview .sheet-key")).not.toHaveAttribute("data-style", /.+/);
+
+  // Wybór przy klasówce zostaje po odświeżeniu; Ustawienia się nie zmieniły.
+  await page.reload();
+  await expect(page.locator("#paper-preview .sheet-student")).toHaveAttribute("data-style", "ramki");
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("np.html.v1")!).settings.sheetStyle)).toBe("duzy-druk");
   expect(problems).toEqual([]);
 });
 

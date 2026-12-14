@@ -25,7 +25,8 @@ function newExam() {
     plan: [],
     tasks: [],
     hideKey: !!s.hideKeyByDefault,
-    print: { style: "klasyczny", group: "", withScale: true },
+    // Pusty styl: ten z Ustawień. Wybór przy klasówce zostaje tylko przy niej.
+    print: { style: "", group: "", withScale: true },
     cost: 0,
   };
 }
@@ -776,12 +777,6 @@ async function regenerateTask(exam, task, reason) {
 // ---------------------------------------------------------------------------------------------
 // Wydruk
 
-const PRINT_STYLES = [
-  ["klasyczny", "Klasyczny", "12 pt, linie do odpowiedzi"],
-  ["duzy", "Duży druk", "16 pt, więcej miejsca"],
-  ["oszczedny", "Oszczędny", "11 pt, mniej kartek"],
-];
-
 function examPrintView(exam, c) {
   const pr = exam.print;
   return h(
@@ -804,7 +799,18 @@ function examPrintView(exam, c) {
     h(
       "div",
       { class: "print-options" },
-      radioGroup("Styl wydruku arkusza", pr, "style", PRINT_STYLES, { fk: "print-style", onValue: () => rerender() }),
+      sheetStylePicker({
+        legend: "Styl wydruku arkusza",
+        value: sheetStyleFor(exam).id,
+        fk: "print-style",
+        note: "Styl zmienia tylko arkusz ucznia: pismo, marginesy i miejsce na odpowiedź. Klucz wygląda zawsze tak samo. Styl dla nowych klasówek ustawisz w Ustawieniach.",
+        onPick: (id) => {
+          pr.style = id;
+          touch(exam);
+          announce(`Styl arkusza: ${findSheetStyle(id).name}. Podgląd poniżej się zmienił.`);
+          rerender();
+        },
+      }),
       h(
         "div",
         { class: "grid-2" },
@@ -853,11 +859,11 @@ function requestRenderPreview(exam) {
   if (el) el.replaceChildren(examSheet(exam), examKey(exam));
 }
 
-function answerLines(points) {
+function answerLines(count) {
   return h(
     "div",
     { class: "answer-lines", "aria-hidden": "true" },
-    Array.from({ length: Math.min(10, Math.max(2, Math.round(points * 2))) }, () => h("div", { class: "line" })),
+    Array.from({ length: count }, () => h("div", { class: "line" })),
   );
 }
 
@@ -865,9 +871,10 @@ function examSheet(exam) {
   const tasks = exam.tasks.filter(isKept);
   const total = tasks.reduce((s, t) => s + Number(t.draft.points), 0);
   const pr = exam.print;
+  const st = sheetStyleFor(exam);
   return h(
     "section",
-    { class: `sheet sheet-${pr.style}` },
+    { class: `sheet sheet-student sheet-${st.id}${st.frame ? " sheet-framed" : ""}`, "data-style": st.id, style: { "--sheet-fs": `${st.fontSize}pt`, "--line-gap": `${st.lineGap}pt`, "--task-gap": `${st.taskGap}pt` } },
     h(
       "table",
       { class: "sheet-head" },
@@ -878,21 +885,30 @@ function examSheet(exam) {
     h(
       "ol",
       { class: "sheet-tasks" },
-      tasks.map((t) =>
-        h(
-          "li",
-          { class: "sheet-task" },
-          h("p", null, h("span", { class: "task-text" }, t.draft.content), h("span", { class: "pts" }, ` (${plNum(t.draft.points)} pkt)`)),
-          t.draft.type === "zamkniete"
-            ? h("ol", { class: "sheet-options" }, t.draft.options.map((o, j) => h("li", null, h("span", { class: "box", "aria-hidden": "true" }, "☐"), ` ${LETTERS[j]}. ${o}`)))
-            : t.draft.type === "prawda-falsz"
-              ? h("p", { class: "tf" }, "☐ Prawda     ☐ Fałsz")
-              : t.draft.type === "uzupelnianie"
-                ? null
-                : answerLines(Number(t.draft.points)),
-        ),
-      ),
+      tasks.map((t, i) => sheetTask(t, i, st)),
     ),
+  );
+}
+
+/** Jedno zadanie na arkuszu ucznia, w danym stylu wydruku. */
+function sheetTask(t, i, st) {
+  const pts = plNum(t.draft.points);
+  const type = t.draft.type;
+  const lines = writingLinesFor(type, st);
+  const area = lines ? (st.answer === "grid" ? h("div", { class: "answer-grid", "aria-hidden": "true", style: { "--rows": String(gridRowsFor(type, st)) } }) : answerLines(lines)) : null;
+  return h(
+    "li",
+    { class: "sheet-task" },
+    st.frame ? h("p", { class: "frame-head" }, h("strong", null, `Zadanie ${i + 1}.`), h("span", { class: "score-box" }, `…… / ${pts} pkt`)) : null,
+    h("p", null, h("span", { class: "task-text" }, t.draft.content), st.frame ? null : h("span", { class: "pts" }, ` (${pts} pkt)`)),
+    type === "zamkniete"
+      ? h("ol", { class: "sheet-options" }, t.draft.options.map((o, j) => h("li", null, h("span", { class: "box", "aria-hidden": "true" }, "☐"), ` ${LETTERS[j]}. ${o}`)))
+      : type === "prawda-falsz"
+        ? h("p", { class: "tf" }, "☐ Prawda     ☐ Fałsz")
+        : null,
+    type === "obliczeniowe" ? h("p", { class: "calc-label" }, "Obliczenia:") : null,
+    area,
+    type === "obliczeniowe" ? h("p", { class: "calc-answer" }, "Odpowiedź: ", h("span", { class: "blank answer-blank" })) : null,
   );
 }
 

@@ -346,8 +346,39 @@ function viewSettings() {
 
     h(
       "section",
+      { class: "settings-section", "aria-labelledby": "s-materials" },
+      h("h2", { id: "s-materials" }, "Wygląd materiałów"),
+      h("p", { class: "muted" }, "Na start dla nowych materiałów. Przy każdej prezentacji i klasówce możesz wybrać inny wygląd; ten wybór zostaje tylko przy niej. Wygląd nigdy nie zmienia treści."),
+      themePicker({
+        legend: "Motyw prezentacji na start",
+        value: s.slideTheme,
+        fk: "set-theme",
+        onPick: (id) => {
+          s.slideTheme = id;
+          save();
+          announce(`Motyw na start: ${findTheme(id)?.name}.`);
+          rerender();
+        },
+      }),
+      ownThemesSection(),
+      sheetStylePicker({
+        legend: "Styl wydruku klasówki na start",
+        value: s.sheetStyle,
+        fk: "set-sheet",
+        note: "Arkusz ucznia drukuje się na czarno-biało, więc style różnią się układem: pismem, marginesami i miejscem na odpowiedź.",
+        onPick: (id) => {
+          s.sheetStyle = id;
+          save();
+          announce(`Styl arkusza na start: ${findSheetStyle(id).name}.`);
+          rerender();
+        },
+      }),
+    ),
+
+    h(
+      "section",
       { class: "settings-section", "aria-labelledby": "s-look" },
-      h("h2", { id: "s-look" }, "Czytelność i wygląd"),
+      h("h2", { id: "s-look" }, "Czytelność i wygląd aplikacji"),
       radioGroup(
         "Rozmiar tekstu",
         s,
@@ -497,6 +528,14 @@ function viewHelp() {
     h(
       "section",
       { class: "settings-section" },
+      h("h2", null, "Wygląd materiałów"),
+      h("p", null, "Prezentacje mają 7 gotowych motywów (kolory, krój pisma, ozdoba slajdu). Możesz też ułożyć własny z pięciu kolorów, np. w barwach szkoły. Aplikacja sprawdza, czy tekst będzie czytelny, i gdy nie jest, proponuje poprawkę, ale to Ty ją przyjmujesz."),
+      h("p", null, "Arkusz klasówki ma 5 stylów wydruku: klasyczny, oszczędny, duży druk, w kratkę i z ramkami. Klucz odpowiedzi wygląda zawsze tak samo."),
+      h("p", null, "Wygląd na start ustawiasz w Ustawieniach, a przy każdej prezentacji i klasówce możesz wybrać inny. Wygląd nigdy nie zmienia treści."),
+    ),
+    h(
+      "section",
+      { class: "settings-section" },
       h("h2", null, "Klawiatura"),
       h("ul", null, h("li", null, "Tab i Shift+Tab: przejście między przyciskami."), h("li", null, "Enter lub spacja: wybór."), h("li", null, "W pokazie slajdów: ← → zmiana slajdu, Esc koniec.")),
     ),
@@ -513,7 +552,7 @@ function viewHelp() {
       h(
         "ul",
         null,
-        h("li", null, "Wydruk to PDF z przeglądarki; nie ma jeszcze plików Word ani PowerPoint (są w pełnej wersji aplikacji)."),
+        h("li", null, "Wydruk to PDF z przeglądarki; nie ma jeszcze plików Word ani PowerPoint (są w pełnej wersji aplikacji). Kroje Calibri, Georgia i Trebuchet MS widać tylko tam, gdzie są zainstalowane (Windows, macOS)."),
         h("li", null, "Nie ma jeszcze grup A/B ani filmików."),
         h("li", null, "AI może się mylić. Strażnik liczy tylko proste rachunki."),
       ),
