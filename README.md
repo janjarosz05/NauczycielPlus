@@ -19,7 +19,10 @@ npm test        # testy logiki, silnika animacji i eksportu
    `Video` to filmik (scenariusz i propozycje scen).
 2. `src/lib/ai/provider.ts`: kontrakt `AIProvider`. Ma tylko metody „zaproponuj”
    (zadania, konspekt, slajd, scenariusz, scena), nic nie zatwierdza. `src/lib/ai/mock.ts`
-   i `mockVideo.ts` to udawane AI (bez klucza API), `src/lib/ai/index.ts` wybiera dostawcę.
+   i `mockVideo.ts` to udawane AI (bez klucza API), `src/lib/ai/index.ts` wybiera dostawcę:
+   prawdziwe AI, gdy serwer je ma i kod dostępu się zgadza (`status.ts`), inaczej udawane.
+   `remote.ts` wysyła prośby do trasy `src/app/api/ai/route.ts`; serwer (`src/lib/ai/server/`)
+   sprawdza kod i limity, buduje polecenie (`prompts.ts`), woła OpenAI (`openai.ts`) i sprawdza wynik.
 3. `src/lib/exams/ops.ts`, `src/lib/presentations/ops.ts`, `src/lib/videos/ops.ts`: czyste funkcje
    decyzji nauczyciela (akceptuj, popraw, odrzuć, przywróć, zmień kolejność, zatwierdź konspekt
    albo scenariusz). Wywołuje je tylko interfejs, nigdy AI.
@@ -56,6 +59,29 @@ npm test        # testy logiki, silnika animacji i eksportu
    `/prezentacje/[id]`: najpierw konspekt, potem decyzja o każdym slajdzie.
    `/filmiki/[id]`: najpierw scenariusz, potem decyzja o każdej scenie, na końcu zapis filmiku.
 
+## Prawdziwe AI (OpenAI) na serwerze
+
+Klucz OpenAI zna tylko serwer. Przeglądarka nauczyciela wysyła prośbę do `/api/ai` razem z kodem
+dostępu wpisanym w Profilu, a serwer dopiero wtedy woła OpenAI. Bez tych ustawień aplikacja działa
+w trybie próbnym (udawane AI), a Profil mówi, czego brakuje.
+
+Zmienne środowiskowe (na Vercelu: Settings → Environment Variables, potem **Redeploy**, bo zmiany
+działają dopiero w nowym wdrożeniu):
+
+| Zmienna | Wymagana | Co robi |
+| --- | --- | --- |
+| `OPENAI_API_KEY` | tak | Klucz OpenAI. Działa też nazwa `openai_api_key` albo `OPEN_AI_KEY`. |
+| `NP_ACCESS_CODE` | tak | Kod dostępu, który wpisują nauczyciele w Profilu. Bez niego AI jest wyłączone, żeby obcy nie wydawali Twoich pieniędzy. |
+| `NP_DAILY_LIMIT_USD` | nie | Dzienny limit wydatków w USD (domyślnie 2). Zeruje się o północy czasu polskiego. |
+| `OPENAI_MODEL` | nie | Model (domyślnie `gpt-6-luna`; lepszy i droższy: `gpt-6.1-terra`). |
+| `OPENAI_EFFORT` | nie | Wysiłek rozumowania (domyślnie `low`; `none` wyłącza to ustawienie). |
+| `NP_RATE_PER_MINUTE` | nie | Ile zapytań na minutę z jednego adresu (domyślnie 60). |
+
+Uczciwie o limitach: dzienny limit i limit zapytań liczy każda instancja serwera osobno, w pamięci.
+To hamulec na zwykły dzień, nie twardy sufit. Twardy sufit ustaw w panelu OpenAI: miesięczny limit
+klucza (API keys → edycja klucza → Monthly spend limit → Set hard limit) albo projektu
+(Project settings → Limits → Spend). Po jego przekroczeniu nauczyciel widzi komunikat po polsku.
+
 ## Wersja HTML (jeden plik)
 
 `html/nauczyciel-plus.html` to osobna, lżejsza wersja: jeden plik otwierany w przeglądarce, który sam
@@ -67,6 +93,6 @@ i research z tą samą zasadą decyzji nauczyciela. Opis i budowa: [html/README.
 1. Szkielet, profil nauczyciela, udawane AI, przegląd propozycji ✓
 2. Generator klasówek z eksportem PDF/DOCX i kluczem odpowiedzi ✓
 3. Generator prezentacji: konspekt → zatwierdzenie → slajdy → eksport PPTX ✓
-4. Podłączenie prawdziwego modelu AI
+4. Podłączenie prawdziwego modelu AI: OpenAI przez serwer, kod dostępu, limity ✓ (do sprawdzenia na prawdziwych tematach)
 
 Dodatkowo (poza planem, na prośbę): filmiki animowane kodem, scenariusz → sceny → MP4 ✓ ← **tu jesteśmy**
