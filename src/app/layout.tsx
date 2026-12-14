@@ -18,7 +18,7 @@ const body = Signika({ subsets: ["latin", "latin-ext"], axes: ["GRAD"], variable
 const code = Atkinson_Hyperlegible_Mono({ subsets: ["latin", "latin-ext"], variable: "--font-code", display: "swap", adjustFontFallback: false });
 
 export const metadata: Metadata = {
-  title: "Nauczyciel Plus",
+  title: "PoGodzinach",
   description: "AI proponuje, nauczyciel decyduje.",
 };
 

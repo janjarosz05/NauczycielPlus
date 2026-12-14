@@ -32,8 +32,8 @@ export default function Home() {
     <div className="sheet mx-auto max-w-[96rem] space-y-12 md:pl-16">
       <div className="stagger space-y-12">
         <section className="max-w-3xl">
-          <p className="text-sm font-bold tracking-[0.14em] text-muted uppercase">
-            {profile.name ? `Dzień dobry, ${profile.name}` : "Witaj w Nauczyciel Plus"}
+          <p className="text-lg font-semibold text-muted">
+            {profile.name ? `Dzień dobry, ${profile.name}` : "Witaj w PoGodzinach"}
           </p>
           <h1 className="mt-2 text-[clamp(2.2rem,5vw,3.6rem)] leading-[1.05]">
             AI proponuje.{" "}
@@ -59,7 +59,7 @@ export default function Home() {
         </section>
 
         {hydrated && !configured && (
-          <div className="max-w-3xl rounded-xl border border-dashed border-pen bg-card p-4 text-[0.95rem]">
+          <div className="max-w-3xl rounded-xl border border-dashed border-accent bg-card p-4">
             Zacznij od{" "}
             <Link href="/profil" className="font-semibold text-accent underline">
               ustawienia profilu
@@ -141,11 +141,11 @@ function StartCards({ only }: { only?: MaterialKind }) {
             key={s.kind}
             type="button"
             onClick={() => create(s.kind)}
-            className="group rounded-2xl border border-dashed border-line-strong bg-card p-5 text-left shadow-[var(--shadow)] transition hover:-translate-y-0.5 hover:border-pen hover:shadow-[var(--shadow-lift)]"
+            className="group rounded-2xl border border-dashed border-line-strong bg-card p-5 text-left shadow-[var(--shadow)] transition hover:-translate-y-0.5 hover:border-accent hover:shadow-[var(--shadow-lift)]"
           >
             <span className="flex items-center justify-between">
-              <Icon className="h-8 w-8 text-pen" />
-              <span className="font-display text-3xl font-bold text-border group-hover:text-pen" aria-hidden>
+              <Icon className="h-8 w-8 text-accent" />
+              <span className="font-display text-3xl font-bold text-border group-hover:text-accent" aria-hidden>
                 {i + 1}
               </span>
             </span>

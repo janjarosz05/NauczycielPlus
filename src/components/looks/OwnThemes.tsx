@@ -150,7 +150,7 @@ export function OwnThemes({ themes, startFrom, defaultId, usage, onStore }: Prop
         </div>
       )}
       {message && (
-        <p className="text-sm text-accent" role="status">
+        <p className="text-sm text-ok" role="status">
           {message}
         </p>
       )}

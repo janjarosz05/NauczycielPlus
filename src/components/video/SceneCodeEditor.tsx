@@ -58,7 +58,7 @@ export function SceneCodeEditor({ initial, saveLabel, onSave, onCancel }: Props)
           </div>
           {parsed.ok ? (
             <>
-              <p className="text-sm text-accent">✓ Kod jest poprawny. Podgląd obok zmienia się razem z kodem.</p>
+              <p className="text-sm text-ok">✓ Kod jest poprawny. Podgląd obok zmienia się razem z kodem.</p>
               <div className="space-y-2 text-sm">
                 <ReadingTempo scene={parsed.scene} showOk />
                 <TruthBox checks={checkScene(parsed.scene)} />

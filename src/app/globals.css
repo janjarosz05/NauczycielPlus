@@ -3,108 +3,79 @@
 /*
  * Wygląd aplikacji (nie materiałów: motywy prezentacji, filmików i wydruku są w lib/themes.ts i lib/export/sheetStyle.ts).
  *
- * Jasny: „Zeszyt”. Kremowy papier w kratkę 5 mm, czerwony margines, granatowy atrament ucznia,
- * czerwony długopis nauczyciela i żółty zakreślacz na to, co czeka na decyzję.
- * Ciemny: „Tablica”. Zielona szkolna tablica, biała kreda, żółta i czerwona kreda jako akcenty.
+ * Kolory według koła barw: schemat dopełnień rozszczepionych (split-complementary) w przestrzeni OKLCH.
+ * Barwa bazowa to granatowy atrament (h ≈ 262°). Jej dopełnienie leży naprzeciw (≈ 82°), a dwa akcenty
+ * stoją po bokach dopełnienia: cynobrowy długopis nauczyciela (≈ 33°) i żółty zakreślacz (≈ 92°).
+ * Morski „dobrze” (≈ 195°) jest barwą sąsiednią granatu, więc nie dokłada czwartego, obcego koloru.
  *
- * Wybór motywu: <html data-ui-theme="light|dark">, ustawia go skrypt w layout.tsx (jak w systemie albo wybór nauczyciela).
- * Bez skryptu działa samo prefers-color-scheme.
+ * Proporcje 60-30-10: ~60% ciepły, prawie neutralny papier, ~30% granat (tekst, przyciski, linki),
+ * ~10% cynober (znak, „tu jesteś”, postęp). Żółty i morski tylko jako sygnały znaczeń:
+ *   granat = to, co klikasz · cynober = gdzie jesteś i ile zrobione · żółty = czeka na Twoją decyzję
+ *   morski = przyjęte, zgadza się · karmin = błąd, problem (zawsze razem z ✗ i słowem, nie sam kolor).
+ * Jasności dobrane tak, że każdy tekst ma kontrast co najmniej 4,5:1 (WCAG AA), a obramowania pól 3:1.
+ *
+ * Jasny: „Zeszyt” (papier w kratkę). Ciemny: „Tablica” (zielona tablica, kreda; barwy akcentów te same,
+ * tylko jaśniejsze, jak kreda). Motyw ustawia skrypt w layout.tsx na <html data-ui-theme="light|dark">.
  */
 
 @custom-variant dark (&:where([data-ui-theme="dark"], [data-ui-theme="dark"] *));
 
 :root {
   color-scheme: light;
-  /* Papier i karty */
-  --background: #f3eee3;
-  --card: #fffcf5;
-  --card-sunk: #f7f2e7;
-  /* Atrament */
-  --foreground: #17192e;
-  --muted: #5a5f72;
-  --border: #ddd3c0;
-  --line-strong: #8d8574;
-  /* Granatowy atrament: linki, główne przyciski, to co już zatwierdzone */
-  --accent: #2343a3;
-  --on-accent: #fffcf5;
-  --accent-soft: #e4e9f8;
-  /* Czerwony długopis nauczyciela: znak marki, aktywne miejsce, paski postępu, fokus */
-  --pen: #c81e2c;
-  --pen-soft: #fbe3e1;
-  /* Ołówek: szkic od AI, który jeszcze nie jest decyzją */
-  --pencil: #6b675e;
+  /* Papier: h 85°, prawie bez nasycenia (60%) */
+  --background: #f7f4ed; /* oklch(0.968 0.010 85) */
+  --card: #fefdfa; /* oklch(0.993 0.004 85) */
+  --card-sunk: #f1ede5; /* oklch(0.948 0.012 85) */
+  /* Granatowy atrament (30%) */
+  --foreground: #192334; /* oklch(0.255 0.035 262) */
+  --muted: #535b69; /* oklch(0.47 0.025 262) */
+  --border: #ded8cf; /* oklch(0.885 0.014 80) */
+  --line-strong: #8d8579; /* oklch(0.62 0.02 80): obramowania pól, 3,6:1 */
+  --accent: #2d54a0; /* oklch(0.46 0.13 262): przyciski, linki, fokus */
+  --on-accent: #fefdfa;
+  --accent-soft: #e2ecfd; /* oklch(0.94 0.025 262) */
+  /* Cynobrowy długopis (10%) */
+  --pen: #c43e24; /* oklch(0.555 0.175 33) */
   /* Zakreślacz: czeka na decyzję */
-  --highlight: #ffe270;
-  --on-highlight: #17192e;
-  /* Zielony długopis: dobrze, zgadza się */
-  --ok: #1d6b45;
-  --warn: #8a5a00;
-  --danger: #b3202a;
-  /* Tło: kratka i margines */
-  --grid-line: rgb(52 92 150 / 0.12);
-  --margin-line: rgb(200 30 44 / 0.42);
-  --glow-a: rgb(255 255 255 / 0.75);
-  --glow-b: rgb(255 214 140 / 0.22);
-  --shadow: 0 1px 0 rgb(23 25 46 / 0.05), 0 10px 28px -16px rgb(23 25 46 / 0.28);
-  --shadow-lift: 0 2px 0 rgb(23 25 46 / 0.06), 0 18px 36px -18px rgb(23 25 46 / 0.38);
+  --highlight: #f7d566; /* oklch(0.88 0.135 92) */
+  --on-highlight: #192334;
+  /* Znaczenia */
+  --ok: #017272; /* oklch(0.50 0.085 195) */
+  --ok-soft: #d8f5f5; /* oklch(0.95 0.03 195) */
+  --warn: #915c08; /* oklch(0.52 0.11 70) */
+  --danger: #b72533; /* oklch(0.51 0.18 22) */
+  /* Tło: kratka 5 mm w barwie atramentu, ledwo widoczna, i czerwony margines zeszytu */
+  --grid-line: rgb(94 115 143 / 0.075);
+  --margin-line: rgb(196 62 36 / 0.3);
+  --shadow: 0 1px 0 rgb(25 35 52 / 0.04), 0 8px 22px -16px rgb(25 35 52 / 0.22);
+  --shadow-lift: 0 2px 0 rgb(25 35 52 / 0.05), 0 18px 34px -18px rgb(25 35 52 / 0.32);
 }
 
-/* Ciemny: kiedy system tak chce, a nauczyciel nie wybrał inaczej (także bez JS). */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-ui-theme="light"]) {
-    color-scheme: dark;
-    --background: #14211b;
-    --card: #1b2b23;
-    --card-sunk: #172720;
-    --foreground: #ecefe6;
-    --muted: #a7b5aa;
-    --border: #2f463a;
-    --line-strong: #6f8a7b;
-    --accent: #9ec3ff;
-    --on-accent: #14211b;
-    --accent-soft: #22374a;
-    --pen: #ff8b80;
-    --pen-soft: #3a2a26;
-    --pencil: #a3ada4;
-    --highlight: #f2cf63;
-    --on-highlight: #14211b;
-    --ok: #8fd6a8;
-    --warn: #f2cf63;
-    --danger: #ff8b80;
-    --grid-line: rgb(236 239 230 / 0.05);
-    --margin-line: rgb(255 139 128 / 0.32);
-    --glow-a: rgb(236 239 230 / 0.07);
-    --glow-b: rgb(158 195 255 / 0.06);
-    --shadow: 0 1px 0 rgb(0 0 0 / 0.25), 0 12px 30px -18px rgb(0 0 0 / 0.7);
-    --shadow-lift: 0 2px 0 rgb(0 0 0 / 0.3), 0 20px 40px -18px rgb(0 0 0 / 0.8);
-  }
-}
 :root[data-ui-theme="dark"] {
   color-scheme: dark;
-  --background: #14211b;
-  --card: #1b2b23;
-  --card-sunk: #172720;
-  --foreground: #ecefe6;
-  --muted: #a7b5aa;
-  --border: #2f463a;
-  --line-strong: #6f8a7b;
-  --accent: #9ec3ff;
-  --on-accent: #14211b;
-  --accent-soft: #22374a;
-  --pen: #ff8b80;
-  --pen-soft: #3a2a26;
-  --pencil: #a3ada4;
-  --highlight: #f2cf63;
-  --on-highlight: #14211b;
-  --ok: #8fd6a8;
-  --warn: #f2cf63;
-  --danger: #ff8b80;
-  --grid-line: rgb(236 239 230 / 0.05);
-  --margin-line: rgb(255 139 128 / 0.32);
-  --glow-a: rgb(236 239 230 / 0.07);
-  --glow-b: rgb(158 195 255 / 0.06);
-  --shadow: 0 1px 0 rgb(0 0 0 / 0.25), 0 12px 30px -18px rgb(0 0 0 / 0.7);
-  --shadow-lift: 0 2px 0 rgb(0 0 0 / 0.3), 0 20px 40px -18px rgb(0 0 0 / 0.8);
+  /* Tablica: h 165° */
+  --background: #15271f; /* oklch(0.255 0.028 165) */
+  --card: #1f3129; /* oklch(0.295 0.028 165) */
+  --card-sunk: #1a2c24; /* oklch(0.275 0.028 165) */
+  /* Kreda */
+  --foreground: #ebece3; /* oklch(0.94 0.012 110) */
+  --muted: #b2beb4; /* oklch(0.79 0.02 150) */
+  --border: #364a41; /* oklch(0.39 0.03 165) */
+  --line-strong: #6d877b; /* oklch(0.60 0.035 165) */
+  --accent: #92c7f5; /* oklch(0.81 0.085 245): niebieska kreda */
+  --on-accent: #15271f;
+  --accent-soft: #263d51; /* oklch(0.35 0.045 245) */
+  --pen: #f5937a; /* oklch(0.76 0.125 35): cynobrowa kreda */
+  --highlight: #eed36e; /* oklch(0.87 0.125 95): żółta kreda */
+  --on-highlight: #15271f;
+  --ok: #8ed9c4; /* oklch(0.83 0.08 175) */
+  --ok-soft: #203f37; /* oklch(0.34 0.04 175) */
+  --warn: #eed36e;
+  --danger: #fa8785; /* oklch(0.75 0.14 22) */
+  --grid-line: rgb(235 236 227 / 0.04);
+  --margin-line: rgb(245 147 122 / 0.25);
+  --shadow: 0 1px 0 rgb(0 0 0 / 0.2), 0 10px 26px -18px rgb(0 0 0 / 0.6);
+  --shadow-lift: 0 2px 0 rgb(0 0 0 / 0.25), 0 18px 36px -18px rgb(0 0 0 / 0.7);
 }
 
 @theme inline {
@@ -118,7 +89,7 @@
   --color-accent-soft: var(--accent-soft);
   --color-line-strong: var(--line-strong);
   --color-pen: var(--pen);
-  --color-pencil: var(--pencil);
+  --color-ok-soft: var(--ok-soft);
   --color-highlight: var(--highlight);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
@@ -142,8 +113,10 @@
 
 /* ---------- Podstawa ---------- */
 
+/* Signika jest wąska, więc całość o stopień większa: tekst 17 px, małe napisy co najmniej ~13 px. */
 html {
   scrollbar-gutter: stable;
+  font-size: 106.25%;
 }
 
 body {
@@ -151,14 +124,12 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans);
   font-size: 1rem;
-  line-height: 1.55;
-  /* Kratka 5 mm, a pod nią miękkie światło z okna klasy. */
+  line-height: 1.6;
+  /* Kratka 5 mm: tylko faktura papieru, ledwo widoczna, żeby nie konkurowała z tekstem. */
   background-image:
-    radial-gradient(90rem 40rem at 12% -10%, var(--glow-a), transparent 60%),
-    radial-gradient(60rem 40rem at 100% 0%, var(--glow-b), transparent 65%),
     linear-gradient(var(--grid-line) 1px, transparent 1px),
     linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
-  background-size: auto, auto, 19px 19px, 19px 19px;
+  background-size: 19px 19px;
   background-attachment: fixed;
 }
 
@@ -184,7 +155,7 @@ h1 {
 }
 
 :focus-visible {
-  outline: 3px solid var(--pen);
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
 .input:focus-visible {
@@ -324,30 +295,24 @@ details > summary:hover {
 
   /* ---------- Karty propozycji ---------- */
 
-  /* Szkic AI: obramowanie ołówkiem (przerywane), etykieta „Propozycja AI”. Dopóki nauczyciel nie zdecyduje, to tylko szkic. */
+  /* Szkic AI: przerywana ramka i etykieta „Propozycja AI”. Dopóki nauczyciel nie zdecyduje, to tylko szkic. */
   .proposal {
     position: relative;
-    border: 1.5px dashed color-mix(in oklab, var(--pencil) 70%, transparent) !important;
-    background:
-      repeating-linear-gradient(-45deg, transparent 0 10px, color-mix(in oklab, var(--pencil) 4%, transparent) 10px 11px),
-      var(--card) !important;
+    border: 1.5px dashed color-mix(in oklab, var(--muted) 70%, transparent) !important;
   }
-  /* W klasówce, w prezentacji, w filmiku: zatwierdzone przez nauczyciela. Margines czerwonym długopisem jak w zeszycie. */
+  /* Przyjęte przez nauczyciela (w klasówce, prezentacji, filmiku): pasek po lewej w kolorze „dobrze”. */
   .kept {
     position: relative;
-    box-shadow:
-      inset 4px 0 0 var(--pen),
-      var(--shadow);
   }
 
   .badge-ai,
   .badge-wait,
   .badge-kept {
-    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[0.78rem] font-bold;
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[0.8rem] font-semibold;
   }
   .badge-ai {
-    color: var(--pencil);
-    border: 1px dashed var(--pencil);
+    color: var(--muted);
+    border: 1px dashed var(--muted);
   }
   .badge-wait {
     background: var(--highlight);
@@ -355,19 +320,22 @@ details > summary:hover {
   }
   .badge-kept {
     color: var(--ok);
-    border: 1px solid color-mix(in oklab, var(--ok) 55%, transparent);
+    background: var(--ok-soft);
+  }
+  .badge-kept::before {
+    content: "✓";
   }
 }
 
 /* ---------- Karty i powierzchnie ---------- */
 
-/* Wszystko, co wygląda jak karta (rounded-lg + bg-card), leży na kratce jak kartka: lekki cień. */
+/* Wszystko, co wygląda jak karta (rounded-lg + bg-card), leży na papierze jak kartka: lekki cień. Pasek „przyjęte” w .kept. */
 main .rounded-lg.bg-card {
   box-shadow: var(--shadow);
 }
 main .rounded-lg.bg-card.kept {
   box-shadow:
-    inset 4px 0 0 var(--pen),
+    inset 4px 0 0 var(--ok),
     var(--shadow);
 }
 
@@ -478,7 +446,7 @@ main .rounded-lg.bg-card.kept {
   @apply flex-1 truncate;
 }
 .guide-heading {
-  @apply px-3 pt-4 pb-1 text-[0.7rem] font-bold tracking-[0.14em] uppercase;
+  @apply px-3 pt-4 pb-1 text-sm font-semibold;
   color: var(--muted);
 }
 .guide-sep {
@@ -513,8 +481,7 @@ html[data-guide="mini"] .guide-label {
   max-width: 100%;
 }
 html[data-guide="mini"] .guide-heading,
-html[data-guide="mini"] .guide-sep,
-html[data-guide="mini"] .guide-extra {
+html[data-guide="mini"] .guide-sep {
   display: none;
 }
 html[data-guide="mini"] .guide-link .tally {
@@ -544,8 +511,7 @@ html[data-guide="mini"] .guide-link .tally {
     max-width: 100%;
   }
   html:not([data-guide="full"]) .guide-heading,
-  html:not([data-guide="full"]) .guide-sep,
-  html:not([data-guide="full"]) .guide-extra {
+  html:not([data-guide="full"]) .guide-sep {
     display: none;
   }
   html:not([data-guide="full"]) .guide-link .tally {
@@ -600,8 +566,7 @@ html[data-guide="mini"] .guide-link .tally {
     max-width: 100%;
   }
   html .guide-heading,
-  html .guide-sep,
-  html .guide-extra {
+  html .guide-sep {
     display: none;
   }
   html .guide-link .tally,

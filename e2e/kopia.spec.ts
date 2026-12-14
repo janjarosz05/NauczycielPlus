@@ -17,7 +17,7 @@ test("kopia zapasowa: zapis do pliku, utrata danych i wczytanie", async ({ page 
   const downloading = page.waitForEvent("download");
   await panel.getByRole("button", { name: "Zapisz kopię do pliku" }).click();
   const download = await downloading;
-  expect(download.suggestedFilename()).toMatch(/^nauczyciel-plus-kopia-\d{4}-\d{2}-\d{2}\.json$/);
+  expect(download.suggestedFilename()).toMatch(/^pogodzinach-kopia-\d{4}-\d{2}-\d{2}\.json$/);
   const file = testInfo.outputPath(download.suggestedFilename());
   await download.saveAs(file);
   expect(JSON.parse(await readFile(file, "utf8")).format).toBe("nauczyciel-plus-kopia");
@@ -49,5 +49,5 @@ test("kopia zapasowa: zły plik daje jasny komunikat", async ({ page }) => {
     mimeType: "application/json",
     buffer: Buffer.from('{"a":1}'),
   });
-  await expect(page.getByTestId("backup-panel").getByRole("alert")).toHaveText("To nie jest plik kopii Nauczyciel Plus.");
+  await expect(page.getByTestId("backup-panel").getByRole("alert")).toHaveText("To nie jest plik kopii PoGodzinach.");
 });

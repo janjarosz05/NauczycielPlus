@@ -29,10 +29,10 @@ interface VariantActions {
 }
 
 const HOW: Record<TaskVariant["how"], { label: string; cls: string }> = {
-  numbers: { label: "inne liczby, klucz policzony przez logikę", cls: "text-accent" },
-  options: { label: "inna kolejność odpowiedzi", cls: "text-accent" },
+  numbers: { label: "inne liczby, klucz policzony przez logikę", cls: "text-ok" },
+  options: { label: "inna kolejność odpowiedzi", cls: "text-ok" },
   same: { label: "to samo zadanie co w grupie A", cls: "text-amber-700" },
-  own: { label: "Twoja wersja", cls: "text-accent" },
+  own: { label: "Twoja wersja", cls: "text-ok" },
 };
 
 /** Wersja zadania dla grupy B: co zrobiła logika, z możliwością innego losowania i własnej wersji. */

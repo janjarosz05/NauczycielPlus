@@ -54,7 +54,7 @@ function ExamSheet({ m }: { m: Material }) {
         style={{ background: "#fffdf6", color: "#17192e", transform: "rotate(-2.5deg)", boxShadow: "0 8px 18px -8px rgb(23 25 46 / .45)" }}
       >
         <Title text={m.title} className="truncate font-display text-[0.8rem] leading-tight font-bold" />
-        <div className="mt-[3%] h-[3px] w-[45%] rounded" style={{ background: "#c81e2c" }} />
+        <div className="mt-[3%] h-[3px] w-[45%] rounded" style={{ background: "#c43e24" }} />
         <div className="mt-[6%] space-y-[6%]">
           {Array.from({ length: lines }, (_, i) => (
             <div key={i} className="flex items-center gap-[5%]" style={{ opacity: i < m.lines ? 1 : 0.35 }}>

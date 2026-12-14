@@ -30,8 +30,8 @@ export function MaterialsPage({
       <div className="stagger space-y-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-3xl">
-            <p className="flex items-center gap-2 text-sm font-bold tracking-[0.14em] text-muted uppercase">
-              <Icon className="h-5 w-5 text-pen" />
+            <p className="flex items-center gap-2 font-semibold text-muted">
+              <Icon className="h-5 w-5" />
               Twoje materiały
             </p>
             <h1 className="mt-1 text-[clamp(2rem,4vw,3rem)] leading-tight">{KIND_LABELS[kind].many}</h1>

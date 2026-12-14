@@ -200,7 +200,7 @@ export default function ProfilPage() {
 
         <div className="flex items-center gap-3">
           <button type="submit" className="btn-primary" disabled={!form || gradeErrors.length > 0}>Zapisz profil</button>
-          {message && <span className="text-sm text-accent">{message}</span>}
+          {message && <span className="text-sm text-ok">{message}</span>}
         </div>
       </form>
       <AiAccessPanel />

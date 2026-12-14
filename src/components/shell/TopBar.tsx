@@ -26,7 +26,7 @@ export function TopBar() {
         >
           <IconMenu className="h-6 w-6" />
         </button>
-        <Link href="/" className="flex items-center gap-1 rounded-lg px-2 py-1" aria-label="Nauczyciel Plus, strona startowa">
+        <Link href="/" className="flex min-w-0 items-center gap-1 rounded-lg px-1 py-1 sm:px-2" aria-label="PoGodzinach, strona startowa">
           <Wordmark />
         </Link>
         <div className="flex-1" />
@@ -38,15 +38,21 @@ export function TopBar() {
   );
 }
 
-/** „Nauczyciel” krojem Brygada i plus postawiony czerwonym długopisem. */
+/**
+ * Znak: zegar narysowany długopisem, wskazówki na 16:00, czyli praca „po godzinach”,
+ * i nazwa krojem Brygada („Po” lżej, „Godzinach” grubo, bez dodatkowego koloru).
+ */
 function Wordmark() {
   return (
-    <span className="flex items-center gap-0.5" aria-hidden>
-      <span className="font-display text-[1.35rem] leading-none font-bold tracking-tight">Nauczyciel</span>
-      <svg viewBox="0 0 24 24" className="pen-stroke -mt-2 h-6 w-6 text-pen" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
-        <path d="M12.5 4.5c-.3 5-.2 10 .4 15" style={{ ["--len" as string]: 20 }} />
-        <path d="M4.5 12.2c5-.6 10-.7 15-.2" style={{ ["--len" as string]: 20 }} />
+    <span className="flex items-center gap-2" aria-hidden>
+      <svg viewBox="0 0 28 28" className="pen-stroke h-7 w-7 text-pen" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round">
+        <path d="M14 3.2c6.2-.1 10.9 4.8 10.8 10.9-.1 6-4.9 10.7-10.9 10.6C7.9 24.6 3.2 19.8 3.3 13.8 3.4 8 8 3.3 14 3.2" style={{ ["--len" as string]: 70 }} />
+        <path d="M14 14.2V7.6M14 14.2l5.4 3.1" style={{ ["--len" as string]: 14 }} />
       </svg>
+      <span className="font-display text-[1.25rem] leading-none tracking-tight sm:text-[1.4rem]">
+        <span className="font-medium">Po</span>
+        <span className="font-bold">Godzinach</span>
+      </span>
     </span>
   );
 }
@@ -77,11 +83,11 @@ function CreateMenu() {
   };
 
   return (
-    <div ref={box} className="relative">
+    <div ref={box} className="relative shrink-0">
       <button
         ref={button}
         type="button"
-        className="btn h-10"
+        className="btn h-10 max-sm:w-10 max-sm:px-0"
         aria-expanded={open}
         aria-haspopup="true"
         onClick={() => setOpen((o) => !o)}
@@ -92,7 +98,7 @@ function CreateMenu() {
       </button>
       {open && (
         <div className="absolute top-12 right-0 z-50 w-72 rounded-2xl border border-border bg-card p-2 shadow-[var(--shadow-lift)]">
-          <p className="px-3 pt-1 pb-2 text-xs font-bold tracking-[0.14em] text-muted uppercase">Utwórz nową</p>
+          <p className="px-3 pt-1 pb-2 text-sm font-semibold text-muted">Utwórz nowy materiał</p>
           <ul>
             {CREATE.map(({ kind, label, hint, Icon }) => (
               <li key={kind}>
@@ -147,7 +153,7 @@ function ThemeMenu() {
   const Icon = hydrated ? current.Icon : IconDevice;
 
   return (
-    <div ref={box} className="relative">
+    <div ref={box} className="relative shrink-0">
       <button
         ref={button}
         type="button"
@@ -161,7 +167,7 @@ function ThemeMenu() {
       </button>
       {open && (
         <div className="absolute top-12 right-0 z-50 w-80 rounded-2xl border border-border bg-card p-2 shadow-[var(--shadow-lift)]">
-          <p className="px-3 pt-1 pb-2 text-xs font-bold tracking-[0.14em] text-muted uppercase">Wygląd aplikacji</p>
+          <p className="px-3 pt-1 pb-2 text-sm font-semibold text-muted">Wygląd aplikacji</p>
           <ul role="radiogroup" aria-label="Wygląd aplikacji">
             {THEMES.map((t) => (
               <li key={t.value}>
@@ -180,7 +186,7 @@ function ThemeMenu() {
                     <span className="block font-semibold">{t.label}</span>
                     <span className="block text-sm text-muted">{t.hint}</span>
                   </span>
-                  {theme === t.value && <span className="mt-1 text-pen" aria-hidden>✓</span>}
+                  {theme === t.value && <span className="mt-1 text-accent" aria-hidden>✓</span>}
                 </button>
               </li>
             ))}
@@ -205,8 +211,8 @@ function Avatar() {
   return (
     <Link
       href="/profil"
-      className="ml-1 flex h-9 w-9 items-center justify-center rounded-full font-display text-lg font-bold"
-      style={{ background: "var(--pen)", color: "var(--background)" }}
+      className="ml-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-display text-lg font-bold"
+      style={{ background: "var(--foreground)", color: "var(--background)" }}
       aria-label={profile.name && hydrated ? `Twój profil: ${profile.name}` : "Twój profil"}
     >
       {letter || <span aria-hidden>?</span>}

@@ -168,7 +168,7 @@ function Stepper({ stage }: { stage: Presentation["stage"] }) {
               s.current
                 ? "rounded-full bg-accent px-3 py-1 font-medium text-background"
                 : s.done
-                  ? "rounded-full border border-accent px-3 py-1 text-accent"
+                  ? "rounded-full border border-ok px-3 py-1 text-ok"
                   : "rounded-full border border-border px-3 py-1 text-muted"
             }
           >

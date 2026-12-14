@@ -9,7 +9,7 @@ test("menu „Utwórz”, materiał na stronie startowej i usuwanie z menu ⋮",
   await page.getByRole("button", { name: /^Klasówka/ }).click();
   await page.waitForURL(/\/klasowki\/.+/);
 
-  await page.getByRole("link", { name: "Nauczyciel Plus, strona startowa" }).click();
+  await page.getByRole("link", { name: "PoGodzinach, strona startowa" }).click();
   await page.waitForURL((url) => url.pathname === "/");
   const grid = page.getByTestId("material-grid");
   await expect(grid.getByRole("link", { name: "Nowa klasówka" })).toBeVisible();

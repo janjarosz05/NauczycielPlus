@@ -47,14 +47,6 @@ export function Guide({ active }: { active?: string }) {
         <li className="guide-sep" aria-hidden />
         {link("/profil", "Mój profil", IconProfile)}
       </ul>
-      <div className="guide-extra mx-2 mt-6 rounded-xl border border-dashed border-border p-3 text-sm text-muted">
-        <p className="font-display text-base font-bold text-foreground">
-          AI proponuje.
-          <br />
-          <span className="text-pen">Ty decydujesz.</span>
-        </p>
-        <p className="mt-1">Nic nie trafia do materiałów bez Twojej decyzji.</p>
-      </div>
     </nav>
   );
 }
