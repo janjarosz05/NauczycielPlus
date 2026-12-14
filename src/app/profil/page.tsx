@@ -2,12 +2,15 @@
 
 import { useState } from "react";
 import { AiAccessPanel } from "@/components/AiAccessPanel";
+import { Fold } from "@/components/Fold";
 import { BackupPanel } from "@/components/BackupPanel";
 import { OwnThemes } from "@/components/looks/OwnThemes";
 import { SheetStylePicker } from "@/components/looks/SheetStylePicker";
 import { ThemePicker } from "@/components/looks/ThemePicker";
 import { NumberField } from "@/components/NumberField";
 import { DEFAULT_GRADE_SCALE, MAX_GRADES, scaleProblems, type GradeStep } from "@/lib/exams/grades";
+import { sheetStyleOf } from "@/lib/export/sheetStyle";
+import { plural } from "@/lib/pl";
 import { usePresentations } from "@/lib/presentations/store";
 import { profileOwnThemes, useProfile } from "@/lib/profile";
 import { DEFAULT_THEME_ID, themeOf, type OwnTheme } from "@/lib/themes";
@@ -16,16 +19,21 @@ import { useVideos } from "@/lib/videos/store";
 
 export default function ProfilPage() {
   const [saved, save] = useProfile();
+  /** Niezapisany szkic: tylko wtedy, gdy skala ocen ma błąd. Poza tym każda zmiana zapisuje się od razu. */
   const [form, setForm] = useState<TeacherProfile | null>(null);
-  const [message, setMessage] = useState("");
   const presentations = usePresentations();
   const videos = useVideos();
   const p = form ?? saved;
   const own = profileOwnThemes(p);
 
   const update = (patch: Partial<TeacherProfile>) => {
-    setForm({ ...p, ...patch });
-    setMessage("");
+    const next = { ...p, ...patch };
+    if (scaleProblems(next.gradeScale).length > 0) {
+      setForm(next);
+      return;
+    }
+    save(next);
+    setForm(null);
   };
 
   const toggleType = (t: TaskType) =>
@@ -45,8 +53,8 @@ export default function ProfilPage() {
   const usage = (id: string) => presentations.filter((x) => x.theme === id).length + videos.filter((x) => x.theme === id).length;
 
   /**
-   * Własne motywy zapisują się od razu (nie czekają na „Zapisz profil”), bo materiały mogą już ich używać.
-   * Niezapisane zmiany w reszcie profilu zostają tym, czym były: szkicem.
+   * Własne motywy zapisują się od razu, nawet gdy reszta profilu czeka na poprawkę skali ocen,
+   * bo materiały mogą już ich używać. Szkic reszty profilu zostaje szkicem.
    */
   const storeOwnThemes = (ownThemes: OwnTheme[], removed?: string) => {
     const apply = (x: TeacherProfile): TeacherProfile => ({
@@ -59,26 +67,21 @@ export default function ProfilPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-8">
-      <form
-        className="space-y-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save(p);
-          setForm(null);
-          setMessage("Zapisano. Profil jest przechowywany tylko w tej przeglądarce.");
-        }}
-      >
+    <div className="mx-auto max-w-3xl space-y-6">
+      <div>
         <h1 className="text-2xl font-semibold">Mój profil</h1>
-        <p className="text-sm text-muted">
-          To są Twoje ustawienia. AI bierze je pod uwagę przy każdej propozycji, ale ich nie zmienia.
+        <p className="text-sm text-muted" role="status" data-testid="profile-saved">
+          {form
+            ? "Zmiany czekają na poprawkę skali ocen. Zapiszą się, gdy skala będzie poprawna."
+            : "AI bierze te ustawienia pod uwagę przy każdej propozycji. Zmiany zapisują się same, tylko w tej przeglądarce."}
         </p>
+      </div>
 
+      <section className="space-y-4 rounded-lg border border-border bg-card p-4" aria-label="O Tobie">
         <label className="block space-y-1">
           <span className="text-sm font-medium">Jak się do Ciebie zwracać?</span>
           <input className="input" value={p.name} onChange={(e) => update({ name: e.target.value })} placeholder="np. Pani Anna" />
         </label>
-
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block space-y-1">
             <span className="text-sm font-medium">Przedmiot</span>
@@ -89,7 +92,13 @@ export default function ProfilPage() {
             <input className="input" value={p.level} onChange={(e) => update({ level: e.target.value })} placeholder="np. 7 klasa SP, 2 LO rozszerzenie" />
           </label>
         </div>
+      </section>
 
+      <Fold
+        title="Jak AI ma pisać"
+        hint={`${STYLE_LABELS[p.style]} · ${p.taskTypes.map((t) => TASK_TYPE_LABELS[t].replace(/ \(.*\)$/, "").toLowerCase()).join(", ") || "brak typów zadań"}`}
+        testId="profile-ai-style"
+      >
         <label className="block space-y-1">
           <span className="text-sm font-medium">Styl języka</span>
           <select className="input" value={p.style} onChange={(e) => update({ style: e.target.value as Style })}>
@@ -111,8 +120,25 @@ export default function ProfilPage() {
           </div>
         </fieldset>
 
+        <label className="block space-y-1">
+          <span className="text-sm font-medium">Wskazówki dla AI</span>
+          <textarea
+            className="input min-h-24"
+            value={p.notes}
+            onChange={(e) => update({ notes: e.target.value })}
+            placeholder="np. unikaj pytań podchwytliwych, używaj przykładów z życia uczniów"
+          />
+        </label>
+      </Fold>
+
+      <Fold
+        title="Skala ocen"
+        hint={gradeErrors.length > 0 ? "do poprawki" : `${scale.length} ${plural(scale.length, "ocena", "oceny", "ocen")}, w kluczu odpowiedzi`}
+        open={gradeErrors.length > 0}
+        testId="profile-grades"
+      >
         <fieldset className="space-y-2" data-testid="grade-scale">
-          <legend className="text-sm font-medium">Skala ocen</legend>
+          <legend className="sr-only">Skala ocen</legend>
           <p className="text-sm text-muted">
             Progi procentowe do klucza odpowiedzi. Te na start to tylko przykład: wpisz progi ze statutu swojej szkoły
             albo własne oceny (np. „zal.” i „nzal.”). Aplikacja przeliczy je na punkty każdej klasówki.
@@ -166,43 +192,28 @@ export default function ProfilPage() {
             </button>
           </div>
         </fieldset>
+      </Fold>
 
-        <section className="space-y-4 rounded-lg border border-border bg-card p-4" aria-labelledby="looks-heading" data-testid="looks">
-          <div>
-            <h2 id="looks-heading" className="text-sm font-medium">
-              Wygląd materiałów
-            </h2>
-            <p className="text-sm text-muted">
-              Tak będą wyglądać nowe materiały. Przy każdej prezentacji, filmiku i klasówce możesz wybrać inny wygląd,
-              a ten wybór zostaje tylko przy niej.
-            </p>
-          </div>
-          <ThemePicker label="Motyw prezentacji i filmików" value={p.theme} own={own} onChange={(theme) => update({ theme })} />
-          <OwnThemes
-            themes={p.ownThemes}
-            startFrom={themeOf(p.theme, own)}
-            defaultId={p.theme}
-            usage={usage}
-            onStore={storeOwnThemes}
-          />
-          <SheetStylePicker label="Styl wydruku klasówek" value={p.sheetStyle} onChange={(sheetStyle) => update({ sheetStyle })} />
-        </section>
+      <Fold
+        title="Wygląd materiałów"
+        hint={`motyw ${themeOf(p.theme, own).name} · wydruk ${sheetStyleOf(p.sheetStyle).name.toLowerCase()}`}
+        testId="looks"
+      >
+        <p className="text-sm text-muted">
+          Tak będą wyglądać nowe materiały. Przy każdej prezentacji, filmiku i klasówce możesz wybrać inny wygląd,
+          a ten wybór zostaje tylko przy niej.
+        </p>
+        <ThemePicker label="Motyw prezentacji i filmików" value={p.theme} own={own} onChange={(theme) => update({ theme })} />
+        <OwnThemes
+          themes={p.ownThemes}
+          startFrom={themeOf(p.theme, own)}
+          defaultId={p.theme}
+          usage={usage}
+          onStore={storeOwnThemes}
+        />
+        <SheetStylePicker label="Styl wydruku klasówek" value={p.sheetStyle} onChange={(sheetStyle) => update({ sheetStyle })} />
+      </Fold>
 
-        <label className="block space-y-1">
-          <span className="text-sm font-medium">Wskazówki dla AI</span>
-          <textarea
-            className="input min-h-24"
-            value={p.notes}
-            onChange={(e) => update({ notes: e.target.value })}
-            placeholder="np. unikaj pytań podchwytliwych, używaj przykładów z życia uczniów"
-          />
-        </label>
-
-        <div className="flex items-center gap-3">
-          <button type="submit" className="btn-primary" disabled={!form || gradeErrors.length > 0}>Zapisz profil</button>
-          {message && <span className="text-sm text-ok">{message}</span>}
-        </div>
-      </form>
       <AiAccessPanel />
       <BackupPanel />
     </div>

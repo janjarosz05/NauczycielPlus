@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AiError } from "@/components/AiError";
+import { Fold } from "@/components/Fold";
 import { NumberField } from "@/components/NumberField";
 import { SheetStylePicker } from "@/components/looks/SheetStylePicker";
 import { ExamItemCard } from "@/components/tasks/ExamItemCard";
@@ -47,6 +48,8 @@ function Editor({ exam, profile }: { exam: Exam; profile: TeacherProfile }) {
   const pending = ops.pendingItems(exam);
   const rejected = ops.rejectedItems(exam);
   const s = ops.summary(exam);
+  const inboxRef = useRef<HTMLDivElement>(null);
+  const gen = useGenerator(exam, profile, up, inboxRef);
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -54,17 +57,24 @@ function Editor({ exam, profile }: { exam: Exam; profile: TeacherProfile }) {
         ← Wszystkie klasówki
       </Link>
 
-      <SheetSettings exam={exam} up={up} />
+      <ExamTop exam={exam} up={up} gen={gen} />
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        <section className="space-y-4" aria-labelledby="ai-heading">
-          <div>
-            <h2 id="ai-heading" className="text-lg font-semibold">
+        <section className="space-y-4" aria-labelledby="proposals-heading">
+          <div ref={inboxRef} className="scroll-mt-20">
+            <h2 id="proposals-heading" className="text-lg font-semibold" tabIndex={-1}>
               Propozycje AI
             </h2>
             <p className="text-sm text-muted">AI proponuje. Nic nie trafia do klasówki bez Twojej decyzji.</p>
           </div>
-          <Generator exam={exam} profile={profile} up={up} />
+          {gen.busy && <Waiting count={gen.count} seconds={gen.seconds} />}
+          {!gen.busy && pending.length === 0 && (
+            <div className="rounded-lg border border-dashed border-border p-4 text-sm text-muted" data-testid="inbox-empty">
+              {exam.items.some((p) => !ops.isOwn(p))
+                ? "Wszystkie propozycje mają już Twoją decyzję. Możesz poprosić o kolejne u góry."
+                : "Tu pojawią się propozycje AI. Wpisz temat u góry i kliknij „Poproś AI o propozycje”."}
+            </div>
+          )}
           <Inbox exam={exam} profile={profile} up={up} pending={pending} />
           {rejected.length > 0 && (
             <details className="text-sm">
@@ -122,7 +132,6 @@ function Editor({ exam, profile }: { exam: Exam; profile: TeacherProfile }) {
             />
           ))}
           <AddOwnTask profile={profile} onAdd={(d) => up((e) => ops.append(e, [ops.newOwnTask(newId(), d)]))} />
-          <GroupPanel exam={exam} up={up} />
           <ExportPanel exam={exam} profile={profile} up={up} />
         </section>
       </div>
@@ -142,12 +151,11 @@ function GroupPanel({ exam, up }: { exam: Exam; up: Up }) {
 
   if (!exam.groupB) {
     return (
-      <div className="space-y-2 rounded-lg border border-border bg-card p-4 text-sm" data-testid="group-panel">
+      <div className="space-y-2 text-sm" data-testid="group-panel">
         <h3 className="font-medium">Grupy A i B</h3>
         <p className="text-muted">
-          Grupę B przygotowuje logika, nie AI. Tam, gdzie umie sama policzyć klucz (rachunek, równanie, procent),
-          zmienia liczby. W zadaniach zamkniętych przestawia odpowiedzi. Pozostałe zadania zostają takie same
-          i możesz wpisać ich własną wersję.
+          Grupa B dostaje inne liczby tam, gdzie logika sama policzy klucz, i inną kolejność odpowiedzi w zadaniach
+          zamkniętych.
         </p>
         <button className="btn-primary" disabled={kept === 0} onClick={() => up(ops.createGroupB)}>
           Utwórz grupę B
@@ -164,7 +172,7 @@ function GroupPanel({ exam, up }: { exam: Exam; up: Up }) {
     b.same > 0 && `bez zmian: ${b.same}`,
   ].filter(Boolean);
   return (
-    <div className="space-y-2 rounded-lg border border-accent bg-card p-4 text-sm" data-testid="group-panel">
+    <div className="space-y-2 text-sm" data-testid="group-panel">
       <h3 className="font-medium">Grupy A i B</h3>
       <p data-testid="group-b-summary">
         {parts.length ? `Grupa B: ${parts.join(" · ")}.` : "Grupa B jest pusta: dodaj zadania do klasówki."}
@@ -206,62 +214,44 @@ function GroupPanel({ exam, up }: { exam: Exam; up: Up }) {
   );
 }
 
-function SheetSettings({ exam, up }: { exam: Exam; up: Up }) {
-  const field = (key: "subject" | "level") => (e: React.ChangeEvent<HTMLInputElement>) =>
-    up((x) => ({ ...x, [key]: e.target.value }));
-  return (
-    <section className="space-y-3 rounded-lg border border-border bg-card p-4" aria-label="Ustawienia arkusza">
-      <input
-        className="w-full bg-transparent font-display text-2xl font-bold outline-none sm:text-[1.75rem]"
-        aria-label="Tytuł klasówki"
-        placeholder="Tytuł klasówki"
-        value={exam.title}
-        onChange={(e) => up((x) => ({ ...x, title: e.target.value }))}
-      />
-      <div className="grid gap-3 sm:grid-cols-[1fr_1fr_8rem]">
-        <label className="block text-sm">
-          Przedmiot
-          <input className="input" value={exam.subject} onChange={field("subject")} />
-        </label>
-        <label className="block text-sm">
-          Klasa / poziom
-          <input className="input" value={exam.level} onChange={field("level")} />
-        </label>
-        <label className="block text-sm">
-          Czas (min)
-          <NumberField
-            min={0}
-            allowEmpty
-            className="input"
-            value={exam.durationMin}
-            onChange={(n) => up((x) => ({ ...x, durationMin: n }))}
-          />
-        </label>
-      </div>
-      <label className="block text-sm">
-        Polecenie dla uczniów (drukowane pod tytułem)
-        <textarea
-          className="input min-h-16"
-          placeholder="np. Pisz czytelnie. W zadaniach zamkniętych zaznacz jedną odpowiedź."
-          value={exam.instructions}
-          onChange={(e) => up((x) => ({ ...x, instructions: e.target.value }))}
-        />
-      </label>
-    </section>
-  );
-}
+type Gen = ReturnType<typeof useGenerator>;
 
-function Generator({ exam, profile, up }: { exam: Exam; profile: TeacherProfile; up: Up }) {
+/**
+ * Prośba do AI o zadania. Stan jest tu, a nie w formularzu, bo widać go w dwóch miejscach:
+ * przycisk u góry i postęp w kolumnie propozycji.
+ */
+function useGenerator(exam: Exam, profile: TeacherProfile, up: Up, inboxRef: React.RefObject<HTMLDivElement | null>) {
   const [count, setCount] = useState(5);
   const [types, setTypes] = useState<TaskType[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [seconds, setSeconds] = useState(0);
   const activeTypes = types ?? profile.taskTypes;
   const hasItems = exam.items.some((p) => !ops.isOwn(p));
 
+  useEffect(() => {
+    if (!busy) return;
+    const started = Date.now();
+    const timer = window.setInterval(() => setSeconds(Math.round((Date.now() - started) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, [busy]);
+
+  /** Przewija do propozycji, gdy nie są widoczne: nauczyciel ma od razu zobaczyć, że coś się dzieje. */
+  function showInbox() {
+    const el = inboxRef.current;
+    if (!el) return;
+    const box = el.getBoundingClientRect();
+    if (box.top >= 0 && box.top < window.innerHeight * 0.6) return;
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+  }
+
   async function generate() {
     setError("");
+    setSeconds(0);
     setBusy(true);
+    requestAnimationFrame(showInbox);
+    const topic = exam.topic.trim();
     try {
       const drafts = await getProvider().proposeTasks({
         topic: exam.topic,
@@ -270,7 +260,15 @@ function Generator({ exam, profile, up }: { exam: Exam; profile: TeacherProfile;
         profile,
         existing: ops.keptItems(exam).map((p) => p.draft),
       });
-      up((e) => ops.append(e, drafts.map((d) => ops.newProposal(newId(), d))));
+      up((e) => ({
+        ...ops.append(e, drafts.map((d) => ops.newProposal(newId(), d))),
+        // Klasówka bez własnego tytułu dostaje temat: na wydruku i na liście lepiej niż „Nowa klasówka”.
+        title: isDefaultTitle(e.title) && topic ? capitalize(topic) : e.title,
+      }));
+      requestAnimationFrame(() => {
+        showInbox();
+        document.getElementById("proposals-heading")?.focus({ preventScroll: true });
+      });
     } catch (err) {
       setError(aiErrorMessage(err));
     } finally {
@@ -278,56 +276,129 @@ function Generator({ exam, profile, up }: { exam: Exam; profile: TeacherProfile;
     }
   }
 
+  return { count, setCount, activeTypes, setTypes, busy, error, seconds, hasItems, generate };
+}
+
+const isDefaultTitle = (title: string) => !title.trim() || title.trim() === "Nowa klasówka";
+const capitalize = (t: string) => t.charAt(0).toLocaleUpperCase("pl") + t.slice(1);
+
+/**
+ * Góra klasówki: tytuł, temat i jeden przycisk do AI. To wystarcza na start. Przedmiot i klasa
+ * przychodzą z profilu, więc razem z resztą rzadszych ustawień czekają pod „Więcej ustawień”.
+ */
+function ExamTop({ exam, up, gen }: { exam: Exam; up: Up; gen: Gen }) {
+  const field = (key: "subject" | "level") => (e: React.ChangeEvent<HTMLInputElement>) =>
+    up((x) => ({ ...x, [key]: e.target.value }));
+  const typeNames = gen.activeTypes.map((t) => TASK_TYPE_LABELS[t].replace(/ \(.*\)$/, "").toLowerCase());
+  const hint = [exam.subject, exam.level, typeNames.join(", ") || "brak typów zadań", exam.durationMin ? `${exam.durationMin} min` : ""]
+    .filter(Boolean)
+    .join(" · ");
   return (
-    <form
-      className="space-y-3 rounded-lg border border-border bg-card p-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        generate();
-      }}
-    >
-      <label className="block text-sm">
-        Temat
-        <input
-          className="input"
-          required
-          placeholder="np. fotosynteza"
-          value={exam.topic}
-          onChange={(e) => up((x) => ({ ...x, topic: e.target.value }))}
-        />
-      </label>
-      <label className="block text-sm">
-        Ile propozycji?
-        <NumberField
-          min={1}
-          max={20}
-          className="input max-w-24"
-          value={count}
-          onChange={(n) => setCount(n ?? count)}
-        />
-      </label>
-      <fieldset className="space-y-1">
-        <legend className="text-sm">Typy zadań (domyślnie z Twojego profilu)</legend>
-        <div className="flex flex-wrap gap-2">
-          {(Object.keys(TASK_TYPE_LABELS) as TaskType[]).map((t) => (
-            <label key={t} className="flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-sm">
-              <input
-                type="checkbox"
-                checked={activeTypes.includes(t)}
-                onChange={() =>
-                  setTypes(activeTypes.includes(t) ? activeTypes.filter((x) => x !== t) : [...activeTypes, t])
-                }
-              />
-              {TASK_TYPE_LABELS[t]}
-            </label>
-          ))}
+    <section className="space-y-4 rounded-lg border border-border bg-card p-4" aria-label="Ustawienia klasówki">
+      <input
+        className="w-full bg-transparent font-display text-2xl font-bold outline-none sm:text-[1.75rem]"
+        aria-label="Tytuł klasówki"
+        placeholder="Tytuł klasówki"
+        value={exam.title}
+        onChange={(e) => up((x) => ({ ...x, title: e.target.value }))}
+      />
+      <form
+        className="flex flex-wrap items-end gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void gen.generate();
+        }}
+      >
+        <label className="block min-w-[min(100%,18rem)] flex-1 text-sm font-medium">
+          Temat
+          <input
+            className="input mt-1"
+            required
+            placeholder="np. ułamki zwykłe"
+            value={exam.topic}
+            onChange={(e) => up((x) => ({ ...x, topic: e.target.value }))}
+          />
+        </label>
+        <label className="block w-28 text-sm font-medium">
+          Ile propozycji?
+          <NumberField min={1} max={20} className="input mt-1" value={gen.count} onChange={(n) => gen.setCount(n ?? gen.count)} />
+        </label>
+        <button className="btn-primary min-h-10" disabled={gen.busy || !exam.topic.trim() || gen.activeTypes.length === 0}>
+          {gen.busy ? "AI przygotowuje propozycje…" : gen.hasItems ? "Poproś o kolejne propozycje" : "Poproś AI o propozycje"}
+        </button>
+      </form>
+      {gen.activeTypes.length === 0 && (
+        <p className="text-sm text-amber-700">Zaznacz co najmniej jeden typ zadań w „Więcej ustawień”.</p>
+      )}
+      {gen.error && <AiError message={gen.error} onRetry={gen.generate} disabled={gen.busy} />}
+      <Fold title="Więcej ustawień" hint={hint} testId="exam-more">
+        <div className="grid gap-3 sm:grid-cols-[1fr_1fr_8rem]">
+          <label className="block text-sm">
+            Przedmiot
+            <input className="input" value={exam.subject} onChange={field("subject")} />
+          </label>
+          <label className="block text-sm">
+            Klasa / poziom
+            <input className="input" value={exam.level} onChange={field("level")} />
+          </label>
+          <label className="block text-sm">
+            Czas (min)
+            <NumberField
+              min={0}
+              allowEmpty
+              className="input"
+              value={exam.durationMin}
+              onChange={(n) => up((x) => ({ ...x, durationMin: n }))}
+            />
+          </label>
         </div>
-      </fieldset>
-      <button className="btn-primary" disabled={busy || !exam.topic.trim() || activeTypes.length === 0}>
-        {busy ? "AI przygotowuje propozycje…" : hasItems ? "Poproś o kolejne propozycje" : "Poproś AI o propozycje"}
-      </button>
-      {error && <AiError message={error} onRetry={generate} disabled={busy} />}
-    </form>
+        <label className="block text-sm">
+          Polecenie dla uczniów (drukowane pod tytułem)
+          <textarea
+            className="input min-h-16"
+            placeholder="np. Pisz czytelnie. W zadaniach zamkniętych zaznacz jedną odpowiedź."
+            value={exam.instructions}
+            onChange={(e) => up((x) => ({ ...x, instructions: e.target.value }))}
+          />
+        </label>
+        <fieldset className="space-y-1">
+          <legend className="text-sm">Typy zadań (domyślnie z Twojego profilu)</legend>
+          <div className="flex flex-wrap gap-2">
+            {(Object.keys(TASK_TYPE_LABELS) as TaskType[]).map((t) => (
+              <label key={t} className="flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1 text-sm">
+                <input
+                  type="checkbox"
+                  checked={gen.activeTypes.includes(t)}
+                  onChange={() =>
+                    gen.setTypes(gen.activeTypes.includes(t) ? gen.activeTypes.filter((x) => x !== t) : [...gen.activeTypes, t])
+                  }
+                />
+                {TASK_TYPE_LABELS[t]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </Fold>
+    </section>
+  );
+}
+
+/** Miejsce na propozycje, zanim przyjdą: widać, że AI pracuje i od ilu sekund. */
+function Waiting({ count, seconds }: { count: number; seconds: number }) {
+  return (
+    <div className="space-y-3 rounded-lg border border-dashed border-line-strong bg-card p-4" data-testid="ai-waiting">
+      <p role="status" className="text-sm font-medium">
+        AI układa {count} {plural(count, "propozycję", "propozycje", "propozycji")}…{" "}
+        <span className="font-normal text-muted tabular-nums">{seconds} s</span>
+      </p>
+      {Array.from({ length: Math.min(count, 3) }, (_, i) => (
+        <div key={i} className="space-y-2 rounded-md border border-border p-3" aria-hidden>
+          <span className="skeleton-line w-1/3" />
+          <span className="skeleton-line w-11/12" />
+          <span className="skeleton-line w-3/4" />
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -366,9 +437,11 @@ function Inbox({ exam, profile, up, pending }: { exam: Exam; profile: TeacherPro
 
   return (
     <div className="space-y-3">
-      <p className="text-sm font-medium" data-testid="inbox-summary">
-        Czeka na Twoją decyzję: {pending.length}
-      </p>
+      {pending.length > 0 && (
+        <p className="text-sm font-medium" data-testid="inbox-summary">
+          Czeka na Twoją decyzję: {pending.length}
+        </p>
+      )}
       {pending.map((p) => (
         <InboxCard
           key={p.id}
@@ -444,95 +517,108 @@ function ExportPanel({ exam, profile, up }: { exam: Exam; profile: TeacherProfil
     }
   }
 
-  const button = (group: Group | undefined, variant: SheetVariant, format: ExportFormat) => {
-    const name = format === "pdf" ? "PDF" : "Word (DOCX)";
-    const what = variant === "klucz" ? "klucz odpowiedzi" : "arkusz dla ucznia";
+  const button = (group: Group | undefined, variant: SheetVariant, format: ExportFormat, primary: boolean) => {
+    const what = variant === "klucz" ? "Klucz odpowiedzi" : "Arkusz dla ucznia";
+    const label = format === "pdf" ? `${what} (PDF)` : primary ? `${what} (Word)` : variant === "klucz" ? "klucz" : "arkusz";
+    const full = `${what} (${format === "pdf" ? "PDF" : "Word"})`;
     return (
       <button
-        className="btn"
-        // W klasówce z grupami same „PDF” i „Word” nie mówią, o który plik chodzi.
-        aria-label={group ? `Grupa ${group}, ${what}, ${name}` : undefined}
+        className={primary ? "btn-primary" : "btn"}
+        // W klasówce z grupami sam „Arkusz dla ucznia” nie mówi, o którą grupę chodzi.
+        aria-label={group ? `Grupa ${group}, ${full.charAt(0).toLowerCase()}${full.slice(1)}` : label === full ? undefined : full}
         disabled={s.kept === 0 || running !== null}
         onClick={() => run(group, variant, format)}
       >
-        {running === `${group}-${variant}-${format}` ? "Tworzę…" : name}
+        {running === `${group}-${variant}-${format}` ? "Tworzę plik…" : label}
       </button>
     );
   };
 
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-card p-4" data-testid="export-panel">
-      <h3 className="font-medium">Eksport</h3>
-      <p className="text-sm text-muted">
-        Do pliku trafiają tylko zadania z sekcji „Twoja klasówka” ({s.kept}, razem {s.points} pkt), w tej kolejności.
-        {s.pending > 0 && ` Propozycje czekające na decyzję (${s.pending}) nie trafią do pliku.`}
-      </p>
-      {groups.map((group) => (
-        <div key={group ?? "one"} className="space-y-2" data-testid={group ? `export-group-${group}` : undefined}>
-          {group && <p className="text-sm font-medium">Grupa {group}</p>}
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="w-full sm:w-36">Arkusz dla ucznia:</span>
-            {button(group, "uczen", "pdf")}
-            {button(group, "uczen", "docx")}
+    <div className="space-y-4" data-testid="export-panel">
+      <div className="space-y-3 rounded-lg border border-border bg-card p-4">
+        <h3 className="font-medium">Pobierz klasówkę</h3>
+        <p className="text-sm text-muted">
+          {s.kept === 0
+            ? "Pobierzesz ją, gdy w „Twojej klasówce” będzie co najmniej jedno zadanie."
+            : `W pliku: ${s.kept} ${plural(s.kept, "zadanie", "zadania", "zadań")}, razem ${s.points} pkt.`}
+          {s.pending > 0 && ` Propozycje czekające na decyzję (${s.pending}) nie trafią do pliku.`}
+        </p>
+        {groups.map((group) => (
+          <div key={group ?? "one"} className="space-y-2" data-testid={group ? `export-group-${group}` : undefined}>
+            {group && <p className="text-sm font-medium">Grupa {group}</p>}
+            <div className="flex flex-wrap gap-2">
+              {button(group, "uczen", "pdf", true)}
+              {button(group, "klucz", "pdf", true)}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+              <span>Do poprawek w Wordzie:</span>
+              {button(group, "uczen", "docx", false)}
+              {button(group, "klucz", "docx", false)}
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="w-full sm:w-36">Klucz odpowiedzi:</span>
-            {button(group, "klucz", "pdf")}
-            {button(group, "klucz", "docx")}
-          </div>
-        </div>
-      ))}
-      {error && <p className="text-sm text-red-600">{error}</p>}
-
-      <div className="border-t border-border pt-3">
-        <SheetStylePicker
-          label="Styl wydruku arkusza"
-          value={preview.style}
-          onChange={(id) => up((x) => ({ ...x, sheetStyle: id }))}
-          note="Styl zmienia wygląd arkusza dla ucznia: pismo, marginesy i miejsce na odpowiedź. Zadania i klucz zostają te same. Styl na start ustawiasz w profilu."
-        />
+        ))}
+        {error && <p className="text-sm text-red-600">{error}</p>}
       </div>
 
-      <div className="space-y-2 border-t border-border pt-3 text-sm">
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={withGrades}
-            onChange={(e) => up((x) => ({ ...x, gradesInKey: e.target.checked }))}
+      <Fold
+        title="Więcej opcji"
+        hint={`grupy A i B${exam.groupB ? " (są)" : ""} · styl wydruku · skala ocen`}
+        open={Boolean(exam.groupB)}
+        testId="exam-options"
+      >
+        <GroupPanel exam={exam} up={up} />
+
+        <div className="border-t border-border pt-3">
+          <SheetStylePicker
+            label="Styl wydruku arkusza"
+            value={preview.style}
+            onChange={(id) => up((x) => ({ ...x, sheetStyle: id }))}
+            note="Styl zmienia wygląd arkusza dla ucznia: pismo, marginesy i miejsce na odpowiedź. Zadania i klucz zostają te same. Styl na start ustawiasz w profilu."
           />
-          Skala ocen w kluczu odpowiedzi
-        </label>
-        {withGrades && preview.grades && (
-          <>
-            <table className="w-full max-w-md text-left" data-testid="grade-preview">
-              <thead>
-                <tr className="text-muted">
-                  <th className="py-0.5 font-normal">Ocena</th>
-                  <th className="py-0.5 font-normal">Próg</th>
-                  <th className="py-0.5 text-right font-normal">Punkty</th>
-                </tr>
-              </thead>
-              <tbody>
-                {gradeLines(preview).map(([label, threshold, points]) => (
-                  <tr key={label} className="border-t border-border">
-                    <td className="py-0.5">{label}</td>
-                    <td className="py-0.5 text-muted">{threshold}</td>
-                    <td className="py-0.5 text-right tabular-nums">{points}</td>
+        </div>
+
+        <div className="space-y-2 border-t border-border pt-3 text-sm">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={withGrades}
+              onChange={(e) => up((x) => ({ ...x, gradesInKey: e.target.checked }))}
+            />
+            Skala ocen w kluczu odpowiedzi
+          </label>
+          {withGrades && preview.grades && (
+            <>
+              <table className="w-full max-w-md text-left" data-testid="grade-preview">
+                <thead>
+                  <tr className="text-muted">
+                    <th className="py-0.5 font-normal">Ocena</th>
+                    <th className="py-0.5 font-normal">Próg</th>
+                    <th className="py-0.5 text-right font-normal">Punkty</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="text-muted">
-              {gradeNote(preview)} Progi ustawiasz w{" "}
-              <Link href="/profil" className="text-accent underline">
-                profilu
-              </Link>
-              .
-            </p>
-          </>
-        )}
-        {withGrades && !preview.grades && <p className="text-muted">Skala pojawi się, gdy klasówka będzie miała punkty.</p>}
-      </div>
+                </thead>
+                <tbody>
+                  {gradeLines(preview).map(([label, threshold, points]) => (
+                    <tr key={label} className="border-t border-border">
+                      <td className="py-0.5">{label}</td>
+                      <td className="py-0.5 text-muted">{threshold}</td>
+                      <td className="py-0.5 text-right tabular-nums">{points}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="text-muted">
+                {gradeNote(preview)} Progi ustawiasz w{" "}
+                <Link href="/profil" className="text-accent underline">
+                  profilu
+                </Link>
+                .
+              </p>
+            </>
+          )}
+          {withGrades && !preview.grades && <p className="text-muted">Skala pojawi się, gdy klasówka będzie miała punkty.</p>}
+        </div>
+      </Fold>
     </div>
   );
 }

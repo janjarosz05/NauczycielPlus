@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import JSZip from "jszip";
+import { openFold } from "./fold";
 
 /**
  * Własny motyw, klikany jak przez nauczyciela: układa go w profilu z kolorów szkoły, aplikacja
@@ -20,6 +21,7 @@ async function setColor(editor: Locator, label: string, hex: string) {
 /** Układa w profilu motyw „Barwy szkoły” (granat i złoto, krój klasyczny) i zwraca jego id. */
 async function makeSchoolTheme(page: Page) {
   await page.goto("/profil");
+  await openFold(page, "looks");
   await page.getByRole("button", { name: "+ Ułóż własny motyw" }).click();
   const editor = page.getByTestId("own-theme-editor");
   await editor.getByLabel("Nazwa motywu").fill("Barwy szkoły");
@@ -44,9 +46,10 @@ test("własny motyw: kolory szkoły, poprawka czytelności jednym kliknięciem i
   await expect(problems).toContainText("potrzeba co najmniej 4,5 : 1");
   await expect(editor.getByRole("button", { name: "Zapisz motyw" })).toBeDisabled();
   await expect(editor.getByLabel("Kolor przewodni, kod koloru")).toHaveValue("#F2C94C");
-  // Enter w polu edytora nie zapisuje profilu.
+  // Enter w polu edytora nie zapisuje motywu z problemem ani nie zamyka edytora.
   await editor.getByLabel("Nazwa motywu").press("Enter");
-  await expect(page.getByText("Zapisano. Profil jest przechowywany")).toHaveCount(0);
+  await expect(editor).toBeVisible();
+  await expect(page.getByTestId("own-themes")).not.toContainText("Zapisano motyw");
 
   // Nauczyciel przyjmuje propozycję: ciemniejsze złoto, reszta kolorów bez zmian.
   await expect(editor.getByTestId("own-theme-fix")).toContainText("#F2C94C");
@@ -66,7 +69,7 @@ test("własny motyw: kolory szkoły, poprawka czytelności jednym kliknięciem i
   const ownId = (await own.getAttribute("data-theme-option"))!;
   await own.click();
   await expect(looks.getByTestId("theme-hint")).toContainText("Barwy szkoły.");
-  await page.getByRole("button", { name: "Zapisz profil" }).click();
+  await expect(page.getByTestId("profile-saved")).toContainText("Zmiany zapisują się same");
   await page.reload();
   await expect(theme(page.getByTestId("looks"), ownId).locator("input")).toBeChecked();
 
@@ -127,12 +130,13 @@ test("własny motyw: zmiana obejmuje filmik, który go ma, a po usunięciu filmi
   await page.getByRole("button", { name: "Zatwierdzam scenariusz" }).click();
   const canvas = page.getByTestId("scene-card").nth(1).locator("canvas");
   await expect(canvas).toHaveAttribute("data-theme", "szalwia");
-  await theme(page, ownId).click();
+  await theme(await openFold(page, "settings-look"), ownId).click();
   await expect(canvas).toHaveAttribute("data-theme", ownId);
   await expect.poll(() => corner(canvas)).toEqual([255, 255, 255]);
 
   // Zmiana motywu w profilu: kremowe tło. Profil mówi, że zmiana obejmie ten filmik.
   await page.goto("/profil");
+  await openFold(page, "looks");
   await page.getByRole("button", { name: "Zmień motyw Barwy szkoły" }).click();
   const again = page.getByTestId("own-theme-editor");
   await expect(again).toContainText("Zmiana obejmie też 1 materiał w tym motywie.");
@@ -143,6 +147,7 @@ test("własny motyw: zmiana obejmuje filmik, który go ma, a po usunięciu filmi
 
   // Usunięcie: profil uprzedza, a filmik dostaje motyw na start z profilu (tu domyślną „Szałwię”).
   await page.goto("/profil");
+  await openFold(page, "looks");
   await page.getByRole("button", { name: "Usuń motyw Barwy szkoły" }).click();
   await expect(page.getByTestId("own-themes").getByRole("alert")).toContainText("1 materiał w tym motywie dostanie motyw na start z profilu.");
   await page.getByRole("button", { name: "Tak, usuń" }).click();

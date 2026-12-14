@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+import { openFold } from "./fold";
 
 /**
  * Grupy A i B oraz skala ocen, klikane jak przez nauczyciela.
@@ -25,6 +26,8 @@ test("grupa B: inne liczby z policzonym kluczem, inna kolejność odpowiedzi i w
   await page.waitForURL(/\/klasowki\/.+/);
   await page.getByLabel("Tytuł klasówki").fill("Sprawdzian próbny");
 
+  // Grupy są pod „Więcej opcji” przy pobieraniu: to rzadszy wybór niż samo pobranie arkusza.
+  await openFold(page, "exam-options");
   const panel = page.getByTestId("group-panel");
   await expect(panel.getByRole("button", { name: "Utwórz grupę B" })).toBeDisabled();
 
@@ -90,8 +93,8 @@ test("grupa B: inne liczby z policzonym kluczem, inna kolejność odpowiedzi i w
   const exportPanel = page.getByTestId("export-panel");
   await expect(exportPanel.getByTestId("export-group-A")).toBeVisible();
   for (const [name, file] of [
-    ["Grupa B, klucz odpowiedzi, PDF", "sprawdzian-probny-grupa-b-klucz.pdf"],
-    ["Grupa A, arkusz dla ucznia, PDF", "sprawdzian-probny-grupa-a.pdf"],
+    ["Grupa B, klucz odpowiedzi (PDF)", "sprawdzian-probny-grupa-b-klucz.pdf"],
+    ["Grupa A, arkusz dla ucznia (PDF)", "sprawdzian-probny-grupa-a.pdf"],
   ]) {
     const downloading = page.waitForEvent("download");
     await exportPanel.getByRole("button", { name }).click();
@@ -101,11 +104,13 @@ test("grupa B: inne liczby z policzonym kluczem, inna kolejność odpowiedzi i w
     expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
   }
   const docx = page.waitForEvent("download");
-  await exportPanel.getByRole("button", { name: "Grupa B, arkusz dla ucznia, Word (DOCX)" }).click();
+  await exportPanel.getByRole("button", { name: "Grupa B, arkusz dla ucznia (Word)" }).click();
   expect((await docx).suggestedFilename()).toBe("sprawdzian-probny-grupa-b.docx");
 
   // Grupa B i własna wersja zostają po odświeżeniu, a usunięcie grupy wymaga potwierdzenia.
+  // Klasówka z grupą B otwiera „Więcej opcji” sama, żeby grupa B była od razu widoczna.
   await page.reload();
+  await expect(page.getByTestId("exam-options")).toHaveAttribute("open", "");
   await expect(page.getByTestId("variant-b")).toHaveCount(3);
   await expect(items.nth(2).getByTestId("variant-b")).toContainText("Wyjaśnij, po co roślinom fotosynteza.");
   await panel.getByRole("button", { name: "Usuń grupę B" }).click();
@@ -142,30 +147,34 @@ test("skala ocen: progi z profilu przeliczone na punkty klasówki", async ({ pag
   await expect(exportPanel).toContainText("Razem 20 pkt.");
 
   // Nauczyciel ustawia własne progi w profilu.
+  await openFold(page, "exam-options");
   await exportPanel.getByRole("link", { name: "profilu" }).click();
   await page.waitForURL(/\/profil$/);
+  await openFold(page, "profile-grades");
   const scale = page.getByTestId("grade-scale");
   await expect(scale.getByTestId("grade-row")).toHaveCount(6);
   const second = scale.getByLabel("Próg oceny 2 w procentach");
   await second.fill("60");
   await second.blur();
-  // Próg wyższy niż następny: błąd po polsku i zapis zablokowany.
+  // Próg wyższy niż następny: błąd po polsku, a zmiany czekają z zapisem na poprawkę.
   await expect(scale.getByTestId("grade-error")).toHaveText(
     "Próg oceny „dostateczny (3)” musi być wyższy niż próg poprzedniej oceny (60%).",
   );
-  await expect(page.getByRole("button", { name: "Zapisz profil" })).toBeDisabled();
+  await expect(page.getByTestId("profile-saved")).toContainText("Zmiany czekają na poprawkę skali ocen.");
   await second.fill("40");
   await second.blur();
   await expect(scale.getByTestId("grade-error")).toHaveCount(0);
   await scale.getByLabel("Nazwa oceny 2").fill("dop");
-  await page.getByRole("button", { name: "Zapisz profil" }).click();
-  await expect(page.getByText("Zapisano.")).toBeVisible();
+  await expect(page.getByTestId("profile-saved")).toContainText("Zmiany zapisują się same");
+  // Po poprawce sekcja zostaje otwarta: nie zwija się nauczycielowi pod ręką.
+  await expect(page.getByTestId("profile-grades")).toHaveAttribute("open", "");
 
   await page.goto(url);
   await expect(rows.nth(0)).toHaveText("niedostateczny (1)poniżej 40%0–7");
   await expect(rows.nth(1)).toHaveText("dopod 40%8–9");
 
   // Skala w kluczu to wybór nauczyciela, zapamiętany przy klasówce.
+  await openFold(page, "exam-options");
   await exportPanel.getByLabel("Skala ocen w kluczu odpowiedzi").uncheck();
   await expect(preview).toHaveCount(0);
   await page.reload();

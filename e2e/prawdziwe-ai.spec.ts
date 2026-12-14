@@ -49,12 +49,12 @@ test("kod dostępu w Profilu włącza prawdziwe AI", async ({ page }) => {
 
   await panel.getByLabel("Nowy kod dostępu").fill(CODE);
   await panel.getByRole("button", { name: "Zapisz i sprawdź" }).click();
-  await expect(panel.getByTestId("ai-access-state")).toContainText("Działa. Propozycje pisze OpenAI, model test-model.");
-  await expect(page.getByTestId("ai-mode")).toHaveText("Prawdziwe AI: OpenAI, model test-model. Każdą propozycję i tak sprawdzasz Ty.");
+  await expect(panel.getByTestId("ai-access-state")).toContainText("Działa. Propozycje pisze prawdziwe AI (OpenAI, model test-model).");
+  await expect(page.getByTestId("ai-mode")).toHaveText("Prawdziwe AI jest włączone. Każdą propozycję i tak sprawdzasz Ty.");
 
-  // Imię z profilu zostaje w przeglądarce.
-  await page.getByLabel("Jak się do Ciebie zwracać?").fill("Pani Anna");
-  await page.getByRole("button", { name: "Zapisz profil" }).click();
+  // Imię z profilu zostaje w przeglądarce. Profil zapisuje się sam, bez przycisku.
+  await page.getByRole("textbox", { name: "Jak się do Ciebie zwracać?" }).fill("Pani Anna");
+  await expect(page.getByTestId("profile-saved")).toContainText("Zmiany zapisują się same");
 
   await page.goto("/klasowki");
   await page.getByRole("button", { name: "+ Nowa klasówka" }).click();
@@ -83,7 +83,7 @@ test("błąd prawdziwego AI: komunikat z serwera i „Spróbuj jeszcze raz”", 
   await page.goto("/profil");
   await page.evaluate((code) => localStorage.setItem("np.aiCode", JSON.stringify(code)), CODE);
   await page.goto("/klasowki");
-  await expect(page.getByTestId("ai-mode")).toContainText("Prawdziwe AI: OpenAI");
+  await expect(page.getByTestId("ai-mode")).toContainText("Prawdziwe AI jest włączone.");
   await page.getByRole("button", { name: "+ Nowa klasówka" }).click();
   await page.waitForURL(/\/klasowki\/.+/);
   await page.getByLabel("Temat", { exact: true }).fill("ułamki zwykłe");

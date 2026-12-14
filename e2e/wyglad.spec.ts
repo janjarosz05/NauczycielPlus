@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import JSZip from "jszip";
+import { openFold } from "./fold";
 
 /**
  * Style wyglądu, klikane jak przez nauczyciela: motyw prezentacji i filmiku oraz styl wydruku klasówki.
@@ -11,9 +12,9 @@ const theme = (scope: Page | Locator, id: string) => scope.locator(`[data-theme-
 const style = (scope: Page | Locator, id: string) => scope.locator(`[data-style-option="${id}"]`);
 const background = (el: Locator) => el.evaluate((node) => getComputedStyle(node).backgroundColor);
 
-async function saveProfile(page: Page) {
-  await page.getByRole("button", { name: "Zapisz profil" }).click();
-  await expect(page.getByText("Zapisano. Profil jest przechowywany tylko w tej przeglądarce.")).toBeVisible();
+/** Profil zapisuje się sam po każdej zmianie; test sprawdza tylko, że nic nie czeka na poprawkę. */
+async function profileSaved(page: Page) {
+  await expect(page.getByTestId("profile-saved")).toContainText("Zmiany zapisują się same");
 }
 
 test("motyw prezentacji: domyślny z profilu, inny przy prezentacji i ten sam w pliku PPTX", async ({ page }) => {
@@ -22,11 +23,11 @@ test("motyw prezentacji: domyślny z profilu, inny przy prezentacji i ten sam w 
 
   // Profil: nowe materiały mają być w motywie „Noc”.
   await page.goto("/profil");
-  const looks = page.getByTestId("looks");
+  const looks = await openFold(page, "looks");
   await expect(theme(looks, "szalwia").locator("input")).toBeChecked();
   await theme(looks, "noc").click();
   await expect(looks.getByTestId("theme-hint")).toContainText("Noc.");
-  await saveProfile(page);
+  await profileSaved(page);
 
   await page.goto("/prezentacje");
   await page.getByRole("button", { name: "+ Nowa prezentacja" }).click();
@@ -47,7 +48,7 @@ test("motyw prezentacji: domyślny z profilu, inny przy prezentacji i ten sam w 
   expect(await background(cover.locator("div").first())).toBe("rgb(14, 19, 26)");
 
   // Przy tej prezentacji nauczyciel wybiera „Kredki”: podgląd zmienia się od razu i zostaje po odświeżeniu.
-  await theme(page, "kredki").click();
+  await theme(await openFold(page, "settings-look"), "kredki").click();
   await expect(firstSlide).toHaveAttribute("data-theme", "kredki");
   expect(await background(cover.locator("div").first())).toBe("rgb(15, 76, 92)");
   expect(await background(firstSlide.locator("div").first())).toBe("rgb(255, 248, 236)");
@@ -108,7 +109,7 @@ test("motyw filmiku: sceny i zapisany plik MP4 są w kolorach motywu", async ({ 
   await expect(canvas).toHaveAttribute("data-theme", "szalwia");
   expect(await corner(canvas)).toEqual([247, 245, 239]);
 
-  await theme(page, "tablica").click();
+  await theme(await openFold(page, "settings-look"), "tablica").click();
   await expect(canvas).toHaveAttribute("data-theme", "tablica");
   await expect.poll(() => corner(canvas)).toEqual([30, 58, 50]);
   expect(await corner(cards.nth(0).locator("canvas"))).toEqual([23, 48, 41]);
@@ -167,7 +168,7 @@ test("styl wydruku klasówki: wybór przy klasówce, domyślny z profilu i plik 
   /** Pobiera arkusz ucznia jako PDF i zwraca jego wielkość w bajtach. */
   async function pdfSize() {
     const downloading = page.waitForEvent("download");
-    await page.getByTestId("export-panel").getByRole("button", { name: "PDF" }).first().click();
+    await page.getByTestId("export-panel").getByRole("button", { name: "Arkusz dla ucznia (PDF)" }).click();
     const bytes = await readFile(await (await downloading).path());
     expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
     return bytes.length;
@@ -179,6 +180,8 @@ test("styl wydruku klasówki: wybór przy klasówce, domyślny z profilu i plik 
   const classicSize = await pdfSize();
 
   // „W kratkę” rysuje w pliku kilkadziesiąt linii kratki, więc plik jest wyraźnie inny niż klasyczny.
+  // Styl wydruku jest pod „Więcej opcji”, bo zmienia się go rzadko.
+  await openFold(page, "exam-options");
   await style(picker, "kratka").click();
   await expect(style(picker, "kratka").locator("input")).toBeChecked();
   expect(await pdfSize()).not.toBe(classicSize);
@@ -187,8 +190,8 @@ test("styl wydruku klasówki: wybór przy klasówce, domyślny z profilu i plik 
 
   // Profil: nowe klasówki mają być „Z ramkami”. Wcześniejsza klasówka zostaje przy swoim wyborze.
   await page.goto("/profil");
-  await style(page.getByTestId("looks"), "ramki").click();
-  await saveProfile(page);
+  await style(await openFold(page, "looks"), "ramki").click();
+  await profileSaved(page);
   await newExam("Równania w ramkach");
   await expect(style(picker, "ramki").locator("input")).toBeChecked();
   await page.goto(first);

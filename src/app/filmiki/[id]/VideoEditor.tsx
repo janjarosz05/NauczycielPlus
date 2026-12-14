@@ -7,6 +7,7 @@ import { AiError } from "@/components/AiError";
 import { NumberField } from "@/components/NumberField";
 import { SceneCard } from "@/components/video/SceneCard";
 import { ThemeProvider, useTheme } from "@/components/looks/ThemeContext";
+import { Fold } from "@/components/Fold";
 import { ThemePicker } from "@/components/looks/ThemePicker";
 import { ScenePlayer } from "@/components/video/ScenePlayer";
 import { StoryboardEditor } from "@/components/video/StoryboardEditor";
@@ -18,7 +19,7 @@ import { saveBlob } from "@/lib/export/save";
 import { fileBaseName } from "@/lib/export/sheet";
 import { plural } from "@/lib/pl";
 import { profileOwnThemes, useProfile } from "@/lib/profile";
-import { resolveTheme, type Theme } from "@/lib/themes";
+import { resolveTheme, themeOf, type Theme } from "@/lib/themes";
 import { useHydrated } from "@/lib/store";
 import type { StoryboardItem, TeacherProfile, Video } from "@/lib/types";
 import * as ops from "@/lib/videos/ops";
@@ -131,19 +132,25 @@ function Settings({ v, up, themeId, own }: { v: Video; up: Up; themeId: string; 
         value={v.title}
         onChange={(e) => up((x) => ({ ...x, title: e.target.value }))}
       />
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm">
-          Przedmiot
-          <input className="input" value={v.subject} onChange={text("subject")} />
-        </label>
-        <label className="block text-sm">
-          Klasa / poziom
-          <input className="input" value={v.level} onChange={text("level")} />
-        </label>
-        <label className="block text-sm">
-          Temat filmiku
-          <input className="input" placeholder="np. funkcja liniowa" value={v.topic} onChange={text("topic")} />
-        </label>
+      <label className="block text-sm font-medium">
+        Temat filmiku
+        <input className="input mt-1" placeholder="np. funkcja liniowa" value={v.topic} onChange={text("topic")} />
+      </label>
+      <Fold
+        title="Więcej ustawień"
+        hint={[v.subject, v.level, v.context].filter(Boolean).join(" · ") || "przedmiot, klasa, kontekst dla AI"}
+        testId="settings-more"
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block text-sm">
+            Przedmiot
+            <input className="input" value={v.subject} onChange={text("subject")} />
+          </label>
+          <label className="block text-sm">
+            Klasa / poziom
+            <input className="input" value={v.level} onChange={text("level")} />
+          </label>
+        </div>
         <label className="block text-sm">
           Kontekst dla AI (opcjonalnie)
           <input
@@ -153,14 +160,16 @@ function Settings({ v, up, themeId, own }: { v: Video; up: Up; themeId: string; 
             onChange={text("context")}
           />
         </label>
-      </div>
-      <ThemePicker
-        label="Wygląd filmiku"
-        value={themeId}
-        own={own}
-        onChange={(id) => up((x) => ({ ...x, theme: id }))}
-        note="Motyw zmienia kolory scen. Treść, układ i czas scen zostają te same. Motyw na start i własne motywy ustawiasz w profilu."
-      />
+      </Fold>
+      <Fold title="Wygląd filmiku" hint={themeOf(themeId, own).name} testId="settings-look">
+        <ThemePicker
+          label="Wygląd filmiku"
+          value={themeId}
+          own={own}
+          onChange={(id) => up((x) => ({ ...x, theme: id }))}
+          note="Motyw zmienia kolory scen. Treść, układ i czas scen zostają te same. Motyw na start i własne motywy ustawiasz w profilu."
+        />
+      </Fold>
     </section>
   );
 }

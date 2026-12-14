@@ -319,6 +319,70 @@ details > summary:hover {
   .badge-kept::before {
     content: "✓";
   }
+
+  /*
+   * Zwijana sekcja (components/Fold.tsx): rzadsze ustawienia pod jednym wierszem.
+   * Wiersz ma 44 px wysokości (cel dotyku), strzałka obraca się przy rozwinięciu.
+   */
+  .fold {
+    @apply rounded-xl border bg-card;
+    border-color: var(--border);
+  }
+  .fold > summary {
+    @apply flex cursor-pointer flex-wrap items-baseline gap-x-3 gap-y-0.5 rounded-xl px-4 py-2.5 font-semibold;
+    list-style: none;
+    min-height: 2.75rem;
+  }
+  .fold > summary::-webkit-details-marker {
+    display: none;
+  }
+  .fold > summary::before {
+    content: "";
+    flex: none;
+    align-self: center;
+    width: 0.5rem;
+    height: 0.5rem;
+    border-right: 2px solid var(--muted);
+    border-bottom: 2px solid var(--muted);
+    transform: rotate(-45deg);
+    transition: transform 0.15s;
+  }
+  .fold[open] > summary::before {
+    transform: rotate(45deg);
+  }
+  .fold > summary:hover {
+    text-decoration: none;
+    background: var(--card-sunk);
+  }
+  .fold-hint {
+    @apply text-sm font-normal;
+    color: var(--muted);
+  }
+  .fold-body {
+    @apply space-y-4 px-4 pt-1 pb-4;
+  }
+
+  /* Miejsce, w którym zaraz pojawią się propozycje AI: szare paski zamiast pustki. */
+  .skeleton-line {
+    @apply block h-3 rounded-full;
+    background: linear-gradient(90deg, var(--card-sunk) 0%, var(--border) 50%, var(--card-sunk) 100%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s linear infinite;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-line {
+    animation: none;
+  }
 }
 
 /* ---------- Karty i powierzchnie ---------- */
