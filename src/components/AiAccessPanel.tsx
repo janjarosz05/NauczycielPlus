@@ -1,0 +1,118 @@
+"use client";
+
+import { useState } from "react";
+import { aiCodeStore, refreshAiStatus, setAiCode, useAiState } from "@/lib/ai/status";
+import { useLocalStore } from "@/lib/store";
+
+/**
+ * Prawdziwe AI w Profilu: stan (działa, czeka na kod, nie ma go na serwerze) i kod dostępu.
+ * Kod zapisuje się od razu, bez „Zapisz profil”, bo nie jest częścią profilu: nie trafia do kopii.
+ */
+export function AiAccessPanel() {
+  const { mode, status } = useAiState();
+  const [saved] = useLocalStore(aiCodeStore);
+  const [draft, setDraft] = useState("");
+  const [tried, setTried] = useState(false);
+
+  const save = async (code: string) => {
+    await setAiCode(code);
+    setDraft("");
+    setTried(code.trim() !== "");
+  };
+
+  let state: React.ReactNode;
+  switch (mode) {
+    case "checking":
+      state = "Sprawdzam połączenie z AI…";
+      break;
+    case "real":
+      state = (
+        <>
+          <strong className="text-foreground">Działa.</strong> Propozycje pisze OpenAI, model {status?.model}. Kod dostępu
+          pasuje.
+        </>
+      );
+      break;
+    case "needs-code":
+      state =
+        tried && saved ? (
+          <>
+            <strong className="text-foreground">Ten kod nie pasuje.</strong> Sprawdź go u osoby, która prowadzi stronę.
+          </>
+        ) : (
+          <>
+            Na tej stronie działa prawdziwe AI (OpenAI). Żeby z niego korzystać, wpisz kod dostępu od osoby, która
+            prowadzi stronę. Do tego czasu działa tryb próbny.
+          </>
+        );
+      break;
+    case "mock":
+      state = (
+        <>
+          Na serwerze nie ma jeszcze prawdziwego AI, więc działa tryb próbny.
+          {status?.missing.length ? ` Właściciel strony musi jeszcze ustawić: ${status.missing.join(", ")}.` : ""}
+        </>
+      );
+      break;
+    case "offline":
+      state = "Nie udało się zapytać serwera o AI, więc działa tryb próbny.";
+      break;
+  }
+
+  return (
+    <section
+      id="ai"
+      className="scroll-mt-4 space-y-3 rounded-lg border border-border bg-card p-4"
+      aria-labelledby="ai-heading"
+      data-testid="ai-access"
+    >
+      <h2 id="ai-heading" className="text-sm font-medium">
+        Prawdziwe AI
+      </h2>
+      <p role="status" className="text-sm text-muted" data-testid="ai-access-state">
+        {state}
+      </p>
+
+      {mode !== "mock" && (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save(draft);
+          }}
+        >
+          <label className="block flex-1 space-y-1">
+            <span className="text-sm font-medium">{saved ? "Nowy kod dostępu" : "Kod dostępu"}</span>
+            <input
+              className="input"
+              type="password"
+              autoComplete="off"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder={saved ? "kod jest zapisany; wpisz nowy, żeby go zmienić" : "kod od osoby, która prowadzi stronę"}
+            />
+          </label>
+          <button type="submit" className="btn-primary" disabled={!draft.trim() || mode === "checking"}>
+            Zapisz i sprawdź
+          </button>
+          {saved && (
+            <button type="button" className="btn" onClick={() => void save("")}>
+              Usuń kod z tej przeglądarki
+            </button>
+          )}
+        </form>
+      )}
+      {mode === "offline" && (
+        <button type="button" className="btn" onClick={() => void refreshAiStatus()}>
+          Sprawdź jeszcze raz
+        </button>
+      )}
+
+      <p className="text-xs text-muted">
+        Kod zostaje tylko w tej przeglądarce i nie trafia do kopii zapasowej. Prośby do AI idą przez serwer tej strony do
+        OpenAI: temat i kontekst, Twoje zadania, konspekt albo scenariusz, a z profilu przedmiot, poziom, styl i wskazówki.
+        Imię z profilu zostaje w przeglądarce.
+      </p>
+    </section>
+  );
+}

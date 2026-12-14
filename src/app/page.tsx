@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { KIND_ICON, MaterialGrid } from "@/components/materials/MaterialGrid";
 import { useMaterials } from "@/components/materials/useMaterials";
-import { getProvider } from "@/lib/ai";
+import { useAiState } from "@/lib/ai/status";
 import { createExam } from "@/lib/exams/store";
 import { KIND_LABELS, type MaterialKind } from "@/lib/materials";
 import { plural } from "@/lib/pl";
@@ -18,6 +18,7 @@ type Filter = "all" | MaterialKind;
 
 export default function Home() {
   const [profile] = useProfile();
+  const ai = useAiState();
   const hydrated = useHydrated();
   const configured = Boolean(profile.subject);
   const all = useMaterials();
@@ -104,7 +105,14 @@ export default function Home() {
         </section>
       </div>
 
-      <p className="text-xs text-muted">Silnik: {getProvider().name}</p>
+      <p className="text-xs text-muted" data-testid="engine">
+        Silnik:{" "}
+        {ai.mode === "real"
+          ? `prawdziwe AI (OpenAI, model ${ai.status?.model})`
+          : ai.mode === "checking"
+            ? "sprawdzam…"
+            : "udawane AI (tryb próbny)"}
+      </p>
     </div>
   );
 }
