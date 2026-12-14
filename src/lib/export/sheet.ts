@@ -40,7 +40,11 @@ export interface SheetModel {
   style: SheetStyleId;
 }
 
-export type SheetVariant = "uczen" | "klucz";
+/**
+ * Który plik: arkusz dla ucznia, klucz odpowiedzi albo arkusz w wersji dostosowanej
+ * (te same zadania i klucz, inny układ: większe pismo, ramki, jasne polecenia, więcej miejsca).
+ */
+export type SheetVariant = "uczen" | "klucz" | "dostosowany";
 
 export interface SheetOptions {
   /** Dla której grupy budujemy arkusz (ma znaczenie tylko w klasówce z grupami A i B). */
@@ -105,9 +109,12 @@ export function gradeNote(m: SheetModel): string {
 /** Dopisek o grupie do tytułów i stopek: „ · grupa B” albo nic. */
 export const groupSuffix = (m: SheetModel) => (m.group ? ` · grupa ${m.group}` : "");
 
-/** Linia z informacjami pod tytułem, np. "Biologia · 7 klasa · Czas: 45 min · Razem: 12 pkt". */
-export function metaLine(m: SheetModel): string {
-  return [m.subtitle, m.durationMin ? `Czas: ${m.durationMin} min` : "", `Razem: ${m.totalPoints} pkt`]
+/**
+ * Linia z informacjami pod tytułem, np. "Biologia · 7 klasa · Czas: 45 min · Razem: 12 pkt".
+ * Bez czasu (`time: false`) w wersji dostosowanej: o wydłużonym czasie decyduje nauczyciel.
+ */
+export function metaLine(m: SheetModel, { time = true }: { time?: boolean } = {}): string {
+  return [m.subtitle, time && m.durationMin ? `Czas: ${m.durationMin} min` : "", `Razem: ${m.totalPoints} pkt`]
     .filter(Boolean)
     .join(" · ");
 }
@@ -130,7 +137,8 @@ export function fileBaseName(title: string, fallback = "klasowka"): string {
 
 export function fileName(m: SheetModel, variant: SheetVariant, ext: "pdf" | "docx"): string {
   const group = m.group ? `-grupa-${m.group.toLowerCase()}` : "";
-  return `${fileBaseName(m.title)}${group}${variant === "klucz" ? "-klucz" : ""}.${ext}`;
+  const suffix = variant === "klucz" ? "-klucz" : variant === "dostosowany" ? "-dostosowany" : "";
+  return `${fileBaseName(m.title)}${group}${suffix}.${ext}`;
 }
 
 /** Krótki fragment treści zadania do klucza odpowiedzi. */

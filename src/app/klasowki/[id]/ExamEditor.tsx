@@ -518,9 +518,11 @@ function ExportPanel({ exam, profile, up }: { exam: Exam; profile: TeacherProfil
   }
 
   const button = (group: Group | undefined, variant: SheetVariant, format: ExportFormat, primary: boolean) => {
-    const what = variant === "klucz" ? "Klucz odpowiedzi" : "Arkusz dla ucznia";
-    const label = format === "pdf" ? `${what} (PDF)` : primary ? `${what} (Word)` : variant === "klucz" ? "klucz" : "arkusz";
-    const full = `${what} (${format === "pdf" ? "PDF" : "Word"})`;
+    const what = variant === "klucz" ? "Klucz odpowiedzi" : variant === "dostosowany" ? "Arkusz dostosowany" : "Arkusz dla ucznia";
+    const fmt = format === "pdf" ? "PDF" : "Word";
+    // Małe przyciski mówią tylko to, czego nie mówi opis rzędu: „arkusz”/„klucz” albo „PDF”/„Word”.
+    const label = primary ? `${what} (${fmt})` : variant === "dostosowany" ? fmt : variant === "klucz" ? "klucz" : "arkusz";
+    const full = `${what} (${fmt})`;
     return (
       <button
         className={primary ? "btn-primary" : "btn"}
@@ -552,12 +554,22 @@ function ExportPanel({ exam, profile, up }: { exam: Exam; profile: TeacherProfil
               {button(group, "klucz", "pdf", true)}
             </div>
             <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
+              <span>Wersja dostosowana:</span>
+              {button(group, "dostosowany", "pdf", false)}
+              {button(group, "dostosowany", "docx", false)}
+            </div>
+            <div className="flex flex-wrap items-center gap-2 text-sm text-muted">
               <span>Do poprawek w Wordzie:</span>
               {button(group, "uczen", "docx", false)}
               {button(group, "klucz", "docx", false)}
             </div>
           </div>
         ))}
+        <p className="text-xs text-muted" data-testid="adapted-hint">
+          Wersja dostosowana ma te same zadania i ten sam klucz. Ma większe pismo, każde zadanie w ramce z jasnym poleceniem i
+          więcej miejsca na pisanie, bez czasu i bez żadnego oznaczenia na kartce. Dla uczniów z dysleksją najlepiej
+          wydrukować ją na kremowym papierze.
+        </p>
         {error && <p className="text-sm text-red-600">{error}</p>}
       </div>
 
