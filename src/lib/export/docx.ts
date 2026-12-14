@@ -293,7 +293,7 @@ export function docxDocument(m: SheetModel, variant: SheetVariant): Document {
   const st = variant === "klucz" ? DEFAULT_SHEET_STYLE : sheetStyleOf(m.style);
   const margin = pageMargin(st);
   return new Document({
-    creator: "Nauczyciel Plus",
+    creator: "PoGodzinach",
     title: `${m.title}${groupSuffix(m)}${variant === "klucz" ? ": klucz odpowiedzi" : ""}`,
     styles: {
       default: { document: { run: { font: st.docxFont, size: half(st.fontSize) } } },

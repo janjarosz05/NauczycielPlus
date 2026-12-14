@@ -7,6 +7,7 @@
  */
 import { plural } from "./pl";
 
+/** Znacznik formatu pliku. Został z czasów nazwy „Nauczyciel Plus”, żeby stare kopie dalej się wczytywały. */
 export const BACKUP_FORMAT = "nauczyciel-plus-kopia";
 export const BACKUP_VERSION = 1;
 
@@ -77,10 +78,10 @@ export function makeBackup(storage: ReadStorage, now: Date): Backup {
   };
 }
 
-/** np. nauczyciel-plus-kopia-2026-12-12.json (data lokalna) */
+/** np. pogodzinach-kopia-2026-12-12.json (data lokalna) */
 export function backupFileName(now: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `nauczyciel-plus-kopia-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`;
+  return `pogodzinach-kopia-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`;
 }
 
 export type ParsedBackup = { ok: true; backup: Backup; skipped: number } | { ok: false; error: string };
@@ -91,10 +92,10 @@ export function parseBackup(text: string): ParsedBackup {
   try {
     raw = JSON.parse(text);
   } catch {
-    return { ok: false, error: "Nie da się odczytać tego pliku. Wybierz plik kopii Nauczyciel Plus (.json)." };
+    return { ok: false, error: "Nie da się odczytać tego pliku. Wybierz plik kopii PoGodzinach (.json)." };
   }
   if (!isObject(raw) || raw.format !== BACKUP_FORMAT) {
-    return { ok: false, error: "To nie jest plik kopii Nauczyciel Plus." };
+    return { ok: false, error: "To nie jest plik kopii PoGodzinach." };
   }
   if (typeof raw.version !== "number" || raw.version > BACKUP_VERSION) {
     return { ok: false, error: "Ten plik zapisała nowsza wersja aplikacji. Zaktualizuj aplikację i spróbuj jeszcze raz." };

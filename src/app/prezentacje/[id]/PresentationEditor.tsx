@@ -112,7 +112,7 @@ function Settings({ p, up, themeId, own }: { p: Presentation; up: Up; themeId: s
   return (
     <section className="space-y-3 rounded-lg border border-border bg-card p-4" aria-label="Ustawienia prezentacji">
       <input
-        className="w-full bg-transparent text-2xl font-semibold outline-none"
+        className="w-full bg-transparent font-display text-2xl font-bold outline-none sm:text-[1.75rem]"
         aria-label="Tytuł prezentacji"
         placeholder="Tytuł prezentacji"
         value={p.title}
@@ -168,7 +168,7 @@ function Stepper({ stage }: { stage: Presentation["stage"] }) {
               s.current
                 ? "rounded-full bg-accent px-3 py-1 font-medium text-background"
                 : s.done
-                  ? "rounded-full border border-accent px-3 py-1 text-accent"
+                  ? "rounded-full border border-ok px-3 py-1 text-ok"
                   : "rounded-full border border-border px-3 py-1 text-muted"
             }
           >

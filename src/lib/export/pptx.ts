@@ -26,7 +26,7 @@ export function fillDeck(pptx: PptxGenJS, m: DeckModel) {
 
   pptx.layout = "LAYOUT_WIDE"; // 13,33 x 7,5 cala (16:9)
   pptx.title = m.title;
-  pptx.company = "Nauczyciel Plus";
+  pptx.company = "PoGodzinach";
 
   // Ozdoba slajdu z treścią zależy od motywu: pasek u góry, belka pod tytułem albo pasek z lewej.
   const deco =

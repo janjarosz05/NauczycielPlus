@@ -42,7 +42,7 @@ export function TruthBox({ checks }: { checks: Check[] }) {
           <summary className="cursor-pointer">Co strażnik sprawdził ({done.length})</summary>
           <ul className="mt-1 space-y-1">
             {done.map((c, i) => (
-              <li key={i} className="text-accent">
+              <li key={i} className="text-ok">
                 ✓ {c.message}
               </li>
             ))}

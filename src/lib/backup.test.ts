@@ -41,7 +41,7 @@ describe("zapis kopii", () => {
   });
 
   it("nazwa pliku ma lokalną datę", () => {
-    expect(backupFileName(NOW)).toBe("nauczyciel-plus-kopia-2026-12-12.json");
+    expect(backupFileName(NOW)).toBe("pogodzinach-kopia-2026-12-12.json");
   });
 });
 
@@ -49,9 +49,9 @@ describe("sprawdzanie pliku", () => {
   it("odrzuca pliki, które nie są kopią, z jasnym komunikatem", () => {
     expect(parseBackup("to nie JSON")).toEqual({
       ok: false,
-      error: "Nie da się odczytać tego pliku. Wybierz plik kopii Nauczyciel Plus (.json).",
+      error: "Nie da się odczytać tego pliku. Wybierz plik kopii PoGodzinach (.json).",
     });
-    expect(parseBackup(JSON.stringify({ hello: 1 }))).toEqual({ ok: false, error: "To nie jest plik kopii Nauczyciel Plus." });
+    expect(parseBackup(JSON.stringify({ hello: 1 }))).toEqual({ ok: false, error: "To nie jest plik kopii PoGodzinach." });
     const future = JSON.stringify({ format: "nauczyciel-plus-kopia", version: 99 });
     expect(parseBackup(future).ok).toBe(false);
   });

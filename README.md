@@ -1,4 +1,4 @@
-# Nauczyciel Plus
+# PoGodzinach
 
 Aplikacja dla nauczycieli: klasówki, prezentacje i krótkie filmiki przygotowywane razem z AI.
 Zasada: **AI proponuje i wykonuje, nauczyciel decyduje.** Każda propozycja

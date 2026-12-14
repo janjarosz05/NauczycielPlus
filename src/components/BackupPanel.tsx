@@ -127,7 +127,7 @@ export function BackupPanel() {
           {error}
         </p>
       )}
-      {done && <p className="text-sm text-accent">{done}</p>}
+      {done && <p className="text-sm text-ok">{done}</p>}
       {pending && (
         <PlanView
           pending={pending}

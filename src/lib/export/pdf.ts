@@ -197,7 +197,7 @@ export function pdfDefinition(m: SheetModel, variant: SheetVariant): TDocumentDe
   return {
     info: {
       title: `${m.title}${groupSuffix(m)}${variant === "klucz" ? ": klucz odpowiedzi" : ""}`,
-      creator: "Nauczyciel Plus",
+      creator: "PoGodzinach",
     },
     pageSize: "A4",
     pageMargins: [st.margin, st.margin, st.margin, st.margin + 8],

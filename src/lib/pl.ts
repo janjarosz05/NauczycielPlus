@@ -9,3 +9,30 @@ export function plural(n: number, one: string, few: string, many: string): strin
   if (lastDigit >= 2 && lastDigit <= 4 && !(lastTwo >= 12 && lastTwo <= 14)) return few;
   return many;
 }
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/**
+ * Kiedy coś się zmieniło, po ludzku: „przed chwilą”, „5 minut temu”, „wczoraj”, „3 dni temu”,
+ * a po tygodniu data (np. „2 grudnia”, z rokiem, gdy to inny rok).
+ */
+export function ago(then: number, now: number): string {
+  const diff = Math.max(0, now - then);
+  if (diff < MINUTE) return "przed chwilą";
+  if (diff < HOUR) {
+    const m = Math.floor(diff / MINUTE);
+    return `${m} ${plural(m, "minutę", "minuty", "minut")} temu`;
+  }
+  if (diff < DAY) {
+    const h = Math.floor(diff / HOUR);
+    return h === 1 ? "godzinę temu" : `${h} ${plural(h, "godzinę", "godziny", "godzin")} temu`;
+  }
+  const start = (t: number) => new Date(new Date(t).setHours(0, 0, 0, 0)).getTime();
+  const days = Math.round((start(now) - start(then)) / DAY);
+  if (days <= 1) return "wczoraj";
+  if (days < 7) return `${days} dni temu`;
+  const sameYear = new Date(then).getFullYear() === new Date(now).getFullYear();
+  return new Date(then).toLocaleDateString("pl-PL", sameYear ? { day: "numeric", month: "long" } : { day: "numeric", month: "long", year: "numeric" });
+}

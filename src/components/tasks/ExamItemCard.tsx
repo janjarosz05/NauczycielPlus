@@ -29,10 +29,10 @@ interface VariantActions {
 }
 
 const HOW: Record<TaskVariant["how"], { label: string; cls: string }> = {
-  numbers: { label: "inne liczby, klucz policzony przez logikę", cls: "text-accent" },
-  options: { label: "inna kolejność odpowiedzi", cls: "text-accent" },
+  numbers: { label: "inne liczby, klucz policzony przez logikę", cls: "text-ok" },
+  options: { label: "inna kolejność odpowiedzi", cls: "text-ok" },
   same: { label: "to samo zadanie co w grupie A", cls: "text-amber-700" },
-  own: { label: "Twoja wersja", cls: "text-accent" },
+  own: { label: "Twoja wersja", cls: "text-ok" },
 };
 
 /** Wersja zadania dla grupy B: co zrobiła logika, z możliwością innego losowania i własnej wersji. */
@@ -105,7 +105,7 @@ export function ExamItemCard({ item, no, isFirst, isLast, onMove, onSaveEdit, on
   const origin = own ? "Twoje zadanie" : item.decision === "edited" ? "Z AI, poprawione przez Ciebie" : "Z AI, zaakceptowane";
 
   return (
-    <div className="space-y-2 rounded-lg border border-border bg-card p-4" data-testid="exam-item">
+    <div className="kept space-y-2 rounded-lg border border-border bg-card p-4" data-testid="exam-item">
       <div className="flex items-center justify-between gap-2 text-xs">
         <span>
           <strong className="text-sm">Zadanie {no}.</strong>{" "}
@@ -113,7 +113,7 @@ export function ExamItemCard({ item, no, isFirst, isLast, onMove, onSaveEdit, on
             {TASK_TYPE_LABELS[draft.type]} · {draft.points} pkt
           </span>
         </span>
-        <span className="text-accent">{origin}</span>
+        <span className="badge-kept">{origin}</span>
       </div>
 
       {editing ? (

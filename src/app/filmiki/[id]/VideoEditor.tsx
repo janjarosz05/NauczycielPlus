@@ -125,7 +125,7 @@ function Settings({ v, up, themeId, own }: { v: Video; up: Up; themeId: string; 
   return (
     <section className="space-y-3 rounded-lg border border-border bg-card p-4" aria-label="Ustawienia filmiku">
       <input
-        className="w-full bg-transparent text-2xl font-semibold outline-none"
+        className="w-full bg-transparent font-display text-2xl font-bold outline-none sm:text-[1.75rem]"
         aria-label="Tytuł filmiku"
         placeholder="Tytuł filmiku"
         value={v.title}
@@ -181,7 +181,7 @@ function Stepper({ stage }: { stage: Video["stage"] }) {
               s.current
                 ? "rounded-full bg-accent px-3 py-1 font-medium text-background"
                 : s.done
-                  ? "rounded-full border border-accent px-3 py-1 text-accent"
+                  ? "rounded-full border border-ok px-3 py-1 text-ok"
                   : "rounded-full border border-border px-3 py-1 text-muted"
             }
           >
@@ -464,7 +464,7 @@ function ExportPanel({ v }: { v: Video }) {
         )}
       </div>
       {state.status === "done" && (
-        <p className="text-sm text-accent" data-testid="export-done">
+        <p className="text-sm text-ok" data-testid="export-done">
           Zapisano plik {state.name} ({state.format}).
           {!state.mp4 &&
             " Ta przeglądarka nie zapisuje MP4, więc filmik jest w formacie WebM: otworzysz go w Chrome, Firefoksie albo VLC."}
