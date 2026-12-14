@@ -23,6 +23,9 @@ npm test        # testy logiki, silnika animacji i eksportu
    prawdziwe AI, gdy serwer je ma i kod dostępu się zgadza (`status.ts`), inaczej udawane.
    `remote.ts` wysyła prośby do trasy `src/app/api/ai/route.ts`; serwer (`src/lib/ai/server/`)
    sprawdza kod i limity, buduje polecenie (`prompts.ts`), woła OpenAI (`openai.ts`) i sprawdza wynik.
+   Klasówka z tekstu lekcji: `src/lib/exams/material.ts` dzieli wklejony tekst na fragmenty,
+   przy każdym zadaniu wskazuje fragment („skąd”), sprawdza cytat, na który powołuje się AI,
+   wyłapuje daty i nazwy spoza tekstu i liczy, które fragmenty mają już zadania.
 3. `src/lib/exams/ops.ts`, `src/lib/presentations/ops.ts`, `src/lib/videos/ops.ts`: czyste funkcje
    decyzji nauczyciela (akceptuj, popraw, odrzuć, przywróć, zmień kolejność, zatwierdź konspekt
    albo scenariusz). Wywołuje je tylko interfejs, nigdy AI.

@@ -3,8 +3,10 @@
 import { useState } from "react";
 import { TruthBox } from "@/components/TruthBox";
 import { checkTask } from "@/lib/exams/guard";
+import { groundTask, type MaterialIndex } from "@/lib/exams/material";
 import { isOwn, isVariantStale, type Item } from "@/lib/exams/ops";
 import { TASK_TYPE_LABELS, type TaskDraft, type TaskVariant } from "@/lib/types";
+import { SourceLine } from "./SourceLine";
 import { TaskForm } from "./TaskForm";
 import { TaskView } from "./TaskView";
 
@@ -19,6 +21,8 @@ interface Props {
   onRevertToAi: () => void;
   /** Działania na wersji dla grupy B. Brak pola: klasówka ma jedną grupę. */
   groupB?: VariantActions;
+  /** Tekst lekcji klasówki: przy zadaniu widać, skąd jest. */
+  material?: MaterialIndex | null;
 }
 
 interface VariantActions {
@@ -97,11 +101,12 @@ function VariantB({ item, variant, actions }: { item: Item; variant: TaskVariant
 }
 
 /** Zadanie, które nauczyciel umieścił w klasówce. */
-export function ExamItemCard({ item, no, isFirst, isLast, onMove, onSaveEdit, onTakeOut, onRevertToAi, groupB }: Props) {
+export function ExamItemCard({ item, no, isFirst, isLast, onMove, onSaveEdit, onTakeOut, onRevertToAi, groupB, material }: Props) {
   const [editing, setEditing] = useState(false);
   const own = isOwn(item);
   const { draft } = item;
-  const checks = checkTask(draft);
+  const grounding = material ? groundTask(draft, material) : null;
+  const checks = [...checkTask(draft), ...(grounding?.checks ?? [])];
   const origin = own ? "Twoje zadanie" : item.decision === "edited" ? "Z AI, poprawione przez Ciebie" : "Z AI, zaakceptowane";
 
   return (
@@ -130,6 +135,7 @@ export function ExamItemCard({ item, no, isFirst, isLast, onMove, onSaveEdit, on
       ) : (
         <>
           <TaskView draft={draft} />
+          <SourceLine grounding={grounding} draft={draft} />
           {/* W klasówce strażnik odzywa się tylko wtedy, gdy coś się nie zgadza. */}
           {checks.some((c) => c.status === "problem") && <TruthBox checks={checks} />}
         </>

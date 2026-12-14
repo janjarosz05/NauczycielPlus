@@ -4,6 +4,8 @@ import type { TaskDraft } from "../../types";
 import { inspectScene } from "../checked";
 import { AIError } from "../errors";
 import type { AiInputs, AiProfile } from "../protocol";
+import { MATERIAL_MAX } from "../../exams/material";
+import { readInput } from "./input";
 import { buildRequest, SCENE_EXAMPLES, unwrapCode } from "./prompts";
 
 const profile: AiProfile = { subject: "matematyka", level: "7 klasa SP", style: "zwiezly", taskTypes: ["zamkniete"], notes: "bez podchwytliwych pytań" };
@@ -99,6 +101,41 @@ describe("zadania", () => {
     const spec = buildRequest("tasks", tasksInput());
     expect(() => spec.parse({ tasks: [] })).toThrow(AIError);
     expect(() => spec.parse(null)).toThrow(/złym formacie/);
+  });
+});
+
+describe("zadania z tekstu lekcji", () => {
+  const material = "W 1569 r. na sejmie w Lublinie zawarto unię realną. Powstało jedno państwo.";
+
+  it("tekst lekcji idzie na koniec danych, w granicach, z fragmentami bez zadań", () => {
+    const spec = buildRequest("tasks", tasksInput({ material, focus: ["Powstało jedno państwo."] }));
+    expect(spec.input).toContain(`TEKST LEKCJI (jedyne źródło faktów):\n<<<\n${material}\n>>>`);
+    expect(spec.input).toContain("Ułóż zadania tylko z nich:\n- Powstało jedno państwo.");
+    expect(spec.instructions).toContain("source: dosłowny cytat z TEKSTU LEKCJI");
+    expect(buildRequest("tasks", tasksInput()).input).not.toContain("TEKST LEKCJI");
+  });
+
+  it("cytat „skąd” bez cudzysłowów, tylko gdy był tekst lekcji", () => {
+    const reply = {
+      tasks: [{ type: "zamkniete", content: "Kiedy zawarto unię lubelską?", options: ["1569", "1385"], answer: "A", points: 1, rationale: "", source: "„W 1569 r. na sejmie w Lublinie zawarto unię realną.”" }],
+    };
+    expect(buildRequest("tasks", tasksInput({ count: 1, material })).parse(reply)[0].source).toBe(
+      "W 1569 r. na sejmie w Lublinie zawarto unię realną.",
+    );
+    expect(buildRequest("tasks", tasksInput({ count: 1 })).parse(reply)[0].source).toBeUndefined();
+  });
+
+  it("serwer przycina tekst lekcji i fragmenty do limitu", () => {
+    const input = readInput("tasks", {
+      topic: "unia lubelska",
+      count: 3,
+      types: ["otwarte"],
+      profile,
+      material: "x".repeat(MATERIAL_MAX + 500),
+      focus: [...Array.from({ length: 20 }, (_, i) => `fragment ${i}`), 7],
+    });
+    expect(input.material).toHaveLength(MATERIAL_MAX);
+    expect(input.focus).toHaveLength(12);
   });
 });
 

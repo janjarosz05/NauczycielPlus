@@ -57,6 +57,11 @@ export interface TaskDraft {
   points: number;
   /** Uzasadnienie AI: dlaczego takie zadanie. Pomaga nauczycielowi ocenić propozycję. */
   rationale: string;
+  /**
+   * Dosłowny cytat z tekstu lekcji, na którym AI oparło zadanie (tylko w klasówce z tekstem lekcji).
+   * Logika sprawdza, czy ten cytat naprawdę jest w tekście (lib/exams/material.ts).
+   */
+  source?: string;
 }
 
 /** Decyzja nauczyciela. AI nigdy jej nie ustawia. */
@@ -108,6 +113,11 @@ export interface Exam {
   level: string;
   /** Temat, o który nauczyciel prosi AI. */
   topic: string;
+  /**
+   * Tekst lekcji wklejony przez nauczyciela (fragment podręcznika, notatki, źródło).
+   * Gdy jest, AI układa zadania tylko z niego, a logika sprawdza je na jego tle.
+   */
+  material?: string;
   /** Polecenie dla uczniów, drukowane pod tytułem. */
   instructions: string;
   durationMin: number | null;
