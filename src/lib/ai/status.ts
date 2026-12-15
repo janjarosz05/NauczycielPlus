@@ -9,7 +9,7 @@
  * komunikatem, a pasek nad stroną i Profil mówią, co zrobić.
  */
 import { useSyncExternalStore } from "react";
-import { AIError } from "./errors";
+import { AIError, type AIErrorKind } from "./errors";
 import { mockProvider } from "./mock";
 import { AI_CODE_HEADER, AI_CODE_STORAGE_KEY, AI_ENDPOINT, type AiStatus } from "./protocol";
 import type { AIProvider } from "./provider";
@@ -21,13 +21,15 @@ import { createLocalStore } from "../store";
  * - real: prawdziwe AI,
  * - needs-code: serwer ma AI, ale ta przeglądarka nie ma dobrego kodu dostępu,
  * - mock: na serwerze nie ma jeszcze AI (brak klucza albo kodu w ustawieniach),
- * - offline: nie udało się zapytać serwera.
+ * - offline: nie udało się zapytać serwera (brak sieci albo serwer odmówił, np. za dużo zapytań na minutę).
  */
 export type AiMode = "checking" | "real" | "needs-code" | "mock" | "offline";
 
 export interface AiState {
   mode: AiMode;
   status: AiStatus | null;
+  /** Przy „offline”: co odpowiedział serwer, gdy odpowiedział, ale odmówił (np. limit zapytań). */
+  error?: { kind: AIErrorKind; message: string };
 }
 
 const SERVER_STATE: AiState = { mode: "checking", status: null };
@@ -35,6 +37,8 @@ const SERVER_STATE: AiState = { mode: "checking", status: null };
 let state: AiState = SERVER_STATE;
 let pending: Promise<void> | null = null;
 let checked = false;
+/** Kod, z którym serwer ostatnio odpowiedział o stanie AI. */
+let checkedCode: string | null = null;
 const listeners = new Set<() => void>();
 
 function setState(next: AiState) {
@@ -63,21 +67,43 @@ function modeOf(s: AiStatus): AiMode {
   return s.codeOk ? "real" : "needs-code";
 }
 
-/** Pyta serwer o stan AI. Równoległe wywołania czekają na to samo zapytanie. */
+const known = (s: AiState) => s.mode === "real" || s.mode === "mock" || s.mode === "needs-code";
+
+/**
+ * Pyta serwer o stan AI. Równoległe wywołania czekają na to samo zapytanie.
+ * Gdy serwer odmówi z powodu limitu zapytań, a kod się nie zmienił, zostaje poprzedni stan:
+ * ustawienia serwera nie zmieniają się z minuty na minutę, a nauczyciel nie powinien czytać o braku internetu.
+ */
 export function refreshAiStatus(): Promise<void> {
   if (pending) return pending;
   checked = true;
+  const before = state;
   setState({ ...state, mode: "checking" });
   pending = (async () => {
+    const code = getAiCode();
     try {
       const res = await fetch(AI_ENDPOINT, {
         method: "POST",
-        headers: { "Content-Type": "application/json", [AI_CODE_HEADER]: getAiCode() },
+        headers: { "Content-Type": "application/json", [AI_CODE_HEADER]: code },
         body: JSON.stringify({ op: "status" }),
       });
-      const body = (await res.json()) as { ok?: boolean; result?: AiStatus };
-      if (!body.ok || !body.result) throw new Error("status");
-      setState({ mode: modeOf(body.result), status: body.result });
+      const body = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        result?: AiStatus;
+        kind?: AIErrorKind;
+        message?: string;
+      };
+      if (body.ok && body.result) {
+        checkedCode = code;
+        setState({ mode: modeOf(body.result), status: body.result });
+        return;
+      }
+      if (res.status === 429 && known(before) && code === checkedCode) {
+        setState(before);
+        return;
+      }
+      const error = body.kind && body.message ? { kind: body.kind, message: body.message } : undefined;
+      setState({ mode: "offline", status: null, error });
     } catch {
       setState({ mode: "offline", status: null });
     } finally {
@@ -132,7 +158,7 @@ async function resolveProvider(): Promise<AIProvider> {
   if (!checked || state.mode === "offline") await refreshAiStatus();
   else if (pending) await pending;
   if (state.mode === "needs-code") throw new AIError("access", NEEDS_CODE_MESSAGE);
-  if (state.mode === "offline") throw new AIError("network", OFFLINE_MESSAGE);
+  if (state.mode === "offline") throw new AIError(state.error?.kind ?? "network", state.error?.message ?? OFFLINE_MESSAGE);
   return providerFor(state);
 }
 

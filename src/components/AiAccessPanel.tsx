@@ -9,7 +9,7 @@ import { useLocalStore } from "@/lib/store";
  * Kod zapisuje się od razu i osobno, bo nie jest częścią profilu: nie trafia do kopii.
  */
 export function AiAccessPanel() {
-  const { mode, status } = useAiState();
+  const { mode, status, error } = useAiState();
   const [saved] = useLocalStore(aiCodeStore);
   const [draft, setDraft] = useState("");
   const [tried, setTried] = useState(false);
@@ -55,7 +55,9 @@ export function AiAccessPanel() {
       );
       break;
     case "offline":
-      state = "Nie udało się połączyć ze stroną. Sprawdź internet; AI wróci, gdy połączenie się uda.";
+      state = error
+        ? `AI chwilowo nie odpowiada. ${error.message}`
+        : "Nie udało się połączyć ze stroną. Sprawdź internet; AI wróci, gdy połączenie się uda.";
       break;
   }
 

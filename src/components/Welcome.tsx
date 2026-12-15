@@ -44,10 +44,13 @@ export function Welcome() {
       setCodeError("");
       await setAiCode(code);
       setBusy(false);
-      if (getAiState().mode !== "real") {
+      const after = getAiState();
+      if (after.mode !== "real") {
         setCodeError(
-          getAiState().mode === "offline"
-            ? "Nie udało się sprawdzić kodu, bo nie ma połączenia ze stroną. Spróbuj jeszcze raz za chwilę."
+          after.mode === "offline"
+            ? after.error
+              ? `Nie udało się sprawdzić kodu. ${after.error.message}`
+              : "Nie udało się sprawdzić kodu, bo nie ma połączenia ze stroną. Spróbuj jeszcze raz za chwilę."
             : "Ten kod nie pasuje. Sprawdź, czy nie ma literówki, albo wyczyść pole i wpisz kod później w Profilu.",
         );
         return;

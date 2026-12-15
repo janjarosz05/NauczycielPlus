@@ -9,7 +9,7 @@ const warn =
 
 /** Pasek nad każdą stroną: czy treści pisze prawdziwe AI, czy szablony trybu próbnego, i co zrobić, żeby to zmienić. */
 export function AiModeBanner() {
-  const { mode } = useAiState();
+  const { mode, error } = useAiState();
   switch (mode) {
     case "checking":
       return (
@@ -36,7 +36,15 @@ export function AiModeBanner() {
     case "offline":
       return (
         <div role="note" data-testid="ai-mode" className={warn}>
-          <strong>Brak połączenia ze stroną.</strong> Sprawdź internet. Twoja praca jest zapisana w tej przeglądarce.
+          {error ? (
+            <>
+              <strong>AI chwilowo nie odpowiada.</strong> {error.message} Twoja praca jest zapisana w tej przeglądarce.
+            </>
+          ) : (
+            <>
+              <strong>Brak połączenia ze stroną.</strong> Sprawdź internet. Twoja praca jest zapisana w tej przeglądarce.
+            </>
+          )}
         </div>
       );
     default:
