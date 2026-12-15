@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { openFold } from "./fold";
 
 /**
  * Prawdziwe AI bez wydawania pieniędzy: trasę /api/ai zastępuje tu udawany serwer,
@@ -69,6 +70,30 @@ test("kod dostępu w Profilu włącza prawdziwe AI", async ({ page }) => {
   expect(tasks?.code).toBe(CODE);
   expect(tasks?.body).toContain("ułamki zwykłe");
   expect(tasks?.body).not.toContain("Pani Anna");
+});
+
+test("przedmiot i klasa wpisane przy klasówce idą do AI zamiast tych z profilu", async ({ page }) => {
+  const seen = await fakeServer(page, () => ({ ok: true, result: TASKS }));
+  // Nauczyciel historii, WOS i przedsiębiorczości: w profilu jeden przedmiot, klasówka z innego.
+  await page.addInitScript((code) => {
+    localStorage.setItem("np.aiCode", JSON.stringify(code));
+    localStorage.setItem("np.ui.welcomed", "true");
+    localStorage.setItem("np.profile", JSON.stringify({ subject: "historia", level: "liceum, klasa 2" }));
+  }, CODE);
+  await page.goto("/klasowki");
+  await page.getByRole("button", { name: "+ Nowa klasówka" }).click();
+  await page.waitForURL(/\/klasowki\/.+/);
+  const more = await openFold(page, "exam-more");
+  await more.getByRole("textbox", { name: "Przedmiot" }).fill("WOS");
+  await more.getByRole("textbox", { name: "Klasa / poziom" }).fill("liceum, klasa 3");
+  await page.getByLabel("Temat", { exact: true }).fill("trójpodział władzy");
+  await page.getByRole("button", { name: "Poproś AI o propozycje" }).click();
+  await expect(page.getByText("Który ułamek jest największy?")).toBeVisible();
+
+  const tasks = seen.find((s) => s.op === "tasks");
+  const profile = (JSON.parse(tasks?.body ?? "{}") as { input: { profile: { subject: string; level: string } } }).input.profile;
+  expect(profile.subject).toBe("WOS");
+  expect(profile.level).toBe("liceum, klasa 3");
 });
 
 test("błąd prawdziwego AI: komunikat z serwera i „Spróbuj jeszcze raz”", async ({ page }) => {

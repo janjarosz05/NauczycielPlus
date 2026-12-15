@@ -13,6 +13,7 @@ import { ThemePicker } from "@/components/looks/ThemePicker";
 import { SlidePreview } from "@/components/slides/SlidePreview";
 import { getProvider } from "@/lib/ai";
 import { aiErrorMessage } from "@/lib/ai/errors";
+import { profileForMaterial } from "@/lib/ai/protocol";
 import { newId } from "@/lib/collection";
 import { downloadPresentation } from "@/lib/export/download";
 import { plural } from "@/lib/pl";
@@ -64,7 +65,7 @@ function Editor({ p, profile }: { p: Presentation; profile: TeacherProfile }) {
             item,
             outline: base.outline,
             index: base.outline.findIndex((o) => o.id === item.id),
-            profile,
+            profile: profileForMaterial(profile, base),
             context: base.context,
             rejected: ops.rejectedSlides(base, item.id).map((s) => ({ draft: s.draft, reason: s.rejectionReason })),
           });
@@ -211,7 +212,12 @@ function OutlineStage({
     setError("");
     setBusy(true);
     try {
-      const drafts = await getProvider().proposeOutline({ topic: p.topic, count, profile, context: p.context });
+      const drafts = await getProvider().proposeOutline({
+        topic: p.topic,
+        count,
+        profile: profileForMaterial(profile, p),
+        context: p.context,
+      });
       up((x) => ops.setOutlineFromAi(x, drafts, drafts.map(() => newId())));
     } catch (err) {
       setError(aiErrorMessage(err));
