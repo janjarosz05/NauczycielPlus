@@ -1,5 +1,9 @@
 # Nauczyciel Plus: wersja HTML
 
+> **Wersja demonstracyjna.** Do codziennej pracy służy aplikacja Next.js (strona z prawdziwym AI na serwerze,
+> kodem dostępu i limitem kosztów). Ta wersja nie dostaje nowych funkcji, a klucz OpenAI trzyma w przeglądarce,
+> więc nie dawaj jej nauczycielom z własnym kluczem. Zostaje do pokazania pomysłu bez serwera.
+
 Jeden plik, `nauczyciel-plus.html`, który nauczyciel otwiera w przeglądarce. Bez instalacji i bez serwera.
 Strona sama łączy się z OpenAI kluczem, który nauczyciel wkleja w Ustawieniach. Bez klucza działa
 tryb próbny (udawane AI, bez kosztów), więc całą aplikację da się obejrzeć od razu.

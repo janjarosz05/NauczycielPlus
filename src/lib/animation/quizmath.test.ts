@@ -115,7 +115,7 @@ describe("strażnik pytania: odpowiedzi w quizie", () => {
       {
         status: "unverified",
         ref: "answer",
-        message: "Pytanie to rachunek (wynik: 14), ale odpowiedzi nie są liczbami, więc strażnik ich nie porównał.",
+        message: "Pytanie to rachunek (wynik: 14), ale odpowiedzi nie są liczbami, więc aplikacja ich nie porównała.",
       },
     ]);
   });
@@ -135,7 +135,7 @@ describe("strażnik pytania: pytania bez rachunku", () => {
       {
         status: "unverified",
         ref: "answer",
-        message: "Strażnik nie sprawdzi, czy odpowiedź A jest poprawna (to nie jest rachunek). Sprawdź to samodzielnie.",
+        message: "Aplikacja nie sprawdzi, czy odpowiedź A jest poprawna (to nie jest rachunek). Sprawdź to samodzielnie.",
       },
     ]);
   });

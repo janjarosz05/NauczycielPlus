@@ -8,6 +8,7 @@ import { createPresentation } from "@/lib/presentations/store";
 import { useProfile } from "@/lib/profile";
 import { useHydrated } from "@/lib/store";
 import { createVideo } from "@/lib/videos/store";
+import { useVideosShown } from "@/lib/videos/visible";
 import { IconDevice, IconExam, IconFilm, IconMenu, IconMoon, IconPlus, IconSlides, IconSun } from "./icons";
 import { applyUiTheme, setUiTheme, toggleGuide, useUiTheme } from "./prefs";
 import type { UiTheme } from "./uiPrefs";
@@ -75,6 +76,9 @@ function CreateMenu() {
   }, []);
   useDismiss(box, open, close);
 
+  const videosShown = useVideosShown();
+  const items = CREATE.filter((c) => c.kind !== "video" || videosShown);
+
   const create = (kind: (typeof CREATE)[number]["kind"]) => {
     setOpen(false);
     if (kind === "exam") router.push(`/klasowki/${createExam(profile).id}`);
@@ -100,7 +104,7 @@ function CreateMenu() {
         <div className="absolute top-12 right-0 z-50 w-72 rounded-2xl border border-border bg-card p-2 shadow-[var(--shadow-lift)]">
           <p className="px-3 pt-1 pb-2 text-sm font-semibold text-muted">Utwórz nowy materiał</p>
           <ul>
-            {CREATE.map(({ kind, label, hint, Icon }) => (
+            {items.map(({ kind, label, hint, Icon }) => (
               <li key={kind}>
                 <button
                   type="button"
@@ -191,7 +195,7 @@ function ThemeMenu() {
               </li>
             ))}
           </ul>
-          <p className="px-3 pt-2 pb-1 text-xs text-muted">Dotyczy tylko aplikacji. Wygląd prezentacji, filmików i wydruku wybierasz w profilu.</p>
+          <p className="px-3 pt-2 pb-1 text-xs text-muted">Dotyczy tylko aplikacji. Wygląd prezentacji i wydruku wybierasz w profilu.</p>
         </div>
       )}
     </div>

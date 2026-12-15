@@ -86,7 +86,7 @@ describe("strażnik kroków: kroki pominięte", () => {
       {
         status: "unverified",
         ref: "scene",
-        message: "Krok 1 strażnik pominął: to opis słowny albo zapis, którego nie umie policzyć.",
+        message: "Krok 1 aplikacja pominęła: to opis słowny albo zapis, którego nie umie policzyć.",
       },
     ]);
   });
@@ -97,7 +97,7 @@ describe("strażnik kroków: kroki pominięte", () => {
     expect(checks[checks.length - 1]).toEqual({
       status: "unverified",
       ref: "scene",
-      message: "Kroki 1 i 4 strażnik pominął: to opis słowny albo zapis, którego nie umie policzyć.",
+      message: "Kroki 1 i 4 aplikacja pominęła: to opis słowny albo zapis, którego nie umie policzyć.",
     });
   });
 

@@ -79,9 +79,9 @@ function checkGraph(s: WykresScene): Check[] {
 
 /** Czego strażnik nie sprawdza w danym rodzaju sceny: wiedza w zwykłym tekście. */
 const FACTS: Partial<Record<SceneSpec["kind"], string>> = {
-  punkty: "Treść punktów to wiedza, której strażnik nie sprawdza. Przeczytaj ją przed akceptacją.",
-  schemat: "Treść i kolejność etapów to wiedza, której strażnik nie sprawdza. Przeczytaj je przed akceptacją.",
-  "os-czasu": "Czy daty pasują do wydarzeń, strażnik nie wie. To sprawdź sam.",
+  punkty: "Treść punktów to wiedza, której aplikacja nie sprawdza. Przeczytaj ją przed akceptacją.",
+  schemat: "Treść i kolejność etapów to wiedza, której aplikacja nie sprawdza. Przeczytaj je przed akceptacją.",
+  "os-czasu": "Czy daty pasują do wydarzeń, aplikacja nie wie. To sprawdź sam.",
 };
 
 const cache = new WeakMap<SceneSpec, Check[]>();

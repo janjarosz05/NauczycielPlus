@@ -4,8 +4,9 @@ import { plural } from "@/lib/pl";
 import { countChecks, type Check } from "@/lib/animation/truth";
 
 /**
- * Wynik strażnika prawdy przy scenie: najpierw problemy, potem to, co nauczyciel musi sprawdzić sam,
- * a na końcu (zwinięte) to, co logika sprawdziła i się zgadza.
+ * Wynik kontroli (w kodzie: strażnik prawdy i strażnik klucza): najpierw problemy, potem to, co nauczyciel
+ * musi sprawdzić sam, a na końcu (zwinięte) to, co logika sprawdziła i się zgadza.
+ * Nazwa dla nauczyciela mówi tylko tyle, ile kontrola umie: liczy i porównuje, ale nie zna prawdy o świecie.
  */
 export function TruthBox({ checks }: { checks: Check[] }) {
   if (!checks.length) return null;
@@ -16,7 +17,7 @@ export function TruthBox({ checks }: { checks: Check[] }) {
   const parts = [
     n.problem > 0 && `${n.problem} ${plural(n.problem, "problem", "problemy", "problemów")}`,
     n.unverified > 0 && `do sprawdzenia przez Ciebie: ${n.unverified}`,
-    n.ok > 0 && `sprawdzone: ${n.ok}`,
+    n.ok > 0 && `zgadza się: ${n.ok}`,
   ].filter(Boolean);
 
   return (
@@ -25,7 +26,7 @@ export function TruthBox({ checks }: { checks: Check[] }) {
       data-testid="truth-box"
     >
       <p className="font-medium">
-        Strażnik prawdy <span className="font-normal text-muted">· {parts.join(" · ")}</span>
+        Kontrola aplikacji <span className="font-normal text-muted">· {parts.join(" · ")}</span>
       </p>
       {problems.map((c, i) => (
         <p key={`p${i}`} className="text-red-600">
@@ -39,7 +40,7 @@ export function TruthBox({ checks }: { checks: Check[] }) {
       ))}
       {done.length > 0 && (
         <details className="text-muted">
-          <summary className="cursor-pointer">Co strażnik sprawdził ({done.length})</summary>
+          <summary className="cursor-pointer">Co aplikacja sprawdziła ({done.length})</summary>
           <ul className="mt-1 space-y-1">
             {done.map((c, i) => (
               <li key={i} className="text-ok">
@@ -47,6 +48,9 @@ export function TruthBox({ checks }: { checks: Check[] }) {
               </li>
             ))}
           </ul>
+          <p className="mt-1 text-xs">
+            Aplikacja liczy rachunki i porównuje z tekstem lekcji. Faktów spoza tekstu nie zna: te sprawdzasz Ty.
+          </p>
         </details>
       )}
     </div>

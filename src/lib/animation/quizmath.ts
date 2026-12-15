@@ -196,7 +196,7 @@ function compareOptions(options: string[], marked: number, exp: Expected): Check
     return {
       status: "unverified",
       ref: "answer",
-      message: `Pytanie to ${exp.equation ? "równanie" : "rachunek"} (wynik: ${exp.result}), ale odpowiedzi nie są liczbami, więc strażnik ich nie porównał.`,
+      message: `Pytanie to ${exp.equation ? "równanie" : "rachunek"} (wynik: ${exp.result}), ale odpowiedzi nie są liczbami, więc aplikacja ich nie porównała.`,
     };
   }
   const right = options
@@ -249,7 +249,7 @@ export function checkQuiz(q: { question: string; options: string[]; answer: numb
     out.push({
       status: "unverified",
       ref: "answer",
-      message: `Strażnik nie sprawdzi, czy odpowiedź ${letter(q.answer)} jest poprawna (to nie jest rachunek). Sprawdź to samodzielnie.`,
+      message: `Aplikacja nie sprawdzi, czy odpowiedź ${letter(q.answer)} jest poprawna (to nie jest rachunek). Sprawdź to samodzielnie.`,
     });
     return out;
   }

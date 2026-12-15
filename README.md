@@ -93,6 +93,11 @@ klucza (API keys → edycja klucza → Monthly spend limit → Set hard limit) a
 łączy się z OpenAI kluczem nauczyciela (albo działa w trybie próbnym bez klucza). Klasówki, prezentacje
 i research z tą samą zasadą decyzji nauczyciela. Opis i budowa: [html/README.md](html/README.md).
 
+**To wersja demonstracyjna, nie do codziennej pracy.** Główna aplikacja to strona Next.js powyżej.
+Wersja HTML nie dostaje nowych funkcji (nie ma np. klasówki z tekstu lekcji ani wersji dostosowanej),
+a klucz OpenAI trzyma w przeglądarce, więc nie dawaj jej nauczycielom z własnym kluczem.
+Zostaje do pokazania pomysłu bez serwera.
+
 ## Plan
 
 1. Szkielet, profil nauczyciela, udawane AI, przegląd propozycji ✓
@@ -100,4 +105,7 @@ i research z tą samą zasadą decyzji nauczyciela. Opis i budowa: [html/README.
 3. Generator prezentacji: konspekt → zatwierdzenie → slajdy → eksport PPTX ✓
 4. Podłączenie prawdziwego modelu AI: OpenAI przez serwer, kod dostępu, limity ✓ (do sprawdzenia na prawdziwych tematach)
 
-Dodatkowo (poza planem, na prośbę): filmiki animowane kodem, scenariusz → sceny → MP4 ✓ ← **tu jesteśmy**
+Dodatkowo (poza planem, na prośbę): filmiki animowane kodem, scenariusz → sceny → MP4 ✓.
+Na razie schowane: nauczyciel włącza je w Profilu („Filmiki”), a kto ma już filmik, widzi je zawsze.
+
+Teraz: pierwsi nauczyciele, czyli prawdziwe AI na prawdziwych tematach i drobne poprawki po audycie. ← **tu jesteśmy**

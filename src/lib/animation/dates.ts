@@ -236,13 +236,13 @@ export function checkChronology(events: TimelineEvent[]): Check[] {
     checks.push({
       status: "unverified",
       ref: "scene",
-      message: `Strażnik nie rozpoznał daty: „${unknown[0]}”. Jej miejsce sprawdź sam.`,
+      message: `Aplikacja nie rozpoznała daty: „${unknown[0]}”. Jej miejsce sprawdź sam.`,
     });
   } else if (unknown.length > 1) {
     checks.push({
       status: "unverified",
       ref: "scene",
-      message: `Strażnik nie rozpoznał dat: ${unknown.map((t) => `„${t}”`).join(", ")}. Ich kolejność sprawdź sam.`,
+      message: `Aplikacja nie rozpoznała dat: ${unknown.map((t) => `„${t}”`).join(", ")}. Ich kolejność sprawdź sam.`,
     });
   }
 

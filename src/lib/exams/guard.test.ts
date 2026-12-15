@@ -105,7 +105,7 @@ describe("zadanie obliczeniowe", () => {
 
   it("mówi wprost, gdy klucz nie podaje jednej liczby", () => {
     expect(summary(computed("Oblicz 3 · 4.", "12 cm² (3 · 4)"))).toEqual([
-      "unverified: W treści jest rachunek (wynik: 12), ale klucz nie podaje jednej liczby, więc strażnik go nie porównał.",
+      "unverified: W treści jest rachunek (wynik: 12), ale klucz nie podaje jednej liczby, więc aplikacja go nie porównała.",
     ]);
   });
 

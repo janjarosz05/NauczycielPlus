@@ -331,7 +331,7 @@ export function checkSteps(steps: Step[]): Check[] {
     out.push({
       status: "unverified",
       ref: "scene",
-      message: `${skippedLabel(skipped)} strażnik pominął: to opis słowny albo zapis, którego nie umie policzyć.`,
+      message: `${skippedLabel(skipped)} aplikacja pominęła: to opis słowny albo zapis, którego nie umie policzyć.`,
     });
   }
   return out;

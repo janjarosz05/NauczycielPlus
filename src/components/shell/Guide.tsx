@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMaterials } from "@/components/materials/useMaterials";
 import type { MaterialKind } from "@/lib/materials";
 import { useHydrated } from "@/lib/store";
+import { useVideosShown } from "@/lib/videos/visible";
 import { IconExam, IconFilm, IconProfile, IconSlides, IconStart } from "./icons";
 
 const isActive = (href: string, path?: string) =>
@@ -17,6 +18,7 @@ const isActive = (href: string, path?: string) =>
 export function Guide({ active }: { active?: string }) {
   const hydrated = useHydrated();
   const materials = useMaterials();
+  const videosShown = useVideosShown();
   const waiting = (kind: MaterialKind) => materials.filter((m) => m.kind === kind).reduce((n, m) => n + m.pending, 0);
 
   const link = (href: string, label: string, Icon: (p: { className?: string }) => React.ReactNode, count = 0) => (
@@ -43,7 +45,7 @@ export function Guide({ active }: { active?: string }) {
         </li>
         {link("/klasowki", "Klasówki", IconExam, waiting("exam"))}
         {link("/prezentacje", "Prezentacje", IconSlides, waiting("presentation"))}
-        {link("/filmiki", "Filmiki", IconFilm, waiting("video"))}
+        {(videosShown || isActive("/filmiki", active)) && link("/filmiki", "Filmiki", IconFilm, waiting("video"))}
         <li className="guide-sep" aria-hidden />
         {link("/profil", "Mój profil", IconProfile)}
       </ul>
