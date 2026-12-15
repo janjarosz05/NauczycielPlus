@@ -1,6 +1,7 @@
 import type { OutlineDraft, SlideDraft, TaskDraft, TaskType, TeacherProfile } from "../types";
 import { STYLE_LABELS } from "../types";
 import { AIError, takeDebugFailure, takeDebugSloppy } from "./errors";
+import { spots, taskFromSpot, usedSources } from "./mockMaterial";
 import { mockScene, mockSceneFix, mockStoryboard, spoilScene } from "./mockVideo";
 import type { AIProvider, ProposeOutlineInput, ProposeSlideInput, ProposeTasksInput } from "./provider";
 
@@ -102,9 +103,20 @@ export const mockProvider: AIProvider = {
   async proposeTasks(input) {
     await wait(500);
     const types = input.types.length ? input.types : (["otwarte"] as TaskType[]);
+    // Z tekstem lekcji: zadania z jego zdań, na zmianę z kolejnych fragmentów, bez zdań już użytych.
+    const used = usedSources(input);
+    const all = input.material?.trim() ? spots(input.material, input.focus) : [];
+    const fresh = all.filter((s) => !used.has(s.sentence));
+    const pool = fresh.length ? fresh : all;
+    // Prośba o pominięte fragmenty zaczyna od pierwszego zdania każdego z nich; zwykła prośba od kolejnego miejsca.
+    const start = pool.length && !input.focus?.length ? counter % pool.length : 0;
+    let next = 0;
     return Array.from({ length: input.count }, (_, i) => {
       counter += 1;
-      return makeTask(types[i % types.length], input, counter);
+      const type = types[i % types.length];
+      if (!pool.length || type === "obliczeniowe") return makeTask(type, input, counter);
+      const spot = pool[(start + next++) % pool.length];
+      return taskFromSpot(type, spot, input, counter);
     });
   },
 

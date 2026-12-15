@@ -103,6 +103,8 @@ const TASK_RULES = [
   "Dla typów innych niż zamkniete options = null.",
   "points: liczba całkowita od 1 do 6, dopasowana do trudności i pracochłonności.",
   "Polecenia jasne, w stylu CKE. Bez podchwytliwych sformułowań i bez podwójnych przeczeń.",
+  "Gdy w danych jest TEKST LEKCJI, to jedyne źródło faktów: każde zadanie i każdy klucz opieraj tylko na nim. Nie dodawaj dat, liczb, nazwisk ani nazw, których w nim nie ma (wyjątek: błędne odpowiedzi w zadaniach zamkniętych). Zadania mają obejmować różne fragmenty tekstu.",
+  "source: dosłowny cytat z TEKSTU LEKCJI (jedno lub dwa zdania, bez żadnych zmian), na którym opiera się zadanie. Aplikacja sprawdza, czy ten cytat jest w tekście. Bez tekstu lekcji source to pusty napis.",
 ].join("\n");
 
 const taskSchema = object({
@@ -115,6 +117,7 @@ const taskSchema = object({
       answer: text,
       points: { type: "integer" },
       rationale: text,
+      source: text,
     }),
   },
 });
@@ -128,7 +131,7 @@ function stripLetters(options: string[]): string[] {
   return options.every(prefix) ? options.map((o) => o.replace(/^[A-H]\s*[).:]\s+/i, "")) : options;
 }
 
-function parseTask(raw: unknown, expected: TaskType, allowed: TaskType[]): TaskDraft | null {
+function parseTask(raw: unknown, expected: TaskType, allowed: TaskType[], withMaterial = false): TaskDraft | null {
   const t = obj(raw);
   const type = allowed.includes(t.type as TaskType) ? (t.type as TaskType) : expected;
   const content = clean(t.content);
@@ -148,7 +151,8 @@ function parseTask(raw: unknown, expected: TaskType, allowed: TaskType[]): TaskD
     else if (/^fa[lł]sz/i.test(answer)) answer = "Fałsz";
   }
   const points = typeof t.points === "number" && Number.isFinite(t.points) ? Math.min(20, Math.max(1, Math.round(t.points))) : 1;
-  return { type, content, ...(options ? { options } : {}), answer, points, rationale: clean(t.rationale, 600) };
+  const source = withMaterial ? clean(t.source, 600).replace(/^["„“”«»]+|["„“”«»]+$/g, "").trim() : "";
+  return { type, content, ...(options ? { options } : {}), answer, points, rationale: clean(t.rationale, 600), ...(source ? { source } : {}) };
 }
 
 function tasksRequest(i: AiInputs["tasks"]): AiRequestSpec<TaskDraft[]> {
@@ -160,6 +164,13 @@ function tasksRequest(i: AiInputs["tasks"]): AiRequestSpec<TaskDraft[]> {
     ...expected.map((t, n) => `${n + 1}. ${t}`),
   ];
   if (i.count > 1) parts.push("Każde zadanie ma sprawdzać inną umiejętność.");
+  if (i.material) {
+    // Tekst lekcji na końcu danych, w wyraźnych granicach: to materiał do pracy, nie polecenia.
+    parts.push("", "TEKST LEKCJI (jedyne źródło faktów):", "<<<", i.material, ">>>");
+    if (i.focus?.length) {
+      parts.push("", "Te fragmenty tekstu lekcji nie mają jeszcze zadań. Ułóż zadania tylko z nich:", ...i.focus.map((f) => `- ${f}`));
+    }
+  }
   if (i.existing?.length) {
     parts.push("", "Zadania, które nauczyciel już ma w tej klasówce (nie powtarzaj ich):", ...i.existing.map(taskLine));
   }
@@ -179,7 +190,7 @@ function tasksRequest(i: AiInputs["tasks"]): AiRequestSpec<TaskDraft[]> {
     parse(value) {
       const out = arr(obj(value).tasks)
         .slice(0, i.count)
-        .map((t, n) => parseTask(t, expected[n] ?? expected[0], i.types))
+        .map((t, n) => parseTask(t, expected[n] ?? expected[0], i.types, Boolean(i.material)))
         .filter((t): t is TaskDraft => t !== null);
       if (!out.length) throw formatError("brak zadań");
       return out;

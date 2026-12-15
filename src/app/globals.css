@@ -321,6 +321,41 @@ details > summary:hover {
   }
 
   /*
+   * „Skąd”: zdanie z tekstu lekcji, z którego jest zadanie. Cienka linia po lewej jak przy cytacie
+   * w podręczniku; bez kursywy, bo kursywa gorzej się czyta (dysleksja).
+   */
+  .source-line {
+    @apply space-y-0.5 text-sm;
+    border-left: 3px solid var(--line-strong);
+    padding: 0.125rem 0 0.125rem 0.75rem;
+  }
+  .source-line .source-tag {
+    @apply block text-xs font-semibold;
+    color: var(--muted);
+  }
+
+  /*
+   * Pokrycie tekstu lekcji: jeden odcinek na fragment. Zielonkawy (ok) = jest zadanie w klasówce,
+   * zakreślacz = czeka propozycja, pusty = fragment bez zadania. Liczby obok mówią to samo słowami.
+   */
+  .coverage-strip {
+    @apply flex gap-1;
+  }
+  .coverage-strip > span {
+    @apply h-2.5 flex-1 rounded-full;
+    background: var(--card-sunk);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+  .coverage-strip > span[data-state="kept"] {
+    background: var(--ok);
+    box-shadow: none;
+  }
+  .coverage-strip > span[data-state="pending"] {
+    background: var(--highlight);
+    box-shadow: none;
+  }
+
+  /*
    * Zwijana sekcja (components/Fold.tsx): rzadsze ustawienia pod jednym wierszem.
    * Wiersz ma 44 px wysokości (cel dotyku), strzałka obraca się przy rozwinięciu.
    */

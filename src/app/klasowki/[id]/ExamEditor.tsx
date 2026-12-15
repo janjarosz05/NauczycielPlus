@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AiError } from "@/components/AiError";
 import { Fold } from "@/components/Fold";
 import { NumberField } from "@/components/NumberField";
@@ -12,6 +12,7 @@ import { InboxCard } from "@/components/tasks/InboxCard";
 import { TaskForm } from "@/components/tasks/TaskForm";
 import { getProvider } from "@/lib/ai";
 import { aiErrorMessage } from "@/lib/ai/errors";
+import { coverage, excerpt, indexMaterial, MATERIAL_MAX, type MaterialIndex } from "@/lib/exams/material";
 import * as ops from "@/lib/exams/ops";
 import { newId, updateExam, useExam } from "@/lib/exams/store";
 import { downloadExam, type ExportFormat } from "@/lib/export/download";
@@ -50,6 +51,8 @@ function Editor({ exam, profile }: { exam: Exam; profile: TeacherProfile }) {
   const s = ops.summary(exam);
   const inboxRef = useRef<HTMLDivElement>(null);
   const gen = useGenerator(exam, profile, up, inboxRef);
+  // Tekst lekcji dzielimy na fragmenty raz na zmianę tekstu, a nie przy każdej karcie zadania.
+  const material = useMemo(() => indexMaterial(exam.material), [exam.material]);
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -57,7 +60,7 @@ function Editor({ exam, profile }: { exam: Exam; profile: TeacherProfile }) {
         ← Wszystkie klasówki
       </Link>
 
-      <ExamTop exam={exam} up={up} gen={gen} />
+      <ExamTop exam={exam} up={up} gen={gen} material={material} />
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <section className="space-y-4" aria-labelledby="proposals-heading">
@@ -67,15 +70,15 @@ function Editor({ exam, profile }: { exam: Exam; profile: TeacherProfile }) {
             </h2>
             <p className="text-sm text-muted">AI proponuje. Nic nie trafia do klasówki bez Twojej decyzji.</p>
           </div>
-          {gen.busy && <Waiting count={gen.count} seconds={gen.seconds} />}
+          {gen.busy && <Waiting count={gen.asked} seconds={gen.seconds} />}
           {!gen.busy && pending.length === 0 && (
             <div className="rounded-lg border border-dashed border-border p-4 text-sm text-muted" data-testid="inbox-empty">
               {exam.items.some((p) => !ops.isOwn(p))
                 ? "Wszystkie propozycje mają już Twoją decyzję. Możesz poprosić o kolejne u góry."
-                : "Tu pojawią się propozycje AI. Wpisz temat u góry i kliknij „Poproś AI o propozycje”."}
+                : `Tu pojawią się propozycje AI. Wpisz temat u góry i kliknij „${askLabel(Boolean(material), false)}”.`}
             </div>
           )}
-          <Inbox exam={exam} profile={profile} up={up} pending={pending} />
+          <Inbox exam={exam} profile={profile} up={up} pending={pending} material={material} />
           {rejected.length > 0 && (
             <details className="text-sm">
               <summary className="cursor-pointer text-muted">Odrzucone propozycje ({rejected.length})</summary>
@@ -103,6 +106,7 @@ function Editor({ exam, profile }: { exam: Exam; profile: TeacherProfile }) {
               Zadania: {s.kept} · Razem: {s.points} pkt
             </p>
           </div>
+          {material && kept.length > 0 && <CoveragePanel exam={exam} material={material} gen={gen} />}
           {kept.length === 0 && (
             <div className="rounded-lg border border-dashed border-border p-4 text-sm text-muted">
               Jeszcze nic tu nie ma. Zaakceptuj propozycje AI albo dodaj własne zadanie.
@@ -119,6 +123,7 @@ function Editor({ exam, profile }: { exam: Exam; profile: TeacherProfile }) {
               onSaveEdit={(d) => up((e) => ops.saveEdit(e, p.id, d))}
               onTakeOut={() => up((e) => ops.takeOut(e, p.id))}
               onRevertToAi={() => up((e) => ops.revertToAi(e, p.id))}
+              material={material}
               groupB={
                 exam.groupB
                   ? {
@@ -226,6 +231,10 @@ function useGenerator(exam: Exam, profile: TeacherProfile, up: Up, inboxRef: Rea
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [seconds, setSeconds] = useState(0);
+  /** Fragmenty tekstu lekcji z ostatniej prośby: „Spróbuj jeszcze raz” prosi o to samo. */
+  const lastFocus = useRef<string[] | undefined>(undefined);
+  /** Ile propozycji AI właśnie układa (przy prośbie o pominięte fragmenty: tyle, ile fragmentów). */
+  const [asked, setAsked] = useState(count);
   const activeTypes = types ?? profile.taskTypes;
   const hasItems = exam.items.some((p) => !ops.isOwn(p));
 
@@ -246,19 +255,25 @@ function useGenerator(exam: Exam, profile: TeacherProfile, up: Up, inboxRef: Rea
     el.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
   }
 
-  async function generate() {
+  /** `focus`: fragmenty tekstu lekcji bez zadań; AI układa wtedy po jednym zadaniu z każdego (najwyżej 8). */
+  async function generate(focus?: string[]) {
+    lastFocus.current = focus;
+    const n = focus?.length ? Math.min(focus.length, MAX_FOCUS) : count;
+    setAsked(n);
     setError("");
     setSeconds(0);
     setBusy(true);
     requestAnimationFrame(showInbox);
     const topic = exam.topic.trim();
+    const material = exam.material?.trim();
     try {
       const drafts = await getProvider().proposeTasks({
         topic: exam.topic,
-        count,
+        count: n,
         types: activeTypes,
         profile,
         existing: ops.keptItems(exam).map((p) => p.draft),
+        ...(material ? { material, ...(focus?.length ? { focus: focus.slice(0, MAX_FOCUS) } : {}) } : {}),
       });
       up((e) => ({
         ...ops.append(e, drafts.map((d) => ops.newProposal(newId(), d))),
@@ -276,8 +291,23 @@ function useGenerator(exam: Exam, profile: TeacherProfile, up: Up, inboxRef: Rea
     }
   }
 
-  return { count, setCount, activeTypes, setTypes, busy, error, seconds, hasItems, generate };
+  const retry = () => generate(lastFocus.current);
+
+  return { count, setCount, activeTypes, setTypes, busy, error, seconds, hasItems, generate, retry, asked };
 }
+
+/** Najwięcej pominiętych fragmentów w jednej prośbie: więcej propozycji naraz trudno przejrzeć. */
+const MAX_FOCUS = 8;
+
+/** Napis na głównym przycisku: z tekstem lekcji mówi, że zadania będą z tego tekstu. */
+const askLabel = (withMaterial: boolean, more: boolean) =>
+  withMaterial
+    ? more
+      ? "Poproś o kolejne zadania z tekstu"
+      : "Poproś AI o zadania z tekstu lekcji"
+    : more
+      ? "Poproś o kolejne propozycje"
+      : "Poproś AI o propozycje";
 
 const isDefaultTitle = (title: string) => !title.trim() || title.trim() === "Nowa klasówka";
 const capitalize = (t: string) => t.charAt(0).toLocaleUpperCase("pl") + t.slice(1);
@@ -286,7 +316,7 @@ const capitalize = (t: string) => t.charAt(0).toLocaleUpperCase("pl") + t.slice(
  * Góra klasówki: tytuł, temat i jeden przycisk do AI. To wystarcza na start. Przedmiot i klasa
  * przychodzą z profilu, więc razem z resztą rzadszych ustawień czekają pod „Więcej ustawień”.
  */
-function ExamTop({ exam, up, gen }: { exam: Exam; up: Up; gen: Gen }) {
+function ExamTop({ exam, up, gen, material }: { exam: Exam; up: Up; gen: Gen; material: MaterialIndex | null }) {
   const field = (key: "subject" | "level") => (e: React.ChangeEvent<HTMLInputElement>) =>
     up((x) => ({ ...x, [key]: e.target.value }));
   const typeNames = gen.activeTypes.map((t) => TASK_TYPE_LABELS[t].replace(/ \(.*\)$/, "").toLowerCase());
@@ -324,13 +354,14 @@ function ExamTop({ exam, up, gen }: { exam: Exam; up: Up; gen: Gen }) {
           <NumberField min={1} max={20} className="input mt-1" value={gen.count} onChange={(n) => gen.setCount(n ?? gen.count)} />
         </label>
         <button className="btn-primary min-h-10" disabled={gen.busy || !exam.topic.trim() || gen.activeTypes.length === 0}>
-          {gen.busy ? "AI przygotowuje propozycje…" : gen.hasItems ? "Poproś o kolejne propozycje" : "Poproś AI o propozycje"}
+          {gen.busy ? "AI przygotowuje propozycje…" : askLabel(Boolean(material), gen.hasItems)}
         </button>
       </form>
       {gen.activeTypes.length === 0 && (
         <p className="text-sm text-amber-700">Zaznacz co najmniej jeden typ zadań w „Więcej ustawień”.</p>
       )}
-      {gen.error && <AiError message={gen.error} onRetry={gen.generate} disabled={gen.busy} />}
+      {gen.error && <AiError message={gen.error} onRetry={gen.retry} disabled={gen.busy} />}
+      <MaterialFold exam={exam} up={up} material={material} />
       <Fold title="Więcej ustawień" hint={hint} testId="exam-more">
         <div className="grid gap-3 sm:grid-cols-[1fr_1fr_8rem]">
           <label className="block text-sm">
@@ -383,6 +414,102 @@ function ExamTop({ exam, up, gen }: { exam: Exam; up: Up; gen: Gen }) {
   );
 }
 
+/**
+ * Tekst lekcji: nauczyciel wkleja to, z czego uczniowie się uczyli, a AI układa zadania tylko z tego.
+ * Domyślnie zwinięty (klasówka z samego tematu działa jak dotąd); z tekstem otwiera się sam.
+ */
+function MaterialFold({ exam, up, material }: { exam: Exam; up: Up; material: MaterialIndex | null }) {
+  const helpId = useId();
+  const text = exam.material ?? "";
+  const n = material?.passages.length ?? 0;
+  const fragments = `${n} ${plural(n, "fragment", "fragmenty", "fragmentów")}`;
+  return (
+    <Fold
+      title="Tekst lekcji"
+      hint={material ? `${fragments} · zadania tylko z tego tekstu` : "opcjonalnie · wklej fragment podręcznika, a zadania będą tylko z niego"}
+      open={Boolean(material)}
+      testId="exam-material"
+    >
+      <p id={helpId} className="text-sm">
+        Wklej tekst, z którego uczniowie się uczyli: fragment podręcznika, notatkę z lekcji albo źródło. AI ułoży zadania
+        tylko z niego i przy każdym poda zdanie, z którego je wzięło. Logika sprawdzi, czy to zdanie naprawdę jest w
+        tekście i czy daty, liczby i nazwy z zadania w nim są.
+      </p>
+      <textarea
+        className="input min-h-44 leading-relaxed"
+        aria-label="Tekst lekcji"
+        aria-describedby={helpId}
+        maxLength={MATERIAL_MAX}
+        placeholder="np. W 1569 r. na sejmie w Lublinie Korona Królestwa Polskiego i Wielkie Księstwo Litewskie zawarły unię realną…"
+        value={text}
+        onChange={(e) => up((x) => ({ ...x, material: e.target.value }))}
+      />
+      <p className="text-xs text-muted tabular-nums" data-testid="material-count">
+        {text.length.toLocaleString("pl-PL")} z {MATERIAL_MAX.toLocaleString("pl-PL")} znaków
+        {material ? ` · ${fragments}: akapit to fragment, a długi akapit dzieli się na kilka` : ""}. Tekst zostaje w tej
+        klasówce, a do AI trafia tylko z prośbą o zadania.
+      </p>
+    </Fold>
+  );
+}
+
+/**
+ * Pokrycie tekstu lekcji: z których fragmentów są zadania w klasówce. Odcinek na fragment i to samo słowami;
+ * fragmenty bez zadań można jednym kliknięciem oddać AI do ułożenia zadań.
+ */
+function CoveragePanel({ exam, material, gen }: { exam: Exam; material: MaterialIndex; gen: Gen }) {
+  const kept = coverage(
+    ops.keptItems(exam).map((p) => p.draft),
+    material,
+  );
+  const waiting = coverage(
+    ops.pendingItems(exam).map((p) => p.draft),
+    material,
+  );
+  const keptMissing = new Set(kept.uncovered.map((p) => p.index));
+  const waitingMissing = new Set(waiting.uncovered.map((p) => p.index));
+  const state = (i: number) => (!keptMissing.has(i) ? "kept" : !waitingMissing.has(i) ? "pending" : "none");
+  const total = material.passages.length;
+  const missing = kept.uncovered.filter((p) => waitingMissing.has(p.index));
+  const asked = Math.min(missing.length, MAX_FOCUS);
+
+  return (
+    <div className="space-y-2 rounded-lg border border-border bg-card p-3 text-sm" data-testid="coverage">
+      <p>
+        <strong className="font-semibold">Tekst lekcji:</strong> zadania w klasówce sprawdzają {kept.covered} z {total}{" "}
+        {plural(total, "fragmentu", "fragmentów", "fragmentów")}.
+      </p>
+      <div className="coverage-strip" aria-hidden>
+        {material.passages.map((p) => (
+          <span key={p.index} data-state={state(p.index)} title={`Fragment ${p.index + 1}`} />
+        ))}
+      </div>
+      {kept.uncovered.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-muted">Fragmenty bez zadań w klasówce ({kept.uncovered.length})</summary>
+          <ul className="mt-2 space-y-1.5">
+            {kept.uncovered.map((p) => (
+              <li key={p.index} className="text-muted">
+                <span className="font-semibold text-foreground">Fragment {p.index + 1}</span>
+                {!waitingMissing.has(p.index) && " (czeka propozycja)"}: {excerpt(p.text, 140)}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {missing.length > 0 ? (
+        <button className="btn" disabled={gen.busy} onClick={() => void gen.generate(missing.map((p) => p.text))}>
+          Poproś AI o {asked} {plural(asked, "zadanie", "zadania", "zadań")} z pominiętych fragmentów
+        </button>
+      ) : (
+        kept.uncovered.length > 0 && (
+          <p className="text-muted">Pozostałe fragmenty mają już propozycje, które czekają na Twoją decyzję.</p>
+        )
+      )}
+    </div>
+  );
+}
+
 /** Miejsce na propozycje, zanim przyjdą: widać, że AI pracuje i od ilu sekund. */
 function Waiting({ count, seconds }: { count: number; seconds: number }) {
   return (
@@ -402,7 +529,19 @@ function Waiting({ count, seconds }: { count: number; seconds: number }) {
   );
 }
 
-function Inbox({ exam, profile, up, pending }: { exam: Exam; profile: TeacherProfile; up: Up; pending: ops.Item[] }) {
+function Inbox({
+  exam,
+  profile,
+  up,
+  pending,
+  material,
+}: {
+  exam: Exam;
+  profile: TeacherProfile;
+  up: Up;
+  pending: ops.Item[];
+  material: MaterialIndex | null;
+}) {
   const [replacing, setReplacing] = useState(0);
   /** Zamienniki, których AI nie dostarczyło: odrzucone zadanie, powód i komunikat. */
   const [failed, setFailed] = useState<{ item: ops.Item; reason: string; message: string }[]>([]);
@@ -423,6 +562,7 @@ function Inbox({ exam, profile, up, pending }: { exam: Exam; profile: TeacherPro
         profile,
         rejected: [{ draft: item.draft, reason: reason || undefined }],
         existing: ops.keptItems(exam).map((p) => p.draft),
+        ...(exam.material?.trim() ? { material: exam.material.trim() } : {}),
       });
       if (replacement) up((e) => ops.insertAfter(e, item.id, [ops.newProposal(newId(), replacement)]));
     } catch (err) {
@@ -449,6 +589,7 @@ function Inbox({ exam, profile, up, pending }: { exam: Exam; profile: TeacherPro
           onAccept={() => up((e) => ops.accept(e, p.id))}
           onSaveEdit={(d) => up((e) => ops.saveEdit(e, p.id, d))}
           onReject={(reason) => rejectAndReplace(p, reason)}
+          material={material}
         />
       ))}
       {replacing > 0 && <p className="text-sm text-muted">AI przygotowuje zamiennik…</p>}

@@ -3,6 +3,7 @@
  * każde pole sprawdzamy i przycinamy, zanim trafi do polecenia dla AI (i do rachunku za tokeny).
  */
 import { SCENE_KINDS, type SceneKind } from "../../animation/scene";
+import { MATERIAL_MAX } from "../../exams/material";
 import { STYLE_LABELS, TASK_TYPE_LABELS, type Style, type TaskType } from "../../types";
 import type { OutlineDraft, SceneDraft, SlideDraft, StoryboardDraft, TaskDraft } from "../../types";
 import type { RejectionFeedback } from "../provider";
@@ -119,6 +120,8 @@ export function readInput<K extends AiOp>(op: K, raw: unknown): AiInputs[K] {
         profile,
         rejected: rejections(v.rejected, 10, readTask),
         existing: list(v.existing, 40, readTask),
+        material: str(v.material, MATERIAL_MAX),
+        focus: list(v.focus, 12, (x) => str(x, 1500) || null),
       } satisfies AiInputs["tasks"] as AiInputs[K];
     }
     case "outline":

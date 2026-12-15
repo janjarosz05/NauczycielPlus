@@ -115,7 +115,8 @@ export function AiAccessPanel() {
       ) : null}
       <p className="text-xs text-muted">
         Kod zostaje tylko w tej przeglądarce i nie trafia do kopii zapasowej. Prośby do AI idą przez serwer tej strony do
-        OpenAI: temat i kontekst, Twoje zadania, konspekt albo scenariusz, a z profilu przedmiot, poziom, styl i wskazówki.
+        OpenAI: temat i kontekst, tekst lekcji (gdy go wkleisz), Twoje zadania, konspekt albo scenariusz, a z profilu
+        przedmiot, poziom, styl i wskazówki.
         Imię z profilu zostaje w przeglądarce.
       </p>
     </section>

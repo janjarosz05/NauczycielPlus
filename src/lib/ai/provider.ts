@@ -28,6 +28,10 @@ export interface ProposeTasksInput {
   rejected?: RejectionFeedback[];
   /** Zadania, które nauczyciel już ma w klasówce: AI nie powinno ich powtarzać. */
   existing?: TaskDraft[];
+  /** Tekst lekcji: jedyne źródło faktów dla zadań. */
+  material?: string;
+  /** Fragmenty tekstu lekcji bez zadań: AI ma ułożyć zadania właśnie z nich. */
+  focus?: string[];
 }
 
 export interface ProposeOutlineInput {

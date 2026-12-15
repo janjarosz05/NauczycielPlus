@@ -4,8 +4,10 @@ import { useState } from "react";
 import { TruthBox } from "@/components/TruthBox";
 import { countChecks } from "@/lib/animation/truth";
 import { checkTask } from "@/lib/exams/guard";
+import { groundTask, type MaterialIndex } from "@/lib/exams/material";
 import type { Item } from "@/lib/exams/ops";
 import { TASK_TYPE_LABELS, type TaskDraft } from "@/lib/types";
+import { SourceLine } from "./SourceLine";
 import { TaskForm } from "./TaskForm";
 import { TaskView } from "./TaskView";
 
@@ -14,14 +16,17 @@ interface Props {
   onAccept: () => void;
   onSaveEdit: (draft: TaskDraft) => void;
   onReject: (reason: string) => void;
+  /** Tekst lekcji klasówki: logika pokazuje, skąd jest zadanie, i sprawdza je na jego tle. */
+  material?: MaterialIndex | null;
 }
 
 /** Propozycja AI, która czeka na decyzję nauczyciela. */
-export function InboxCard({ item, onAccept, onSaveEdit, onReject }: Props) {
+export function InboxCard({ item, onAccept, onSaveEdit, onReject, material }: Props) {
   const [mode, setMode] = useState<"view" | "edit" | "reject">("view");
   const [reason, setReason] = useState("");
   const { draft } = item;
-  const checks = checkTask(draft);
+  const grounding = material ? groundTask(draft, material) : null;
+  const checks = [...checkTask(draft), ...(grounding?.checks ?? [])];
   const problems = countChecks(checks).problem;
 
   return (
@@ -47,6 +52,7 @@ export function InboxCard({ item, onAccept, onSaveEdit, onReject }: Props) {
       ) : (
         <>
           <TaskView draft={draft} />
+          <SourceLine grounding={grounding} draft={draft} />
           <TruthBox checks={checks} />
           {draft.rationale && (
             <details className="text-sm text-muted">
