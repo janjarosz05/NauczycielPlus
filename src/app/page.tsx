@@ -117,7 +117,11 @@ export default function Home() {
           ? `prawdziwe AI (OpenAI, model ${ai.status?.model})`
           : ai.mode === "checking"
             ? "sprawdzam…"
-            : "udawane AI (tryb próbny)"}
+            : ai.mode === "needs-code"
+              ? "prawdziwe AI czeka na kod dostępu"
+              : ai.mode === "offline"
+                ? "brak połączenia ze stroną"
+                : "udawane AI (tryb próbny)"}
       </p>
     </div>
   );

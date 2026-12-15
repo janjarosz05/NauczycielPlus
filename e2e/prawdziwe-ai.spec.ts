@@ -39,7 +39,7 @@ test("kod dostępu w Profilu włącza prawdziwe AI", async ({ page }) => {
   const seen = await fakeServer(page, () => ({ ok: true, result: TASKS }));
   await page.goto("/");
   await expect(page.getByTestId("ai-mode")).toContainText("Prawdziwe AI czeka na kod dostępu.");
-  await expect(page.getByTestId("engine")).toHaveText("Silnik: udawane AI (tryb próbny)");
+  await expect(page.getByTestId("engine")).toHaveText("Silnik: prawdziwe AI czeka na kod dostępu");
 
   await page.getByTestId("ai-mode").getByRole("link", { name: "Profilu" }).click();
   await page.waitForURL(/\/profil/);
@@ -118,4 +118,38 @@ test("błąd prawdziwego AI: komunikat z serwera i „Spróbuj jeszcze raz”", 
   await expect(alert).toContainText("Dzisiejszy limit wydatków na AI się wyczerpał.");
   await alert.getByRole("button", { name: "Spróbuj jeszcze raz" }).click();
   await expect(page.getByTestId("inbox-summary")).toHaveText("Czeka na Twoją decyzję: 2");
+});
+
+test("bez kodu AI nie podsuwa szablonów: komunikat z drogą do Profilu, żadnych kart", async ({ page }) => {
+  const seen = await fakeServer(page, () => ({ ok: true, result: TASKS }));
+  await page.addInitScript(() => localStorage.setItem("np.ui.welcomed", "true"));
+  await page.goto("/klasowki");
+  await expect(page.getByTestId("ai-mode")).toContainText("Do tego czasu AI nie przygotuje propozycji.");
+  await page.getByRole("button", { name: "+ Nowa klasówka" }).click();
+  await page.waitForURL(/\/klasowki\/.+/);
+  await page.getByLabel("Temat", { exact: true }).fill("unia lubelska");
+  await page.getByRole("button", { name: "Poproś AI o propozycje" }).click();
+  await expect(page.getByTestId("ai-error")).toContainText("AI czeka na kod dostępu. Wpisz go w Profilu");
+  await expect(page.getByTestId("inbox-card")).toHaveCount(0);
+  expect(seen.some((s) => s.op === "tasks")).toBe(false);
+});
+
+test("powitanie pyta o kod dostępu, gdy strona ma prawdziwe AI", async ({ page }) => {
+  await fakeServer(page, () => ({ ok: true, result: TASKS }));
+  await page.goto("/");
+  const welcome = page.getByTestId("welcome");
+  await expect(welcome.getByRole("heading")).toHaveText("Zanim zaczniesz: 4 krótkie pytania");
+  await welcome.getByRole("textbox", { name: "Czego uczysz?" }).fill("historia");
+  const code = welcome.getByLabel("Kod dostępu do AI");
+  await code.fill("zly-kod");
+  await welcome.getByRole("button", { name: "Gotowe, zaczynamy" }).click();
+  await expect(page.getByTestId("welcome-code-error")).toContainText("Ten kod nie pasuje.");
+  await expect(welcome).toBeVisible();
+
+  await code.fill(CODE);
+  await welcome.getByRole("button", { name: "Gotowe, zaczynamy" }).click();
+  await expect(welcome).toHaveCount(0);
+  await expect(page.getByTestId("ai-mode")).toHaveText("Prawdziwe AI jest włączone. Każdą propozycję i tak sprawdzasz Ty.");
+  await page.goto("/profil");
+  await expect(page.getByRole("textbox", { name: "Przedmiot" })).toHaveValue("historia");
 });

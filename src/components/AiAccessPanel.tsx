@@ -42,8 +42,8 @@ export function AiAccessPanel() {
           </>
         ) : (
           <>
-            Żeby włączyć prawdziwe AI, wpisz kod dostępu, który dostajesz razem z aplikacją. Do tego czasu działa
-            tryb próbny: zamiast propozycji AI widzisz szablony.
+            Żeby włączyć prawdziwe AI, wpisz kod dostępu, który dostajesz razem z aplikacją. Do tego czasu AI nie
+            przygotuje propozycji.
           </>
         );
       break;
@@ -55,7 +55,7 @@ export function AiAccessPanel() {
       );
       break;
     case "offline":
-      state = "Nie udało się zapytać serwera o AI, więc działa tryb próbny.";
+      state = "Nie udało się połączyć ze stroną. Sprawdź internet; AI wróci, gdy połączenie się uda.";
       break;
   }
 

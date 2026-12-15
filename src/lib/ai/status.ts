@@ -4,10 +4,12 @@
  * Czy działa prawdziwe AI? Przeglądarka pyta o to serwer raz po otwarciu strony (i po zmianie
  * kodu dostępu). Odpowiedź decyduje, kto pisze propozycje: OpenAI przez /api/ai czy udawane AI.
  *
- * Gdy coś nie gra (brak klucza na serwerze, brak albo zły kod, brak sieci), aplikacja działa
- * dalej w trybie próbnym, a pasek nad stroną i Profil mówią dlaczego.
+ * Gdy na serwerze nie ma AI (brak klucza albo kodu w ustawieniach), aplikacja działa w trybie próbnym
+ * na szablonach. Gdy AI jest, a brakuje kodu w tej przeglądarce albo połączenia, prośba do AI kończy się
+ * komunikatem, a pasek nad stroną i Profil mówią, co zrobić.
  */
 import { useSyncExternalStore } from "react";
+import { AIError } from "./errors";
 import { mockProvider } from "./mock";
 import { AI_CODE_HEADER, AI_CODE_STORAGE_KEY, AI_ENDPOINT, type AiStatus } from "./protocol";
 import type { AIProvider } from "./provider";
@@ -44,6 +46,17 @@ function setState(next: AiState) {
 export const aiCodeStore = createLocalStore<string>(AI_CODE_STORAGE_KEY, "", (raw) => (typeof raw === "string" ? raw : ""));
 
 export const getAiCode = () => aiCodeStore.get();
+
+/** Stan AI w tej chwili (np. zaraz po zapisaniu kodu, poza Reactem). */
+export const getAiState = (): AiState => state;
+
+/** Komunikat, gdy serwer ma AI, ale ta przeglądarka nie ma dobrego kodu. */
+export const NEEDS_CODE_MESSAGE =
+  "AI czeka na kod dostępu. Wpisz go w Profilu, w części „Prawdziwe AI”, a potem spróbuj jeszcze raz.";
+
+/** Komunikat, gdy nie udało się zapytać serwera, czy AI działa. */
+export const OFFLINE_MESSAGE =
+  "Nie udało się połączyć ze stroną. Sprawdź internet i spróbuj jeszcze raz. Twoja praca jest zapisana.";
 
 function modeOf(s: AiStatus): AiMode {
   if (!s.ready) return "mock";
@@ -109,15 +122,23 @@ function providerFor(s: AiState): AIProvider {
   return remote.provider;
 }
 
-/** Dostawca na tę chwilę. Zanim serwer odpowie, czekamy na odpowiedź, żeby nie pokazać szablonów zamiast AI. */
+/**
+ * Dostawca na tę chwilę. Zanim serwer odpowie, czekamy na odpowiedź, żeby nie pokazać szablonów zamiast AI.
+ * Szablony (udawane AI) piszą propozycje tylko wtedy, gdy na serwerze w ogóle nie ma AI (tryb próbny).
+ * Gdy AI jest, a brakuje kodu albo połączenia, nauczyciel dostaje komunikat zamiast szablonów, żeby
+ * szablon nigdy nie trafił między prawdziwe propozycje.
+ */
 async function resolveProvider(): Promise<AIProvider> {
   if (!checked || state.mode === "offline") await refreshAiStatus();
   else if (pending) await pending;
+  if (state.mode === "needs-code") throw new AIError("access", NEEDS_CODE_MESSAGE);
+  if (state.mode === "offline") throw new AIError("network", OFFLINE_MESSAGE);
   return providerFor(state);
 }
 
 /**
- * Dostawca, który sam wybiera: prawdziwe AI, gdy serwer je ma i kod się zgadza, inaczej udawane.
+ * Dostawca, który sam wybiera: prawdziwe AI, gdy serwer je ma i kod się zgadza; udawane, gdy serwer
+ * AI nie ma; komunikat o kodzie albo połączeniu w pozostałych razach.
  * Wybór zapada przy każdej prośbie, więc wpisanie kodu w Profilu działa bez przeładowania strony.
  */
 export const autoProvider: AIProvider = {

@@ -111,13 +111,15 @@ export const mockProvider: AIProvider = {
     // Prośba o pominięte fragmenty zaczyna od pierwszego zdania każdego z nich; zwykła prośba od kolejnego miejsca.
     const start = pool.length && !input.focus?.length ? counter % pool.length : 0;
     let next = 0;
-    return Array.from({ length: input.count }, (_, i) => {
+    const drafts: TaskDraft[] = Array.from({ length: input.count }, (_, i) => {
       counter += 1;
       const type = types[i % types.length];
       if (!pool.length || type === "obliczeniowe") return makeTask(type, input, counter);
       const spot = pool[(start + next++) % pool.length];
       return taskFromSpot(type, spot, input, counter);
     });
+    // Karta pokazuje „Szablon”, żeby nikt nie wziął przykładu za propozycję prawdziwego AI.
+    return drafts.map((d) => ({ ...d, sample: true as const }));
   },
 
   async proposeOutline({ topic, count }: ProposeOutlineInput) {

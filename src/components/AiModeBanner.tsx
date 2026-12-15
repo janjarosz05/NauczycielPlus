@@ -30,7 +30,13 @@ export function AiModeBanner() {
           <Link href="/profil#ai" className="font-medium underline">
             Profilu
           </Link>
-          . Do tego czasu treści to szablony (tryb próbny).
+          . Do tego czasu AI nie przygotuje propozycji.
+        </div>
+      );
+    case "offline":
+      return (
+        <div role="note" data-testid="ai-mode" className={warn}>
+          <strong>Brak połączenia ze stroną.</strong> Sprawdź internet. Twoja praca jest zapisana w tej przeglądarce.
         </div>
       );
     default:
