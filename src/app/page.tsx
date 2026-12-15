@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { KIND_ICON, MaterialGrid } from "@/components/materials/MaterialGrid";
 import { useMaterials } from "@/components/materials/useMaterials";
+import { BackupReminder } from "@/components/BackupReminder";
 import { useWelcomed, Welcome } from "@/components/Welcome";
 import { useAiState } from "@/lib/ai/status";
 import { createExam } from "@/lib/exams/store";
@@ -67,6 +68,8 @@ export default function Home() {
           </h2>
           <StartCards />
         </section>
+
+        {hydrated && <BackupReminder materials={all.length} />}
 
         {waiting.length > 0 && (
           <section aria-labelledby="waiting-heading" className="space-y-4">

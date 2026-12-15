@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   backupFileName,
+  backupReminderDue,
+  daysAgo,
   describeCounts,
   makeBackup,
   mergeBackups,
@@ -129,5 +131,40 @@ describe("opis liczby dokumentów", () => {
     expect(describeCounts({ exams: 1, presentations: 2, videos: 5 })).toBe("1 klasówka, 2 prezentacje, 5 filmików");
     expect(describeCounts({ exams: 0, videos: 22 })).toBe("22 filmiki");
     expect(describeCounts({})).toBe("nic");
+  });
+});
+
+describe("przypomnienie o kopii", () => {
+  const now = Date.parse("2026-12-24T18:00:00Z");
+  const day = 24 * 60 * 60 * 1000;
+  const iso = (ms: number) => new Date(ms).toISOString();
+
+  it("nie przypomina, gdy nie ma materiałów", () => {
+    expect(backupReminderDue(now, 0, "", "")).toBe(false);
+  });
+
+  it("przypomina, gdy są materiały i nie było kopii", () => {
+    expect(backupReminderDue(now, 1, "", "")).toBe(true);
+  });
+
+  it("milczy tydzień po kopii, potem przypomina", () => {
+    expect(backupReminderDue(now, 3, iso(now - 6 * day), "")).toBe(false);
+    expect(backupReminderDue(now, 3, iso(now - 7 * day), "")).toBe(true);
+  });
+
+  it("„przypomnij za tydzień” odkłada przypomnienie o tydzień", () => {
+    expect(backupReminderDue(now, 3, "", iso(now - 2 * day))).toBe(false);
+    expect(backupReminderDue(now, 3, "", iso(now - 8 * day))).toBe(true);
+  });
+
+  it("dziwna data kopii liczy się jak brak kopii", () => {
+    expect(backupReminderDue(now, 1, "wczoraj", "")).toBe(true);
+  });
+
+  it("mówi po ludzku, kiedy była kopia", () => {
+    expect(daysAgo(iso(now - 2 * 60 * 60 * 1000), now)).toBe("dziś");
+    expect(daysAgo(iso(now - day - 1000), now)).toBe("wczoraj");
+    expect(daysAgo(iso(now - 9 * day), now)).toBe("9 dni temu");
+    expect(daysAgo("", now)).toBe("");
   });
 });

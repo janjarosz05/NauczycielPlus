@@ -51,3 +51,52 @@ test("kopia zapasowa: zły plik daje jasny komunikat", async ({ page }) => {
   });
   await expect(page.getByTestId("backup-panel").getByRole("alert")).toHaveText("To nie jest plik kopii PoGodzinach.");
 });
+
+test("przypomnienie o kopii na stronie startowej: zapis do pliku albo „za tydzień”", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("np.ui.welcomed", "true"));
+  await page.goto("/");
+  // Bez materiałów nie ma czego chronić.
+  await expect(page.getByTestId("start-cards")).toBeVisible();
+  await expect(page.getByTestId("backup-reminder")).toHaveCount(0);
+
+  await page.goto("/klasowki");
+  await page.getByRole("button", { name: "+ Nowa klasówka" }).click();
+  await page.waitForURL(/\/klasowki\/.+/);
+  await page.getByLabel("Tytuł klasówki").fill("Unia lubelska");
+  await page.goto("/");
+  const reminder = page.getByTestId("backup-reminder");
+  await expect(reminder).toContainText("1 materiał jest tylko w tej przeglądarce. Nie ma jeszcze żadnej kopii.");
+  // Przeglądarka dostała prośbę o trwałe przechowywanie (raz).
+  expect(await page.evaluate(() => localStorage.getItem("np.persistAsked"))).not.toBeNull();
+
+  const downloading = page.waitForEvent("download");
+  await reminder.getByRole("button", { name: "Zapisz kopię do pliku" }).click();
+  expect((await downloading).suggestedFilename()).toMatch(/^pogodzinach-kopia-.+\.json$/);
+  await expect(reminder).toHaveCount(0);
+
+  // Tydzień później przypomnienie wraca; „Przypomnij za tydzień” je odkłada.
+  await page.evaluate(() => localStorage.setItem("np.lastBackup", JSON.stringify(new Date(Date.now() - 8 * 86_400_000).toISOString())));
+  await page.reload();
+  await expect(reminder).toContainText("Ostatnia kopia: 8 dni temu.");
+  await reminder.getByRole("button", { name: "Przypomnij za tydzień" }).click();
+  await expect(reminder).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId("start-cards")).toBeVisible();
+  await expect(reminder).toHaveCount(0);
+});
+
+test("gdy przeglądarka nie zapisze zmian, nauczyciel to widzi, a zmiana zostaje na ekranie", async ({ page }) => {
+  await page.goto("/klasowki");
+  await page.getByRole("button", { name: "+ Nowa klasówka" }).click();
+  await page.waitForURL(/\/klasowki\/.+/);
+  await expect(page.getByTestId("save-problem")).toHaveCount(0);
+  // Udajemy pełną pamięć strony.
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException("brak miejsca", "QuotaExceededError");
+    };
+  });
+  await page.getByLabel("Tytuł klasówki").fill("Unia lubelska");
+  await expect(page.getByTestId("save-problem")).toContainText("Przeglądarka nie zapisała ostatnich zmian.");
+  await expect(page.getByLabel("Tytuł klasówki")).toHaveValue("Unia lubelska");
+});
