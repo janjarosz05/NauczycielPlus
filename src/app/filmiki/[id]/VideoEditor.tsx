@@ -14,6 +14,7 @@ import { StoryboardEditor } from "@/components/video/StoryboardEditor";
 import { getProvider } from "@/lib/ai";
 import { proposeCheckedScene } from "@/lib/ai/checked";
 import { aiErrorMessage } from "@/lib/ai/errors";
+import { profileForMaterial } from "@/lib/ai/protocol";
 import { newId } from "@/lib/collection";
 import { saveBlob } from "@/lib/export/save";
 import { fileBaseName } from "@/lib/export/sheet";
@@ -74,7 +75,7 @@ function Editor({ v, profile }: { v: Video; profile: TeacherProfile }) {
               item,
               storyboard: base.storyboard,
               index: base.storyboard.findIndex((o) => o.id === item.id),
-              profile,
+              profile: profileForMaterial(profile, base),
               context: base.context,
               rejected: ops.rejectedScenes(base, item.id).map((s) => ({ draft: s.draft, reason: s.rejectionReason })),
             },
@@ -224,7 +225,12 @@ function StoryboardStage({
     setError("");
     setBusy(true);
     try {
-      const drafts = await getProvider().proposeStoryboard({ topic: v.topic, count, profile, context: v.context });
+      const drafts = await getProvider().proposeStoryboard({
+        topic: v.topic,
+        count,
+        profile: profileForMaterial(profile, v),
+        context: v.context,
+      });
       up((x) => ops.setStoryboardFromAi(x, drafts, drafts.map(() => newId())));
     } catch (err) {
       setError(aiErrorMessage(err));

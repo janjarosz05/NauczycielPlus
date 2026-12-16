@@ -65,8 +65,10 @@ npm test        # testy logiki, silnika animacji i eksportu
 ## Prawdziwe AI (OpenAI) na serwerze
 
 Klucz OpenAI zna tylko serwer. Przeglądarka nauczyciela wysyła prośbę do `/api/ai` razem z kodem
-dostępu wpisanym w Profilu, a serwer dopiero wtedy woła OpenAI. Bez tych ustawień aplikacja działa
-w trybie próbnym (udawane AI), a Profil mówi, czego brakuje.
+dostępu wpisanym w Profilu (albo w powitaniu przy pierwszym wejściu), a serwer dopiero wtedy woła OpenAI.
+Bez tych ustawień na serwerze aplikacja działa w trybie próbnym (szablony zamiast AI, karta mówi
+„Szablon z trybu próbnego”), a Profil mówi, czego brakuje. Gdy serwer ma AI, a przeglądarce brakuje kodu
+albo połączenia, prośba do AI kończy się komunikatem: szablon nigdy nie trafia między prawdziwe propozycje.
 
 Zmienne środowiskowe (na Vercelu: Settings → Environment Variables, potem **Redeploy**, bo zmiany
 działają dopiero w nowym wdrożeniu):
@@ -91,6 +93,11 @@ klucza (API keys → edycja klucza → Monthly spend limit → Set hard limit) a
 łączy się z OpenAI kluczem nauczyciela (albo działa w trybie próbnym bez klucza). Klasówki, prezentacje
 i research z tą samą zasadą decyzji nauczyciela. Opis i budowa: [html/README.md](html/README.md).
 
+**To wersja demonstracyjna, nie do codziennej pracy.** Główna aplikacja to strona Next.js powyżej.
+Wersja HTML nie dostaje nowych funkcji (nie ma np. klasówki z tekstu lekcji ani wersji dostosowanej),
+a klucz OpenAI trzyma w przeglądarce, więc nie dawaj jej nauczycielom z własnym kluczem.
+Zostaje do pokazania pomysłu bez serwera.
+
 ## Plan
 
 1. Szkielet, profil nauczyciela, udawane AI, przegląd propozycji ✓
@@ -98,4 +105,7 @@ i research z tą samą zasadą decyzji nauczyciela. Opis i budowa: [html/README.
 3. Generator prezentacji: konspekt → zatwierdzenie → slajdy → eksport PPTX ✓
 4. Podłączenie prawdziwego modelu AI: OpenAI przez serwer, kod dostępu, limity ✓ (do sprawdzenia na prawdziwych tematach)
 
-Dodatkowo (poza planem, na prośbę): filmiki animowane kodem, scenariusz → sceny → MP4 ✓ ← **tu jesteśmy**
+Dodatkowo (poza planem, na prośbę): filmiki animowane kodem, scenariusz → sceny → MP4 ✓.
+Na razie schowane: nauczyciel włącza je w Profilu („Filmiki”), a kto ma już filmik, widzi je zawsze.
+
+Teraz: pierwsi nauczyciele, czyli prawdziwe AI na prawdziwych tematach i drobne poprawki po audycie. ← **tu jesteśmy**

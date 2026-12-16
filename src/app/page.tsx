@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { KIND_ICON, MaterialGrid } from "@/components/materials/MaterialGrid";
 import { useMaterials } from "@/components/materials/useMaterials";
+import { BackupReminder } from "@/components/BackupReminder";
 import { useWelcomed, Welcome } from "@/components/Welcome";
 import { useAiState } from "@/lib/ai/status";
 import { createExam } from "@/lib/exams/store";
@@ -13,6 +14,7 @@ import { createPresentation } from "@/lib/presentations/store";
 import { useProfile } from "@/lib/profile";
 import { useHydrated } from "@/lib/store";
 import { createVideo } from "@/lib/videos/store";
+import { useVideosShown } from "@/lib/videos/visible";
 
 type Filter = "all" | MaterialKind;
 
@@ -28,6 +30,8 @@ export default function Home() {
   const waitingCount = waiting.reduce((n, m) => n + m.pending, 0);
   const shown = filter === "all" ? all : all.filter((m) => m.kind === filter);
   const count = (k: MaterialKind) => all.filter((m) => m.kind === k).length;
+  const videosShown = useVideosShown();
+  const kinds = (Object.keys(KIND_LABELS) as MaterialKind[]).filter((k) => k !== "video" || videosShown);
 
   return (
     <div className="mx-auto max-w-[96rem] space-y-10">
@@ -55,7 +59,8 @@ export default function Home() {
             </span>
           </h1>
           <p className="mt-3 max-w-[62ch] text-muted">
-            Każde zadanie, slajd i scena przechodzi przez Twoje ręce: akceptujesz, poprawiasz albo odrzucasz.
+            {videosShown ? "Każde zadanie, slajd i scena" : "Każde zadanie i każdy slajd"} przechodzi przez Twoje ręce:
+            akceptujesz, poprawiasz albo odrzucasz.
           </p>
         </section>
 
@@ -67,6 +72,8 @@ export default function Home() {
           </h2>
           <StartCards />
         </section>
+
+        {hydrated && <BackupReminder materials={all.length} />}
 
         {waiting.length > 0 && (
           <section aria-labelledby="waiting-heading" className="space-y-4">
@@ -93,7 +100,7 @@ export default function Home() {
               <button type="button" className="chip" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>
                 Wszystko <span className="font-normal opacity-70">{all.length}</span>
               </button>
-              {(Object.keys(KIND_LABELS) as MaterialKind[]).map((k) => (
+              {kinds.map((k) => (
                 <button key={k} type="button" className="chip" aria-pressed={filter === k} onClick={() => setFilter(k)}>
                   {KIND_LABELS[k].many} <span className="font-normal opacity-70">{count(k)}</span>
                 </button>
@@ -104,7 +111,7 @@ export default function Home() {
           {hydrated && shown.length === 0 && (
             <p className="rounded-xl border border-dashed border-border p-5 text-muted">
               {filter === "all"
-                ? "Tu pojawią się Twoje klasówki, prezentacje i filmiki. Zacznij od jednego z kafelków wyżej."
+                ? `Tu pojawią się Twoje klasówki${videosShown ? ", prezentacje i filmiki" : " i prezentacje"}. Zacznij od jednego z kafelków wyżej.`
                 : `Nie masz jeszcze ${KIND_LABELS[filter].none}.`}
             </p>
           )}
@@ -117,7 +124,11 @@ export default function Home() {
           ? `prawdziwe AI (OpenAI, model ${ai.status?.model})`
           : ai.mode === "checking"
             ? "sprawdzam…"
-            : "udawane AI (tryb próbny)"}
+            : ai.mode === "needs-code"
+              ? "prawdziwe AI czeka na kod dostępu"
+              : ai.mode === "offline"
+                ? "brak połączenia ze stroną"
+                : "udawane AI (tryb próbny)"}
       </p>
     </div>
   );
@@ -129,9 +140,11 @@ const START: { kind: MaterialKind; title: string; text: string }[] = [
   { kind: "video", title: "Nowy filmik", text: "Scenariusz, potem sceny animowane kodem. Zapis do MP4." },
 ];
 
-/** Trzy duże kafelki „co dziś przygotowujesz?”: każdy od razu tworzy materiał i otwiera go. */
+/** Duże kafelki „co dziś przygotowujesz?”: każdy od razu tworzy materiał i otwiera go. Filmik tylko, gdy jest włączony. */
 function StartCards() {
   const [profile] = useProfile();
+  const videosShown = useVideosShown();
+  const cards = START.filter((s) => s.kind !== "video" || videosShown);
   const router = useRouter();
   const create = (kind: MaterialKind) => {
     if (kind === "exam") router.push(`/klasowki/${createExam(profile).id}`);
@@ -139,8 +152,8 @@ function StartCards() {
     if (kind === "video") router.push(`/filmiki/${createVideo(profile).id}`);
   };
   return (
-    <div className="grid gap-4 sm:grid-cols-3" data-testid="start-cards">
-      {START.map((s) => {
+    <div className={`grid gap-4 ${cards.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`} data-testid="start-cards">
+      {cards.map((s) => {
         const Icon = KIND_ICON[s.kind];
         return (
           <button

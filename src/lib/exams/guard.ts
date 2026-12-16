@@ -95,7 +95,7 @@ function checkComputation(d: TaskDraft): Check[] {
       {
         status: "unverified",
         ref: "answer",
-        message: `W treści jest ${what} (wynik: ${exp.result}), ale klucz nie podaje jednej liczby, więc strażnik go nie porównał.`,
+        message: `W treści jest ${what} (wynik: ${exp.result}), ale klucz nie podaje jednej liczby, więc aplikacja go nie porównała.`,
       },
     ];
   }

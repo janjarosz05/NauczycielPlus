@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openFold } from "./fold";
 
 /**
  * Pierwsze minuty z aplikacją, klikane jak przez nauczyciela, który widzi ją pierwszy raz:
@@ -97,4 +98,38 @@ test("klasówka: tytuł z tematu, widoczne czekanie na AI i propozycje od razu n
   await expect(page.getByText("Który ułamek jest największy?")).toBeInViewport();
   await expect(page.getByLabel("Tytuł klasówki")).toHaveValue("Ułamki zwykłe");
   await expect(page.getByRole("button", { name: "Poproś o kolejne propozycje" })).toBeVisible();
+});
+
+test("filmiki są schowane, dopóki nauczyciel ich nie włączy albo nie ma już filmiku", async ({ page }) => {
+  await page.goto("/");
+  const menu = page.getByRole("navigation", { name: "Główne menu" });
+  const cards = page.getByTestId("start-cards");
+  await expect(cards.getByRole("button")).toHaveCount(2);
+  await expect(cards.getByRole("button", { name: /Nowy filmik/ })).toHaveCount(0);
+  await expect(menu.getByRole("link", { name: "Prezentacje" })).toBeVisible();
+  await expect(menu.getByRole("link", { name: "Filmiki" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Utwórz" }).click();
+  await expect(page.getByRole("button", { name: /Prezentacja/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Filmik/ })).toHaveCount(0);
+
+  // Włączenie w profilu: filmiki wracają do menu i na start.
+  await page.goto("/profil");
+  const fold = await openFold(page, "profile-videos");
+  await expect(fold.locator("summary")).toContainText("ukryte");
+  await fold.getByRole("checkbox", { name: "Pokazuj filmiki w menu i na stronie startowej" }).check();
+  await expect(fold.locator("summary")).toContainText("włączone");
+  await page.goto("/");
+  await expect(cards.getByRole("button")).toHaveCount(3);
+  await expect(menu.getByRole("link", { name: "Filmiki" })).toBeVisible();
+
+  // Wyłączenie przy istniejącym filmiku nie chowa go: praca nie znika z menu.
+  await page.goto("/filmiki");
+  await page.getByRole("button", { name: "+ Nowy filmik" }).click();
+  await page.waitForURL(/\/filmiki\/.+/);
+  await page.goto("/profil");
+  const again = await openFold(page, "profile-videos");
+  await expect(again.locator("summary")).toContainText("widoczne, bo masz już filmik");
+  await expect(again.getByRole("checkbox")).toBeDisabled();
+  await page.goto("/");
+  await expect(menu.getByRole("link", { name: "Filmiki" })).toBeVisible();
 });

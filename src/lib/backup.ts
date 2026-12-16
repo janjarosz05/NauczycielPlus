@@ -215,3 +215,34 @@ export function describeCounts(counts: Partial<Record<CollectionName, number>>):
 export function countDocs(b: Backup): Record<CollectionName, number> {
   return { exams: Object.keys(b.exams).length, presentations: Object.keys(b.presentations).length, videos: Object.keys(b.videos).length };
 }
+
+/** Co ile dni przypominamy o kopii zapasowej. Safari kasuje dane strony po 7 dniach bez wejścia na nią. */
+export const BACKUP_EVERY_DAYS = 7;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const olderThan = (iso: string, nowMs: number, days: number) => {
+  const t = Date.parse(iso);
+  return !Number.isFinite(t) || nowMs - t >= days * DAY_MS;
+};
+
+/**
+ * Czy przypomnieć o kopii: są materiały, a ostatnia kopia jest starsza niż tydzień (albo jej nie ma)
+ * i nauczyciel nie odłożył przypomnienia w ostatnim tygodniu.
+ */
+export function backupReminderDue(nowMs: number, materials: number, lastBackupIso: string, snoozedIso: string): boolean {
+  if (materials <= 0) return false;
+  if (lastBackupIso && !olderThan(lastBackupIso, nowMs, BACKUP_EVERY_DAYS)) return false;
+  if (snoozedIso && !olderThan(snoozedIso, nowMs, BACKUP_EVERY_DAYS)) return false;
+  return true;
+}
+
+/** „dziś”, „wczoraj”, „5 dni temu” albo pusty napis, gdy kopii nie było. */
+export function daysAgo(iso: string, nowMs: number): string {
+  const t = Date.parse(iso);
+  if (!iso || !Number.isFinite(t)) return "";
+  const days = Math.floor((nowMs - t) / DAY_MS);
+  if (days <= 0) return "dziś";
+  if (days === 1) return "wczoraj";
+  return `${days} ${plural(days, "dzień", "dni", "dni")} temu`;
+}

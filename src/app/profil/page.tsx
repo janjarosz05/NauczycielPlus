@@ -16,6 +16,7 @@ import { profileOwnThemes, useProfile } from "@/lib/profile";
 import { DEFAULT_THEME_ID, themeOf, type OwnTheme } from "@/lib/themes";
 import { STYLE_LABELS, TASK_TYPE_LABELS, type Style, type TaskType, type TeacherProfile } from "@/lib/types";
 import { useVideos } from "@/lib/videos/store";
+import { useVideosShown, useVideosSwitch } from "@/lib/videos/visible";
 
 export default function ProfilPage() {
   const [saved, save] = useProfile();
@@ -23,6 +24,8 @@ export default function ProfilPage() {
   const [form, setForm] = useState<TeacherProfile | null>(null);
   const presentations = usePresentations();
   const videos = useVideos();
+  const [videosOn, setVideosOn] = useVideosSwitch();
+  const videosShown = useVideosShown();
   const p = form ?? saved;
   const own = profileOwnThemes(p);
 
@@ -200,10 +203,10 @@ export default function ProfilPage() {
         testId="looks"
       >
         <p className="text-sm text-muted">
-          Tak będą wyglądać nowe materiały. Przy każdej prezentacji, filmiku i klasówce możesz wybrać inny wygląd,
-          a ten wybór zostaje tylko przy niej.
+          Tak będą wyglądać nowe materiały. Przy każdej {videosShown ? "prezentacji, filmiku i klasówce" : "prezentacji i klasówce"} możesz
+          wybrać inny wygląd, a ten wybór zostaje tylko przy niej.
         </p>
-        <ThemePicker label="Motyw prezentacji i filmików" value={p.theme} own={own} onChange={(theme) => update({ theme })} />
+        <ThemePicker label={videosShown ? "Motyw prezentacji i filmików" : "Motyw prezentacji"} value={p.theme} own={own} onChange={(theme) => update({ theme })} />
         <OwnThemes
           themes={p.ownThemes}
           startFrom={themeOf(p.theme, own)}
@@ -212,6 +215,29 @@ export default function ProfilPage() {
           onStore={storeOwnThemes}
         />
         <SheetStylePicker label="Styl wydruku klasówek" value={p.sheetStyle} onChange={(sheetStyle) => update({ sheetStyle })} />
+      </Fold>
+
+      <Fold
+        title="Filmiki"
+        hint={videos.length > 0 ? "widoczne, bo masz już filmik" : videosOn ? "włączone" : "ukryte"}
+        testId="profile-videos"
+      >
+        <p className="text-sm text-muted">
+          Filmik to krótka animacja ze scenami (wykres, oś czasu, quiz), zapisywana do MP4. To najbardziej techniczna
+          część aplikacji, dlatego na start jest schowana. Klasówki i prezentacje działają bez niej.
+        </p>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={videosOn || videos.length > 0}
+            disabled={videos.length > 0}
+            onChange={(e) => setVideosOn(e.target.checked)}
+          />
+          Pokazuj filmiki w menu i na stronie startowej
+        </label>
+        {videos.length > 0 && (
+          <p className="text-sm text-muted">Masz już filmik, więc zostają widoczne, żeby nie zniknął z menu.</p>
+        )}
       </Fold>
 
       <AiAccessPanel />

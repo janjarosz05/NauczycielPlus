@@ -2,7 +2,6 @@
 
 import { useRef, useState } from "react";
 import {
-  backupFileName,
   COLLECTIONS,
   countDocs,
   describeCounts,
@@ -16,15 +15,13 @@ import {
   type CollectionName,
   type ImportPlan,
 } from "@/lib/backup";
+import { lastBackupStore, saveBackupFile } from "@/lib/backupFile";
 import { useExams } from "@/lib/exams/store";
-import { saveBlob } from "@/lib/export/save";
 import { plural } from "@/lib/pl";
 import { usePresentations } from "@/lib/presentations/store";
-import { createLocalStore, useLocalStore } from "@/lib/store";
+import { useLocalStore } from "@/lib/store";
 import { useVideos } from "@/lib/videos/store";
 
-/** Kiedy ostatnio zapisano kopię w tej przeglądarce (ISO). */
-const lastBackupStore = createLocalStore<string>("np.lastBackup", "", (raw) => (typeof raw === "string" ? raw : ""));
 
 interface Pending {
   name: string;
@@ -42,7 +39,7 @@ const withProfile = (b: Backup) => `${describeCounts(countDocs(b))}${b.profile ?
 
 /** Zapis wszystkich danych do pliku i wczytanie ich z pliku, zawsze po decyzji nauczyciela. */
 export function BackupPanel() {
-  const [lastBackup, setLastBackup] = useLocalStore(lastBackupStore);
+  const [lastBackup] = useLocalStore(lastBackupStore);
   const counts = { exams: useExams().length, presentations: usePresentations().length, videos: useVideos().length };
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState("");
@@ -50,10 +47,7 @@ export function BackupPanel() {
   const fileInput = useRef<HTMLInputElement>(null);
 
   function exportBackup() {
-    const now = new Date();
-    const backup = makeBackup(window.localStorage, now);
-    saveBlob(new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }), backupFileName(now));
-    setLastBackup(now.toISOString());
+    const backup = saveBackupFile();
     setError("");
     setPending(null);
     setDone(`Zapisano kopię: ${withProfile(backup)}.`);

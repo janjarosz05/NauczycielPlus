@@ -20,6 +20,9 @@ export default defineConfig({
   },
   webServer: {
     command: `npm run start -- -p ${PORT}`,
+    // Cały zestaw klika z jednego adresu szybciej niż nauczyciel, więc limit zapytań na minutę jest tu wyższy.
+    // Sam limit sprawdzają testy jednostkowe (src/lib/ai/server).
+    env: { NP_RATE_PER_MINUTE: "1000" },
     url: `http://localhost:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

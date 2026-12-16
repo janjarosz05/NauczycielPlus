@@ -33,7 +33,9 @@ export function InboxCard({ item, onAccept, onSaveEdit, onReject, material }: Pr
     <div className="proposal space-y-3 rounded-lg border border-border bg-card p-4" data-testid="inbox-card">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="flex flex-wrap items-center gap-2 text-muted">
-          <span className="badge-ai">Propozycja AI</span>
+          <span className="badge-ai" data-testid="proposal-badge">
+            {draft.sample ? "Szablon z trybu próbnego" : "Propozycja AI"}
+          </span>
           {TASK_TYPE_LABELS[draft.type]} · {draft.points} pkt
         </span>
         <span className="badge-wait">Czeka na Twoją decyzję</span>

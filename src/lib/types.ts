@@ -62,6 +62,8 @@ export interface TaskDraft {
    * Logika sprawdza, czy ten cytat naprawdę jest w tekście (lib/exams/material.ts).
    */
   source?: string;
+  /** Szablon z trybu próbnego (udawane AI), nie propozycja prawdziwego AI. Karta mówi to wprost. */
+  sample?: true;
 }
 
 /** Decyzja nauczyciela. AI nigdy jej nie ustawia. */

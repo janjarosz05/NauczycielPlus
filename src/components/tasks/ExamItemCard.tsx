@@ -107,7 +107,8 @@ export function ExamItemCard({ item, no, isFirst, isLast, onMove, onSaveEdit, on
   const { draft } = item;
   const grounding = material ? groundTask(draft, material) : null;
   const checks = [...checkTask(draft), ...(grounding?.checks ?? [])];
-  const origin = own ? "Twoje zadanie" : item.decision === "edited" ? "Z AI, poprawione przez Ciebie" : "Z AI, zaakceptowane";
+  const from = item.draft.sample || item.original?.sample ? "Z szablonu" : "Z AI";
+  const origin = own ? "Twoje zadanie" : item.decision === "edited" ? `${from}, poprawione przez Ciebie` : `${from}, zaakceptowane`;
 
   return (
     <div className="kept space-y-2 rounded-lg border border-border bg-card p-4" data-testid="exam-item">

@@ -20,7 +20,7 @@ test("strażnik klucza w zadaniu zamkniętym", async ({ page }) => {
     "Zaznaczona odpowiedź A (12) jest błędna: 3 · 4 + 2 = 14, czyli poprawna jest odpowiedź B.",
   );
   await key.fill("B");
-  await expect(guard).toContainText("sprawdzone: 1");
+  await expect(guard).toContainText("zgadza się: 1");
   await expect(guard).not.toContainText("✗");
 
   // Zapisany zły klucz: strażnik zostaje przy zadaniu w klasówce.

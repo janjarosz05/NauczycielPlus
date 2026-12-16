@@ -30,6 +30,20 @@ export const toAiProfile = (p: AiProfile): AiProfile => ({
   notes: p.notes,
 });
 
+/**
+ * Profil do prośby o konkretny materiał: przedmiot i klasa wpisane przy klasówce, prezentacji albo
+ * filmiku mają pierwszeństwo przed profilem. Nauczyciel kilku przedmiotów nie musi przed każdym
+ * materiałem zmieniać profilu. Puste pole materiału zostawia wartość z profilu.
+ */
+export function profileForMaterial<P extends Pick<TeacherProfile, "subject" | "level">>(
+  profile: P,
+  material: { subject?: string; level?: string },
+): P {
+  const subject = material.subject?.trim();
+  const level = material.level?.trim();
+  return { ...profile, subject: subject || profile.subject, level: level || profile.level };
+}
+
 type WithAiProfile<T> = Omit<T, "profile"> & { profile: AiProfile };
 
 export interface AiInputs {

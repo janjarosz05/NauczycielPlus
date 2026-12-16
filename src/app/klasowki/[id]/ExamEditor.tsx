@@ -12,6 +12,7 @@ import { InboxCard } from "@/components/tasks/InboxCard";
 import { TaskForm } from "@/components/tasks/TaskForm";
 import { getProvider } from "@/lib/ai";
 import { aiErrorMessage } from "@/lib/ai/errors";
+import { profileForMaterial } from "@/lib/ai/protocol";
 import { coverage, excerpt, indexMaterial, MATERIAL_MAX, type MaterialIndex } from "@/lib/exams/material";
 import * as ops from "@/lib/exams/ops";
 import { newId, updateExam, useExam } from "@/lib/exams/store";
@@ -271,7 +272,7 @@ function useGenerator(exam: Exam, profile: TeacherProfile, up: Up, inboxRef: Rea
         topic: exam.topic,
         count: n,
         types: activeTypes,
-        profile,
+        profile: profileForMaterial(profile, exam),
         existing: ops.keptItems(exam).map((p) => p.draft),
         ...(material ? { material, ...(focus?.length ? { focus: focus.slice(0, MAX_FOCUS) } : {}) } : {}),
       });
@@ -559,7 +560,7 @@ function Inbox({
         topic: exam.topic,
         count: 1,
         types: [item.draft.type],
-        profile,
+        profile: profileForMaterial(profile, exam),
         rejected: [{ draft: item.draft, reason: reason || undefined }],
         existing: ops.keptItems(exam).map((p) => p.draft),
         ...(exam.material?.trim() ? { material: exam.material.trim() } : {}),

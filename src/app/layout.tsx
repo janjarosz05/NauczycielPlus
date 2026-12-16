@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Atkinson_Hyperlegible_Mono, Recursive } from "next/font/google";
 import { AiModeBanner } from "@/components/AiModeBanner";
 import { Nav } from "@/components/Nav";
+import { SaveProblem } from "@/components/SaveProblem";
 import { UI_PREFS_SCRIPT } from "@/components/shell/uiPrefs";
 import "./globals.css";
 
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Nav />
         <div className="shell-main flex flex-col">
           <AiModeBanner />
+          <SaveProblem />
           <main className="w-full flex-1 px-4 py-8 sm:px-6 lg:px-10">{children}</main>
         </div>
       </body>
