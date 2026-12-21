@@ -159,6 +159,31 @@ export interface OutlineItem extends OutlineDraft {
  */
 export type SlideLayout = "punkty" | "os-czasu" | "schemat" | "porownanie" | "cytat" | "pytanie";
 
+/** Kolory do wyboru przy tekście: role motywu, a nie dowolne barwy, więc po zmianie motywu tekst dalej jest czytelny. */
+export type PartColor = "ink" | "accent" | "muted";
+
+/** Wygląd jednego elementu slajdu zmieniony przez nauczyciela. Brak pola: tak, jak wyszło z układu. */
+export interface PartLook {
+  /** Wielkość liter względem tej, którą wyliczył układ (1 to bez zmian). */
+  scale?: number;
+  bold?: boolean;
+  italic?: boolean;
+  color?: PartColor;
+  /** Zakreślacz: tło pod tekstem w jasnym kolorze motywu. */
+  mark?: boolean;
+  align?: "left" | "center";
+}
+
+/**
+ * Element dołożony przez nauczyciela na slajd: tekst, ramka z tekstem albo strzałka. Stoi tam, gdzie go położył.
+ * Miejsce i rozmiar są w calach, jak w PowerPoincie (slajd 13,333 × 7,5).
+ */
+export type SlideExtra =
+  /** Wysokość tekstu wynika z treści, więc jej nie zapisujemy. */
+  | { id: string; kind: "tekst"; x: number; y: number; w: number; text: string }
+  | { id: string; kind: "ramka"; x: number; y: number; w: number; h: number; text: string; fill?: "soft" | "solid" | "none" }
+  | { id: string; kind: "strzalka"; x1: number; y1: number; x2: number; y2: number };
+
 /** Treść jednego slajdu zaproponowana przez AI. */
 export interface SlideDraft {
   title: string;
@@ -166,6 +191,10 @@ export interface SlideDraft {
   bullets: string[];
   /** Brak pola znaczy: punkty (także w prezentacjach zapisanych, zanim powstały układy). */
   layout?: SlideLayout;
+  /** Wygląd zmieniony przy pojedynczych elementach, np. „event:1:label”. Nazwy elementów: lib/presentations/parts.ts. */
+  looks?: Record<string, PartLook>;
+  /** Elementy dołożone przez nauczyciela. AI ich nie proponuje. */
+  extras?: SlideExtra[];
   /** Notatki dla nauczyciela: nie są widoczne na slajdzie. */
   notes: string;
   /** Uzasadnienie AI: dlaczego taka treść. */

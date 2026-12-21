@@ -6,8 +6,8 @@ import { useTheme } from "@/components/looks/ThemeContext";
 import { TruthBox } from "@/components/TruthBox";
 import { countChecks } from "@/lib/animation/truth";
 import { checkSlide } from "@/lib/presentations/check";
-import type { OutlineItem, SlideDraft, SlideProposal } from "@/lib/types";
-import { SlideForm } from "./SlideForm";
+import { sameDraft } from "@/lib/presentations/ops";
+import type { OutlineItem, SlideProposal } from "@/lib/types";
 import { SlidePreview } from "./SlidePreview";
 
 const BADGE = {
@@ -29,7 +29,8 @@ interface Props {
   error?: string;
   onRequest: () => void;
   onAccept: () => void;
-  onSaveEdit: (draft: SlideDraft) => void;
+  /** Otwiera edytor. `part`: element kliknięty w podglądzie. */
+  onEdit: (part?: string) => void;
   onReject: (reason: string) => void;
   onUndo: () => void;
   onRevertToAi: () => void;
@@ -39,8 +40,11 @@ interface Props {
 export function SlideCard(props: Props) {
   const { no, item, slide, rejectedCount, context, generating, error } = props;
   const theme = useTheme();
-  const [mode, setMode] = useState<"view" | "edit" | "reject">("view");
+  const [mode, setMode] = useState<"view" | "reject">("view");
   const [reason, setReason] = useState("");
+
+  /** Poprawiony w edytorze, ale jeszcze bez decyzji. */
+  const touched = slide?.decision === "pending" && !sameDraft(slide.draft, slide.original);
 
   const header = (
     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -48,7 +52,12 @@ export function SlideCard(props: Props) {
         <strong className="text-sm">Slajd {no}.</strong>{" "}
         <span className="text-muted">Punkt konspektu: {item.title}</span>
       </span>
-      {slide && !generating && <span className={BADGE[slide.decision].cls}>{BADGE[slide.decision].label}</span>}
+      {slide && !generating && (
+        <span className={BADGE[slide.decision].cls}>
+          {BADGE[slide.decision].label}
+          {touched && " (z Twoimi zmianami)"}
+        </span>
+      )}
     </div>
   );
 
@@ -93,19 +102,15 @@ export function SlideCard(props: Props) {
       data-testid="slide-card"
     >
       {header}
-      {mode === "edit" ? (
-        <SlideForm
-          initial={draft}
-          saveLabel={kept ? "Zapisz" : "Zapisz moją wersję"}
-          onSave={(d) => {
-            props.onSaveEdit(d);
-            setMode("view");
-          }}
-          onCancel={() => setMode("view")}
-        />
-      ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          <SlidePreview title={draft.title} bullets={draft.bullets} layout={draft.layout} />
+          {/* Skrót dla myszy: kliknięty element od razu jest otwarty do poprawienia. Z klawiatury prowadzi tam przycisk. */}
+          <div
+            className="slide-open"
+            title="Kliknij element, żeby go poprawić"
+            onClick={(e) => props.onEdit((e.target as HTMLElement).closest<HTMLElement>("[data-part]")?.dataset.part)}
+          >
+            <SlidePreview draft={draft} />
+          </div>
           <div className="min-w-0 space-y-3 text-sm">
             <TruthBox checks={checks} />
             {draft.notes && (
@@ -123,7 +128,7 @@ export function SlideCard(props: Props) {
               <details className="rounded-md bg-background p-2">
                 <summary className="cursor-pointer text-muted">Pokaż wersję zaproponowaną przez AI</summary>
                 <div className="mt-2 space-y-2">
-                  <SlidePreview title={slide.original.title} bullets={slide.original.bullets} layout={slide.original.layout} muted />
+                  <SlidePreview draft={slide.original} muted />
                   <button className="btn" onClick={props.onRevertToAi}>
                     Wróć do wersji AI
                   </button>
@@ -163,7 +168,7 @@ export function SlideCard(props: Props) {
               <div className="decide">
                 {kept ? (
                   <>
-                    <button className="btn btn-edit" onClick={() => setMode("edit")}>
+                    <button className="btn btn-edit" onClick={() => props.onEdit()}>
                       ✎ Popraw
                     </button>
                     <button className="btn" onClick={props.onUndo}>
@@ -175,7 +180,7 @@ export function SlideCard(props: Props) {
                     <button className="btn btn-accept" onClick={props.onAccept}>
                       {countChecks(checks).problem > 0 ? "✓ Akceptuj mimo uwag" : "✓ Akceptuj"}
                     </button>
-                    <button className="btn btn-edit" onClick={() => setMode("edit")}>
+                    <button className="btn btn-edit" onClick={() => props.onEdit()}>
                       ✎ Edytuj
                     </button>
                     <button className="btn btn-reject" onClick={() => setMode("reject")}>
@@ -187,7 +192,6 @@ export function SlideCard(props: Props) {
             )}
           </div>
         </div>
-      )}
     </div>
   );
 }

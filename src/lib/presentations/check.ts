@@ -8,7 +8,8 @@ import { checkQuiz } from "../animation/quizmath";
 import type { Theme } from "../themes";
 import type { SlideDraft } from "../types";
 import { readSlide } from "./layouts";
-import { pointsBox, slideShapes } from "./shapes";
+import { overlap } from "./parts";
+import { drawSlide, takenAreas } from "./shapes";
 
 const letters = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
@@ -39,8 +40,14 @@ export function checkSlide(d: SlideDraft, theme: Theme, context = ""): Check[] {
       break;
     }
   }
-  if (b.layout === "punkty" ? pointsBox(b.items, theme).overflow : slideShapes(d, theme)?.overflow) {
+  const drawing = drawSlide({ ...d, body: b }, theme);
+  if (drawing.overflow) {
     out.push({ status: "problem", ref: "scene", message: "Tekstu jest za dużo na jeden slajd. Skróć go albo podziel na dwa slajdy." });
+  }
+  // Dołożony tekst albo ramka na literach slajdu. Lekkie zetknięcie nie przeszkadza w czytaniu.
+  const taken = takenAreas(drawing);
+  if (drawing.extras.some((e) => e.type === "box" && taken.some((t) => overlap(e, t) > 0.1))) {
+    out.push({ status: "problem", ref: "scene", message: "Dołożony element zasłania treść slajdu. Przesuń go w wolne miejsce." });
   }
   return out;
 }

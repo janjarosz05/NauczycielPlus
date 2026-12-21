@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useState, type KeyboardEvent } from "react";
 import { ThemeProvider } from "@/components/looks/ThemeContext";
-import { SlidePreview } from "@/components/slides/SlidePreview";
+import { CoverPreview, SlidePreview } from "@/components/slides/SlidePreview";
 import { ScenePlayer } from "@/components/video/ScenePlayer";
 import type { SceneSpec } from "@/lib/animation/scene";
 import { normalizeHex } from "@/lib/color";
@@ -26,6 +26,10 @@ import {
 } from "@/lib/themes";
 
 /** Przykładowe sceny do podglądu: widać na nich prawie wszystkie kolory motywu. */
+const SAMPLE_SLIDE = {
+  title: "Slajd z treścią",
+  bullets: ["Zwykły tekst na tle", "Tytuł i ozdoba w kolorach motywu", "Tak samo wygląda plik PowerPoint"],
+};
 const SAMPLE_STEPS: SceneSpec[] = [
   {
     kind: "kroki",
@@ -241,11 +245,8 @@ export function OwnThemeEditor({ initial, isNew, takenNames, usedBy = 0, onSave,
           <div className="space-y-3" data-testid="own-theme-preview">
             <p className="text-sm font-medium">Podgląd</p>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-              <SlidePreview cover title={name || "Tytuł lekcji"} subtitle="Przedmiot · klasa" />
-              <SlidePreview
-                title="Slajd z treścią"
-                bullets={["Zwykły tekst na tle", "Tytuł i ozdoba w kolorach motywu", "Tak samo wygląda plik PowerPoint"]}
-              />
+              <CoverPreview title={name || "Tytuł lekcji"} subtitle="Przedmiot · klasa" />
+              <SlidePreview draft={SAMPLE_SLIDE} />
               <ScenePlayer scenes={SAMPLE_STEPS} label="Przykładowa scena filmiku z krokami w tym motywie" />
               <ScenePlayer scenes={SAMPLE_QUESTION} label="Przykładowa scena filmiku z pytaniem w tym motywie" />
             </div>

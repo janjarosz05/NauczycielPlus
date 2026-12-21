@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useRef, useState } from "react";
 import { AiError } from "@/components/AiError";
 import { NumberField } from "@/components/NumberField";
 import { OutlineEditor } from "@/components/slides/OutlineEditor";
@@ -10,7 +10,8 @@ import { SlideCard } from "@/components/slides/SlideCard";
 import { ThemeProvider, useTheme } from "@/components/looks/ThemeContext";
 import { Fold } from "@/components/Fold";
 import { ThemePicker } from "@/components/looks/ThemePicker";
-import { SlidePreview } from "@/components/slides/SlidePreview";
+import { CoverPreview } from "@/components/slides/SlidePreview";
+import { SlideStudio } from "@/components/slides/studio/SlideStudio";
 import { getProvider } from "@/lib/ai";
 import { aiErrorMessage } from "@/lib/ai/errors";
 import { profileForMaterial } from "@/lib/ai/protocol";
@@ -318,6 +319,8 @@ function SlidesStage({
 }) {
   const s = ops.summary(p);
   const subtitle = [p.subject, p.level].filter(Boolean).join(" · ");
+  const studio = useStudio();
+  const items = p.outline.map((o, i) => ({ id: o.id, no: i + 2, title: o.title, slide: ops.currentSlide(p, o.id) }));
 
   return (
     <section className="space-y-4" aria-labelledby="slides-heading">
@@ -329,6 +332,7 @@ function SlidesStage({
           <p className="text-sm text-muted" data-testid="slides-summary">
             W prezentacji: {s.kept} z {s.outline} · czeka na decyzję: {s.pending}
           </p>
+          <p className="text-sm text-muted">Kliknij dowolny tekst na slajdzie, żeby otworzyć edytor i od razu go poprawić.</p>
         </div>
         <button className="btn" onClick={() => up(ops.reopenOutline)}>
           ← Wróć do konspektu
@@ -340,7 +344,7 @@ function SlidesStage({
           <strong className="text-sm">Slajd 1.</strong> <span className="text-muted">Slajd tytułowy</span>
         </div>
         <div className="grid gap-4 md:grid-cols-2">
-          <SlidePreview cover title={p.title || "Prezentacja"} subtitle={subtitle} />
+          <CoverPreview title={p.title || "Prezentacja"} subtitle={subtitle} />
           <p className="text-sm text-muted">
             Powstaje automatycznie z tytułu prezentacji, przedmiotu i poziomu, nie z AI. Zmienisz go w ustawieniach
             powyżej.
@@ -362,7 +366,7 @@ function SlidesStage({
             error={failed[item.id]}
             onRequest={() => requestSlides([item], p)}
             onAccept={() => slide && up((x) => ops.acceptSlide(x, slide.id))}
-            onSaveEdit={(d) => slide && up((x) => ops.saveSlideEdit(x, slide.id, d))}
+            onEdit={(part) => studio.open(item.id, part)}
             onReject={(reason) => {
               if (!slide) return;
               const next = ops.rejectSlide(p, slide.id, reason);
@@ -376,8 +380,51 @@ function SlidesStage({
       })}
 
       <ExportPanel p={p} />
+
+      {studio.id && items.some((i) => i.id === studio.id && i.slide) && (
+        <SlideStudio
+          items={items}
+          openId={studio.id}
+          startPart={studio.part}
+          context={`${p.topic}\n${p.context}`}
+          onOpen={studio.go}
+          onClose={studio.close}
+          onDraft={(id, draft) => up((x) => ops.updateSlideDraft(x, id, draft))}
+          onAccept={(id, draft) => up((x) => ops.saveSlideEdit(x, id, draft))}
+        />
+      )}
     </section>
   );
+}
+
+/**
+ * Otwarty slajd jest w adresie (?slajd=…), więc „Wstecz” w przeglądarce zamyka edytor, a nie całą prezentację,
+ * i odświeżenie strony wraca w to samo miejsce.
+ */
+function useStudio() {
+  const id = useSearchParams().get("slajd");
+  const [part, setPart] = useState<string | null>(null);
+  /** Edytor otwarty przyciskiem ma swój wpis w historii. Otwarty prosto z adresu go nie ma. */
+  const pushed = useRef(false);
+  const url = (slide: string) => `?slajd=${encodeURIComponent(slide)}`;
+  return {
+    id,
+    part,
+    open(slide: string, at?: string) {
+      setPart(at ?? null);
+      pushed.current = true;
+      window.history.pushState(null, "", url(slide));
+    },
+    go(slide: string) {
+      setPart(null);
+      window.history.replaceState(null, "", url(slide));
+    },
+    close() {
+      if (pushed.current) window.history.back();
+      else window.history.replaceState(null, "", window.location.pathname);
+      pushed.current = false;
+    },
+  };
 }
 
 function ExportPanel({ p }: { p: Presentation }) {

@@ -6,13 +6,20 @@
  * Kod AI nie woła żadnej z tych funkcji.
  */
 import type { OutlineDraft, OutlineItem, Presentation, SlideDraft, SlideProposal } from "../types";
+import { closeSlide, openSlide } from "./parts";
 
 export const isKeptSlide = (s: SlideProposal) => s.decision === "accepted" || s.decision === "edited";
 
-/** Czy slajd jest taki sam. Brak układu i układ „punkty” to to samo, a uzasadnienia AI nauczyciel nie zmienia. */
-const sameDraft = (a: SlideDraft, b: SlideDraft) => {
-  const key = (d: SlideDraft) => JSON.stringify([d.title, d.bullets, d.layout ?? "punkty", d.notes]);
-  return key(a) === key(b);
+/**
+ * Czy slajd mówi i wygląda tak samo. Porównujemy to, co by się zapisało po otwarciu w edytorze, więc inny odstęp
+ * przy kresce albo brak układu zamiast „punkty” to nie zmiana. Uzasadnienia AI nauczyciel nie zmienia.
+ */
+export const sameDraft = (a: SlideDraft, b: SlideDraft) => {
+  const key = (d: SlideDraft) => {
+    const s = closeSlide(openSlide(d), d);
+    return JSON.stringify([s.title, s.bullets, s.layout ?? "punkty", s.notes, s.looks ?? {}, s.extras ?? []]);
+  };
+  return a === b || key(a) === key(b);
 };
 
 // ---------- Konspekt ----------
@@ -95,10 +102,17 @@ const patchSlide = (p: Presentation, id: string, fn: (s: SlideProposal) => Slide
   slides: p.slides.map((s) => (s.id === id ? fn(s) : s)),
 });
 
-export const acceptSlide = (p: Presentation, id: string) => patchSlide(p, id, (s) => ({ ...s, decision: "accepted" }));
+/** Slajd z decyzją „tak”. Mówi wprost, czy to wersja AI, czy poprawiona przez nauczyciela. */
+const keep = (s: SlideProposal, draft: SlideDraft): SlideProposal => ({ ...s, draft, decision: sameDraft(draft, s.original) ? "accepted" : "edited" });
 
-export const saveSlideEdit = (p: Presentation, id: string, draft: SlideDraft) =>
-  patchSlide(p, id, (s) => ({ ...s, draft, decision: sameDraft(draft, s.original) ? "accepted" : "edited" }));
+export const acceptSlide = (p: Presentation, id: string) => patchSlide(p, id, (s) => keep(s, s.draft));
+
+/** Zapis razem z decyzją: nauczyciel przyjmuje slajd w tej postaci. */
+export const saveSlideEdit = (p: Presentation, id: string, draft: SlideDraft) => patchSlide(p, id, (s) => keep(s, draft));
+
+/** Zapis w trakcie edycji. Sam nie jest decyzją: slajd, który na nią czeka, czeka dalej. */
+export const updateSlideDraft = (p: Presentation, id: string, draft: SlideDraft) =>
+  patchSlide(p, id, (s) => (isKeptSlide(s) ? keep(s, draft) : { ...s, draft }));
 
 export const revertSlideToAi = (p: Presentation, id: string) =>
   patchSlide(p, id, (s) => ({ ...s, draft: s.original, decision: "accepted" }));
