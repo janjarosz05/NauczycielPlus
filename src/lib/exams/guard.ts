@@ -9,28 +9,9 @@
  * żeby przy zadaniach bez rachunków (np. z biologii) nie dokładać szumu.
  */
 import { plNumber, type Check } from "../animation/checks";
-import { checkDuplicateOptions, checkQuiz, expectedFromQuestion } from "../animation/quizmath";
+import { checkDuplicateOptions, checkQuiz, joinThousands, locateMath } from "../animation/quizmath";
 import type { TaskDraft } from "../types";
-
-const LETTERS = "ABCDEFGH";
-
-/** Litera odpowiedzi na początku klucza: „B”, „b)”, „Odp. C”, „Odpowiedź: D”, „A. fotosynteza”. */
-const ANSWER_LETTER = /^\s*(?:odp(?:owiedź|\.)?\s*:?\s*)?\(?([a-h])(?=$|[\s).:,;])/i;
-
-/** „B”, „b)”, „Odp. C”, „Odpowiedź: D”, „A. fotosynteza” → indeks odpowiedzi (A = 0) albo null. */
-export function answerIndex(answer: string): number | null {
-  const m = ANSWER_LETTER.exec(answer);
-  return m ? LETTERS.indexOf(m[1].toUpperCase()) : null;
-}
-
-/** Ten sam klucz z inną literą: („Odp. C”, 0) → „Odp. A”. Null, gdy klucz nie zaczyna się literą odpowiedzi. */
-export function withAnswerLetter(answer: string, index: number): string | null {
-  const m = ANSWER_LETTER.exec(answer);
-  if (!m || index < 0 || index >= LETTERS.length) return null;
-  const at = m.index + m[0].length - 1;
-  const letter = m[1] === m[1].toLowerCase() ? LETTERS[index].toLowerCase() : LETTERS[index];
-  return answer.slice(0, at) + letter + answer.slice(at + 1);
-}
+import { answerIndex, filledOptions, LETTERS } from "./draft";
 
 /** Liczba albo ułamek: „14”, „−2,5”, „3/4”. */
 const NUM = /-?\d+(?:[.,]\d+)?(?:\s*\/\s*\d+(?:[.,]\d+)?)?/g;
@@ -46,7 +27,7 @@ export interface KeyNumber {
  * „a + b = 14” → 14, „x = −3/4” → −0,75, „24 cm²” → 24. Gdy liczb jest kilka, nie zgaduje (null).
  */
 export function keyNumber(answer: string): KeyNumber | null {
-  const s = answer.replace(/−/g, "-");
+  const s = joinThousands(answer).replace(/−/g, "-");
   const tail = s.includes("=") ? s.slice(s.lastIndexOf("=") + 1) : s;
   const found = [...tail.matchAll(NUM)].map((m) => m[0]);
   if (found.length !== 1) return null;
@@ -63,9 +44,25 @@ function matches(key: KeyNumber, expected: number): boolean {
   return Math.abs(key.value - expected) <= tol;
 }
 
+/**
+ * Czy rachunek z treści to całe zadanie. Gdy obok stoją inne liczby („Cena 500 zł. Oblicz 10% z 200 i odejmij od
+ * ceny”), wynik zadania może być inny niż wynik samego rachunku, więc niezgodność to nie dowód błędu.
+ */
+function isWholeTask(content: string): boolean {
+  const text = joinThousands(content);
+  const spot = locateMath(text);
+  return !!spot && !/\d/.test(text.slice(0, spot.start) + text.slice(spot.end));
+}
+
+/** Niezgodność w zadaniu z innymi liczbami: aplikacja mówi, co widzi, ale nie twierdzi, że klucz jest zły. */
+const soften = (c: Check): Check =>
+  c.status === "problem" && c.ref === "answer"
+    ? { ...c, status: "unverified", message: `${c.message} W treści są też inne liczby, więc to może być tylko część zadania. Sprawdź klucz.` }
+    : c;
+
 function checkClosed(d: TaskDraft): Check[] {
   // Puste pola nie trafiają na kartkę, a reszta dostaje kolejne litery: strażnik liczy tak samo.
-  const options = (d.options ?? []).map((o) => o.trim()).filter(Boolean);
+  const options = filledOptions(d);
   if (options.length < 2) return [];
   const index = answerIndex(d.answer);
   if (index === null || index >= options.length) {
@@ -81,12 +78,13 @@ function checkClosed(d: TaskDraft): Check[] {
     ];
   }
   // Bez rachunku w treści strażnik sprawdza tylko powtórzone odpowiedzi.
-  if (!expectedFromQuestion(d.content)) return checkDuplicateOptions(options);
-  return checkQuiz({ question: d.content, options, answer: index });
+  if (!locateMath(joinThousands(d.content))) return checkDuplicateOptions(options);
+  const checks = checkQuiz({ question: d.content, options, answer: index });
+  return isWholeTask(d.content) ? checks : checks.map(soften);
 }
 
 function checkComputation(d: TaskDraft): Check[] {
-  const exp = expectedFromQuestion(d.content);
+  const exp = locateMath(joinThousands(d.content))?.expected;
   if (!exp) return [];
   const what = exp.equation ? "równanie" : "rachunek";
   const key = keyNumber(d.answer);
@@ -103,15 +101,12 @@ function checkComputation(d: TaskDraft): Check[] {
     return [{ status: "ok", ref: "answer", message: `Klucz się zgadza: ${exp.calc}.` }];
   }
   const given = plNumber(key.value);
-  return [
-    {
-      status: "problem",
-      ref: "answer",
-      message: exp.equation
-        ? `Klucz podaje ${given}, a rozwiązanie równania to ${exp.result}.`
-        : `Klucz podaje ${given}, a ${exp.calc}.`,
-    },
-  ];
+  const wrong: Check = {
+    status: "problem",
+    ref: "answer",
+    message: exp.equation ? `Klucz podaje ${given}, a rozwiązanie równania to ${exp.result}.` : `Klucz podaje ${given}, a ${exp.calc}.`,
+  };
+  return [isWholeTask(d.content) ? wrong : soften(wrong)];
 }
 
 /** Sprawdza jedno zadanie klasówki. Pusta lista znaczy: nie ma tu czego policzyć. */

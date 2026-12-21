@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { expectedFromQuestion } from "../animation/quizmath";
 import type { TaskDraft } from "../types";
-import { answerIndex, checkTask, keyNumber, withAnswerLetter } from "./guard";
+import { answerIndex, withAnswerLetter } from "./draft";
+import { checkTask, keyNumber } from "./guard";
 import { makeVariant, SAME_NOTE } from "./variant";
 
 const task = (type: TaskDraft["type"], content: string, answer: string, options?: string[]): TaskDraft => ({
@@ -206,5 +207,30 @@ describe("grupa B: logika mówi, czego nie umie", () => {
 
   it("wynik, którego nie da się zapisać dokładnie, zostaje bez zmian", () => {
     sameAs(calc("Oblicz: 1 : 3", "0,33"), SAME_NOTE.noNiceNumbers);
+  });
+});
+
+describe("grupa B: klucz i duże liczby", () => {
+  const base = { points: 1, rationale: "" };
+
+  it("klucz z dopisaną starą liczbą nie zostaje w grupie B", () => {
+    for (let roll = 0; roll < 10; roll++) {
+      const a = { ...base, type: "zamkniete" as const, content: "Oblicz: 3 · 4 + 2", options: ["10", "14", "24", "18"], answer: "B. 14" };
+      const b = makeVariant(a, "s", roll);
+      expect(b.how).toBe("numbers");
+      expect(b.draft.answer).toMatch(/^[ACD]$/);
+      expect(checkTask(b.draft).some((c) => c.status === "ok")).toBe(true);
+    }
+  });
+
+  it("liczby ze spacją w środku też dostają inne wartości i zachowują zapis", () => {
+    const a = { ...base, type: "obliczeniowe" as const, content: "Oblicz 5% z 12 000 zł.", answer: "600 zł" };
+    const b = makeVariant(a, "s");
+    expect(b.how).toBe("numbers");
+    expect(b.draft.content).toMatch(/^Oblicz \d% z \d\d\u00a0000 zł\.$/);
+    expect(checkTask(b.draft).map((c) => c.status)).toEqual(["ok"]);
+    // Gdy logika niczego nie zmienia, zadanie zostaje znak w znak takie jak w grupie A.
+    const same = makeVariant({ ...a, content: "Firma ma 3 oddziały. Oblicz 5% z 12 000 zł." }, "s");
+    expect(same).toMatchObject({ how: "same", draft: { content: "Firma ma 3 oddziały. Oblicz 5% z 12 000 zł." } });
   });
 });

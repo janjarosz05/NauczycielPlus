@@ -140,7 +140,7 @@ const patchScene = (v: Video, id: string, fn: (s: SceneProposal) => SceneProposa
 
 /** Akceptacja. Scena z błędnym kodem zostaje bez zmian: nie da się jej pokazać w filmiku. */
 export const acceptScene = (v: Video, id: string) =>
-  patchScene(v, id, (s) => (isValidCode(s.draft.code) ? { ...s, decision: "accepted" } : s));
+  patchScene(v, id, (s) => (isValidCode(s.draft.code) ? { ...s, decision: sameDraft(s.draft, s.original) ? "accepted" : "edited" } : s));
 
 /** Zapis poprawek nauczyciela. Kod z błędami nie zostaje zapisany. */
 export const saveSceneEdit = (v: Video, id: string, draft: SceneDraft) =>

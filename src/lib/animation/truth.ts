@@ -81,7 +81,7 @@ function checkGraph(s: WykresScene): Check[] {
 const FACTS: Partial<Record<SceneSpec["kind"], string>> = {
   punkty: "Treść punktów to wiedza, której aplikacja nie sprawdza. Przeczytaj ją przed akceptacją.",
   schemat: "Treść i kolejność etapów to wiedza, której aplikacja nie sprawdza. Przeczytaj je przed akceptacją.",
-  "os-czasu": "Czy daty pasują do wydarzeń, aplikacja nie wie. To sprawdź sam.",
+  "os-czasu": "Czy daty pasują do wydarzeń, aplikacja nie wie. To sprawdź samodzielnie.",
 };
 
 const cache = new WeakMap<SceneSpec, Check[]>();

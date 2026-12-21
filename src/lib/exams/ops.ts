@@ -6,6 +6,7 @@
  * Kod AI nie woła żadnej z tych funkcji.
  */
 import type { Exam, ExamItem, TaskDraft, TaskVariant } from "../types";
+import { sameDraft } from "./draft";
 import { makeVariant } from "./variant";
 
 export type Item = ExamItem;
@@ -16,13 +17,29 @@ export const isOwn = (p: Item) => p.source === "teacher";
 
 export const keptItems = (e: Exam) => e.items.filter(isKept);
 export const pendingItems = (e: Exam) => e.items.filter((p) => p.decision === "pending");
+/** Odrzucone propozycje AI i usunięte własne zadania: czekają na liście, więc każde można przywrócić. */
 export const rejectedItems = (e: Exam) => e.items.filter((p) => p.decision === "rejected");
+
+/** Suma punktów bez śmieci po ułamkach dwójkowych (0,1 + 0,2 to 0,3). */
+export const sumPoints = (drafts: Pick<TaskDraft, "points">[]) => Math.round(drafts.reduce((sum, d) => sum + d.points, 0) * 100) / 100;
+
+/**
+ * Co AI ma wiedzieć, żeby się nie powtarzać: zadania z klasówki i ze skrzynki propozycji oraz ostatnie
+ * odrzucone propozycje z powodami nauczyciela.
+ */
+export const aiMemory = (e: Exam) => ({
+  existing: [...keptItems(e), ...pendingItems(e)].map((p) => p.draft),
+  rejected: rejectedItems(e)
+    .filter((p) => !isOwn(p))
+    .slice(-10)
+    .map((p) => ({ draft: p.draft, reason: p.rejectionReason })),
+});
 
 export function summary(e: Exam) {
   const kept = keptItems(e);
   return {
     kept: kept.length,
-    points: kept.reduce((sum, p) => sum + p.draft.points, 0),
+    points: sumPoints(kept.map((p) => p.draft)),
     pending: pendingItems(e).length,
     rejected: rejectedItems(e).length,
   };
@@ -33,7 +50,8 @@ const patch = (e: Exam, id: string, fn: (p: Item) => Item): Exam => ({
   items: e.items.map((p) => (p.id === id ? fn(p) : p)),
 });
 
-const sameDraft = (a: TaskDraft, b: TaskDraft) => JSON.stringify(a) === JSON.stringify(b);
+/** Zadanie w klasówce: „poprawione”, gdy różni się od propozycji AI, inaczej „zaakceptowane”. */
+const keep = (p: Item): Item => ({ ...p, decision: isOwn(p) || sameDraft(p.draft, p.original) ? "accepted" : "edited" });
 
 export const newProposal = (id: string, draft: TaskDraft): Item => ({
   id,
@@ -51,14 +69,12 @@ export const newOwnTask = (id: string, draft: TaskDraft): Item => ({
   source: "teacher",
 });
 
-export const accept = (e: Exam, id: string) => patch(e, id, (p) => ({ ...p, decision: "accepted" }));
+/** Decyzja „biorę”. Propozycja, którą nauczyciel wcześniej poprawił i wyjął, wraca jako poprawiona. */
+export const accept = (e: Exam, id: string) => patch(e, id, keep);
 
 /** Zapis poprawionej wersji. Propozycja AI staje się "poprawiona", chyba że nic się nie zmieniło. */
 export const saveEdit = (e: Exam, id: string, draft: TaskDraft) =>
-  patch(e, id, (p) => {
-    if (isOwn(p)) return { ...p, draft, original: draft };
-    return { ...p, draft, decision: sameDraft(draft, p.original) ? "accepted" : "edited" };
-  });
+  patch(e, id, (p) => (isOwn(p) ? { ...p, draft, original: draft } : keep({ ...p, draft })));
 
 /** Powrót do wersji zaproponowanej przez AI (zadanie zostaje w klasówce). */
 export const revertToAi = (e: Exam, id: string) =>
@@ -67,20 +83,15 @@ export const revertToAi = (e: Exam, id: string) =>
 export const reject = (e: Exam, id: string, reason?: string) =>
   patch(e, id, (p) => ({ ...p, decision: "rejected", rejectionReason: reason || undefined }));
 
-/** Odrzucona propozycja wraca do skrzynki propozycji. */
+/** Odrzucona propozycja wraca do skrzynki propozycji, a usunięte własne zadanie prosto do klasówki. */
 export const restore = (e: Exam, id: string) =>
-  patch(e, id, (p) => ({ ...p, decision: "pending", rejectionReason: undefined }));
+  patch(e, id, (p) => ({ ...p, decision: isOwn(p) ? "accepted" : "pending", rejectionReason: undefined }));
 
 /**
- * Wyjęcie zadania z klasówki. Propozycja AI wraca do skrzynki (z poprawkami nauczyciela),
- * a własne zadanie nauczyciela znika.
+ * Wyjęcie zadania z klasówki. Propozycja AI wraca do skrzynki (z poprawkami nauczyciela), a własne
+ * zadanie trafia na listę usuniętych: jedno kliknięcie nie kasuje pracy nauczyciela na zawsze.
  */
-export function takeOut(e: Exam, id: string): Exam {
-  const item = e.items.find((p) => p.id === id);
-  if (!item) return e;
-  if (isOwn(item)) return { ...e, items: e.items.filter((p) => p.id !== id) };
-  return patch(e, id, (p) => ({ ...p, decision: "pending" }));
-}
+export const takeOut = (e: Exam, id: string): Exam => patch(e, id, (p) => ({ ...p, decision: isOwn(p) ? "rejected" : "pending" }));
 
 /** Przesuwa zadanie w klasówce o jedno miejsce (pomija propozycje, które nie są w klasówce). */
 export function move(e: Exam, id: string, direction: -1 | 1): Exam {

@@ -6,6 +6,8 @@
  * więc nauczyciel wpisuje swoje w profilu.
  */
 
+import { plPoints } from "../pl";
+
 export interface GradeStep {
   /** Nazwa oceny, tak jak ma być w kluczu: „dostateczny (3)”, „4+”, „zal.”. */
   label: string;
@@ -70,9 +72,12 @@ export interface GradeRow {
   reachable: boolean;
 }
 
-/** Co ile punktów liczymy przedziały: co 1, a gdy klasówka ma połówki punktów, co 0,5. */
+const STEPS = [1, 0.5, 0.25, 0.1, 0.05];
+
+/** Co ile punktów liczymy przedziały: co 1, a gdy klasówka ma ułamki punktów, co największy krok, który je dzieli. */
 export function pointStep(points: number[]): number {
-  return points.every((p) => Number.isInteger(p)) ? 1 : 0.5;
+  const fits = (step: number) => points.every((p) => Math.abs(p / step - Math.round(p / step)) < 1e-6);
+  return STEPS.find(fits) ?? 0.01;
 }
 
 /**
@@ -90,16 +95,14 @@ export function gradeTable(scale: GradeStep[], total: number, step = 1): GradeRo
   });
 }
 
-const pl = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
-
 /** Przedział punktów do tabeli: „6–9”, „20”, a dla oceny nieosiągalnej „—”. */
 export function pointRange(row: GradeRow): string {
   if (!row.reachable) return "—";
-  return Math.abs(row.max - row.min) < 1e-9 ? pl(row.min) : `${pl(row.min)}–${pl(row.max)}`;
+  return Math.abs(row.max - row.min) < 1e-9 ? plPoints(row.min) : `${plPoints(row.min)}–${plPoints(row.max)}`;
 }
 
 /** Próg słowami: „poniżej 30%” dla najniższej oceny, „od 30%” dla pozostałych. */
 export function thresholdText(rows: Pick<GradeRow, "from">[], i: number): string {
-  if (i === 0) return rows.length > 1 ? `poniżej ${pl(rows[1].from)}%` : "od 0%";
-  return `od ${pl(rows[i].from)}%`;
+  if (i === 0) return rows.length > 1 ? `poniżej ${plPoints(rows[1].from)}%` : "od 0%";
+  return `od ${plPoints(rows[i].from)}%`;
 }

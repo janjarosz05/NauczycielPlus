@@ -230,3 +230,18 @@ describe("filmiki", () => {
     expect(unwrapCode("```text\nrodzaj: plansza\n```")).toBe("rodzaj: plansza");
   });
 });
+
+describe("klucz zadania zamkniętego od AI", () => {
+  const spec = () =>
+    buildRequest("tasks", { topic: "wojny", count: 1, types: ["zamkniete"], profile: { subject: "historia", level: "1 LO", style: "przystepny", taskTypes: ["zamkniete"], notes: "" } });
+  const parse = (options: string[], answer: string) =>
+    (spec().parse({ tasks: [{ type: "zamkniete", content: "Co było potem?", options, answer, points: 1, rationale: "", source: "" }] }) as { answer: string }[])[0].answer;
+
+  it("treść odpowiedzi zaczynająca się od „A” nie jest brana za literę A", () => {
+    expect(parse(["Wybuchła wojna", "A potem zawarto pokój"], "A potem zawarto pokój")).toBe("B");
+  });
+
+  it("sama litera zostaje literą, nawet gdy odpowiedzi to litery", () => {
+    expect(parse(["C", "B", "A", "D"], "A")).toBe("A");
+  });
+});

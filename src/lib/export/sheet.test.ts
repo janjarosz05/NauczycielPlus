@@ -18,7 +18,7 @@ describe("arkusz", () => {
       [3, "Które organelle prowadzą fotosyntezę?"],
     ]);
     expect(m.totalPoints).toBe(2 + 3 + 1);
-    expect(m.key.map((k) => k.answer)).toEqual(["odpowiedź: Zadanie B", "odpowiedź: Poprawione C", "B"]);
+    expect(m.key.map((k) => k.answer)).toEqual(["odpowiedź: Zadanie B", "odpowiedź: Poprawione C", "B. Chloroplasty"]);
   });
 
   it("pomija puste odpowiedzi w zadaniu zamkniętym", () => {
@@ -28,6 +28,15 @@ describe("arkusz", () => {
 
   it("buduje linię z informacjami", () => {
     expect(metaLine(buildSheet(sampleExam()))).toBe("biologia · 7 klasa · Czas: 45 min · Razem: 1 pkt");
+  });
+
+  it("ułamki punktów są z przecinkiem, a skala liczy się dokładnym krokiem", () => {
+    const e = { ...sampleExam(), items: [1.5, 0.25].map((points, i) => ops.newOwnTask(`p${i}`, draft("x", { points }))) };
+    const m = buildSheet(e, { gradeScale: DEFAULT_GRADE_SCALE });
+    expect(metaLine(m)).toContain("Razem: 1,75 pkt");
+    expect(gradeLines(m).at(-1)?.[2]).toBe("1,75");
+    expect(gradeLines(m).at(-2)?.[2]).toBe("—");
+    expect(gradeNote(m)).toContain("co 0,25 pkt");
   });
 
   it("tworzy bezpieczne nazwy plików bez polskich znaków", () => {
@@ -68,7 +77,8 @@ describe("arkusz: grupy A i B", () => {
     // Zadanie zamknięte: te same odpowiedzi w innej kolejności, klucz wskazuje tę samą odpowiedź.
     expect([...b.tasks[1].options!].sort()).toEqual([...a.tasks[1].options!].sort());
     expect(b.tasks[1].options).not.toEqual(a.tasks[1].options);
-    expect(b.tasks[1].options!["ABC".indexOf(b.key[1].answer)]).toBe("Chloroplasty");
+    expect(b.key[1].answer).toMatch(/^[AC]\. Chloroplasty$/);
+    expect(b.tasks[1].options!["ABC".indexOf(b.key[1].answer[0])]).toBe("Chloroplasty");
     expect(b.totalPoints).toBe(a.totalPoints);
     expect(b.tasks.map((t) => t.points)).toEqual(a.tasks.map((t) => t.points));
   });

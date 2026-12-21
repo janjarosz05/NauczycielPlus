@@ -22,7 +22,7 @@ export function checkSlide(d: SlideDraft, theme: Theme, context = ""): Check[] {
       out.push(...checkChronology(b.events), {
         status: "unverified",
         ref: "scene",
-        message: "Czy daty pasują do wydarzeń, aplikacja nie wie. To sprawdź sam.",
+        message: "Czy daty pasują do wydarzeń, aplikacja nie wie. To sprawdź samodzielnie.",
       });
       break;
     case "pytanie":

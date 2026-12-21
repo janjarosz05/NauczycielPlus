@@ -8,6 +8,12 @@ import { parseExpr } from "./expr";
 import { plNumber, type Check } from "./checks";
 import { LETTERS } from "./scene";
 
+/**
+ * Spacje w dużych liczbach („12 000 zł”, „1 250 000”) usuwamy przed liczeniem. Bez tego „5% z 12 000”
+ * to dla rachunku „5% z 12”, a dobry klucz wyglądałby na zły.
+ */
+export const joinThousands = (text: string) => text.replace(/(?<![\d.,])\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?!\d)/g, (n) => n.replace(/\D/g, ""));
+
 /** Tolerancja porównania liczb (względna, gdy liczby są duże). */
 const TOL = 1e-9;
 
@@ -24,7 +30,7 @@ const plain = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ").replace
  * Każdy inny zapis to nie liczba (null).
  */
 function readNumber(text: string): number | null {
-  const s = text
+  const s = joinThousands(text)
     .trim()
     .replace(/\s+/g, " ")
     .replace(/^x\s*=\s*/i, "")
@@ -126,8 +132,8 @@ function linearEquation(question: string): MathSpot | null {
   };
 }
 
-/** Procent z liczby, np. „20% z 50”. */
-const PERCENT = /(\d+(?:[.,]\d+)?)\s*%\s*z\s*(\d+(?:[.,]\d+)?)/;
+/** Procent z liczby, np. „20% z 50”. Przy „5% z 2 mln” wynik zależy od zapisu klucza, więc nie liczymy. */
+const PERCENT = /(\d+(?:[.,]\d+)?)\s*%\s*z\s*(\d+(?:[.,]\d+)?)(?![\d.,]*\d)(?!\s*(?:tys|mln|mld|bln|milion|miliard|bilion))/i;
 /** Najdłuższe ciągi znaków, które mogą być częścią działania. */
 const MATH_RUN = /[\d\s,.+\-−·×*\/:÷^²³()√%]+/g;
 /** Ciąg zawiera działanie między dwiema liczbami, np. „3 · 4” albo „2³ − 5”. */
@@ -138,6 +144,12 @@ const BINARY = /[\d²³)%]\s*[+\-−·×*\/:÷^]\s*[-−+(√]*\s*[\d(√]/;
  * albo godzina „12:30”. Lepiej nic nie sprawdzić niż zgłosić fałszywy błąd.
  */
 const LOOKS_LIKE_RANGE = /\d[-–]\d|(^|[^\d])\d{1,2}:\d{2}(?!\d)/;
+
+/** Sam ułamek mniejszy od jedności to część całości („2/3 posłów”, „3/4 godziny”), a nie działanie do policzenia. */
+const isShare = (s: string) => {
+  const m = /^(\d+)\s*\/\s*(\d+)$/.exec(s);
+  return !!m && Number(m[1]) < Number(m[2]);
+};
 
 /** Obcina z ciągu dwukropek z zdania („Oblicz: 12 : 4”) i znak równości lub pytajnik na końcu. */
 const cleanRun = (s: string) => s.trim().replace(LEADING_JUNK, "").replace(/[\s.,:=?]+$/, "");
@@ -160,7 +172,7 @@ function arithmetic(question: string): MathSpot | null {
       const text = cleanRun(m[0]);
       return { text, start: m.index + m[0].indexOf(text) };
     })
-    .filter((c) => BINARY.test(c.text) && !LOOKS_LIKE_RANGE.test(c.text))
+    .filter((c) => BINARY.test(c.text) && !LOOKS_LIKE_RANGE.test(c.text) && !isShare(c.text))
     .sort((a, b) => b.text.length - a.text.length);
   for (const run of runs) {
     const r = parseExpr(run.text);
@@ -186,12 +198,23 @@ export function locateMath(question: string): MathSpot | null {
 
 /** Wynik z treści zadania: rozwiązanie równania liniowego albo wartość rachunku. Null, gdy nie ma czego liczyć. */
 export function expectedFromQuestion(question: string): Expected | null {
-  return locateMath(question)?.expected ?? null;
+  return locateMath(joinThousands(question))?.expected ?? null;
+}
+
+/** Liczba z jednostką: „600 zł”, „24 cm²”, „15 osób”. */
+const WITH_UNIT = /^(.*\d)\s*(\p{L}[\p{L}²³/.\s]*)$/u;
+
+/** Odpowiedzi bez wspólnej jednostki: „600 zł”, „60 zł” → „600”, „60”. Gdy jednostki są różne, zostają. */
+function withoutUnit(options: string[]): string[] {
+  const parts = options.map((o) => WITH_UNIT.exec(o.trim().replace(/\.$/, "")));
+  const unit = parts[0]?.[2].trim();
+  return unit && parts.every((m) => m?.[2].trim() === unit) ? parts.map((m) => m![1]) : options;
 }
 
 /** Porównuje odpowiedzi z wynikiem i mówi, która jest zaznaczona dobrze. */
 function compareOptions(options: string[], marked: number, exp: Expected): Check {
-  const numbers = options.map(readNumber);
+  const bare = withoutUnit(options);
+  const numbers = bare.map(readNumber);
   if (numbers.some((n) => n === null)) {
     return {
       status: "unverified",
@@ -206,6 +229,10 @@ function compareOptions(options: string[], marked: number, exp: Expected): Check
       return n !== null && same(n, exp.value);
     });
   const L = letter(marked);
+  if (right.length === 0 && bare !== options) {
+    // Jednostka mogła się zmienić po drodze („3 · 20 minut” to „1 godzina”), więc to nie dowód błędu.
+    return { status: "unverified", ref: "answer", message: `Z treści wychodzi ${exp.calc}, a takiej liczby nie ma w odpowiedziach. Sprawdź jednostki.` };
+  }
   if (right.length === 0) {
     return { status: "problem", ref: "answer", message: `Żadna odpowiedź nie jest poprawna: ${exp.calc}.` };
   }

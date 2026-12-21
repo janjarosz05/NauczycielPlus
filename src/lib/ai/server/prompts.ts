@@ -8,7 +8,8 @@
  */
 import { COMMON_HELP, LIMITS, SCENE_KIND_LIST, type SceneKind } from "../../animation/scene";
 import { READING } from "../../animation/reading";
-import { answerIndex } from "../../exams/guard";
+import { afterAnswerLetter, answerIndex, LETTERS } from "../../exams/draft";
+import { plural } from "../../pl";
 import { isSlideLayout, LAYOUT_IDS, readSlide, SLIDE_LIMITS, writeSlide } from "../../presentations/layouts";
 import { STYLE_LABELS, TASK_TYPE_LABELS, type TaskType } from "../../types";
 import type { OutlineDraft, SceneDraft, SlideDraft, StoryboardDraft, TaskDraft } from "../../types";
@@ -52,8 +53,6 @@ const object = (properties: Record<string, JsonSchema>): JsonSchema => ({
 });
 const text: JsonSchema = { type: "string" };
 const texts: JsonSchema = { type: "array", items: text };
-
-const LETTERS = "ABCDEFGH";
 
 const BASE_RULES = [
   "Jesteś asystentem polskiego nauczyciela. Przygotowujesz PROPOZYCJE: nauczyciel każdą akceptuje, poprawia albo odrzuca.",
@@ -142,8 +141,9 @@ function parseTask(raw: unknown, expected: TaskType, allowed: TaskType[], withMa
   if (type === "zamkniete") {
     options = stripLetters(arr(t.options).map((o) => clean(o, 300)).filter(Boolean)).slice(0, LETTERS.length);
     if (options.length < 2) return null;
-    if (answerIndex(answer) === null) {
-      // Model czasem wpisuje treść poprawnej odpowiedzi zamiast litery.
+    // Model czasem wpisuje treść poprawnej odpowiedzi zamiast litery. Treść też może zaczynać się od „A”
+    // („A potem wybuchła wojna”) i wyglądać jak litera, więc litera liczy się od razu tylko wtedy, gdy stoi sama.
+    if (answerIndex(answer) === null || afterAnswerLetter(answer)) {
       const at = options.findIndex((o) => o.toLowerCase() === answer.toLowerCase());
       if (at >= 0) answer = LETTERS[at];
     }
@@ -161,7 +161,7 @@ function tasksRequest(i: AiInputs["tasks"]): AiRequestSpec<TaskDraft[]> {
   const parts = [
     teacherData(i.profile, i.topic),
     "",
-    `Napisz ${i.count} ${i.count === 1 ? "zadanie" : "zadań"} na klasówkę, w tej kolejności typów:`,
+    `Napisz ${i.count} ${plural(i.count, "zadanie", "zadania", "zadań")} na klasówkę, w tej kolejności typów:`,
     ...expected.map((t, n) => `${n + 1}. ${t}`),
   ];
   if (i.count > 1) parts.push("Każde zadanie ma sprawdzać inną umiejętność.");
@@ -235,7 +235,7 @@ function outlineRequest(i: AiInputs["outline"]): AiRequestSpec<OutlineDraft[]> {
     input: [
       teacherData(i.profile, i.topic, i.context),
       "",
-      `Zaproponuj konspekt: dokładnie ${i.count} ${i.count === 1 ? "punkt" : "punktów"}, każdy to jeden slajd z treścią (bez slajdu tytułowego). Pierwszy wprowadza temat, ostatni podsumowuje.`,
+      `Zaproponuj konspekt: dokładnie ${i.count} ${plural(i.count, "punkt", "punkty", "punktów")}, każdy to jeden slajd z treścią (bez slajdu tytułowego). Pierwszy wprowadza temat, ostatni podsumowuje.`,
     ].join("\n"),
     maxOutputTokens: 12000,
     parse(value) {

@@ -10,6 +10,9 @@ export function plural(n: number, one: string, few: string, many: string): strin
   return many;
 }
 
+/** Liczba po polsku, z przecinkiem i najwyżej dwoma miejscami: 1.5 → „1,5”, 0.30000000000000004 → „0,3”. */
+export const plPoints = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
+
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;

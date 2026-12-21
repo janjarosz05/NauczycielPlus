@@ -15,7 +15,7 @@
  */
 import type { Check } from "../animation/checks";
 import type { TaskDraft } from "../types";
-import { answerIndex } from "./guard";
+import { answerIndex, filledOptions } from "./draft";
 
 /** Najdłuższy tekst lekcji, jaki przyjmujemy (około 4 stron podręcznika). */
 export const MATERIAL_MAX = 12_000;
@@ -29,7 +29,7 @@ export interface Passage {
 
 export interface MaterialIndex {
   passages: Passage[];
-  /** Wszystkie słowa tekstu, małymi literami (do szukania nazw własnych). */
+  /** Wszystkie słowa tekstu w postaci do porównań (do szukania nazw własnych). */
   words: Set<string>;
   /** Cały tekst w postaci do porównań (małe litery, bez interpunkcji). */
   flat: string;
@@ -121,7 +121,7 @@ export function indexMaterial(material: string | undefined): MaterialIndex | nul
   const text = (material ?? "").trim();
   if (!text) return null;
   const passages = splitPassages(text).map((t, index) => ({ index, text: t, stems: stemsOf(t) }));
-  return { passages, words: new Set((text.toLowerCase().match(WORD) ?? []).map((w) => w)), flat: flatten(text) };
+  return { passages, words: new Set((text.toLowerCase().match(WORD) ?? []).map(canon)), flat: flatten(text) };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -185,8 +185,7 @@ function wordInText(word: string, idx: MaterialIndex): boolean {
   const w = canon(word.toLowerCase());
   if (idx.words.has(w)) return true;
   if (w.length < 4) return false;
-  for (const raw of idx.words) {
-    const t = canon(raw);
+  for (const t of idx.words) {
     const p = commonPrefix(w, t);
     if (p >= 4 && Math.max(w.length - p, t.length - p) <= 4) return true;
   }
@@ -206,7 +205,7 @@ export function factInText(fact: string, idx: MaterialIndex): boolean {
 /** Tekst zadania, który ma się opierać na lekcji: treść i dobra odpowiedź (dla zamkniętego: ta z listy). */
 function taskText(d: TaskDraft): { content: string; answer: string } {
   const at = d.type === "zamkniete" ? answerIndex(d.answer) : null;
-  const options = (d.options ?? []).map((o) => o.trim()).filter(Boolean);
+  const options = filledOptions(d);
   const answer = d.type === "zamkniete" ? (at !== null ? (options[at] ?? "") : "") : d.type === "prawda-falsz" ? "" : d.answer;
   return { content: d.content, answer };
 }
@@ -251,8 +250,19 @@ export interface Grounding {
   checks: Check[];
 }
 
-/** Sprawdza zadanie na tle tekstu lekcji. */
+/** Wyniki dla tego samego zadania i tekstu. Zmienione zadanie to nowy obiekt, więc pamięć sama się odświeża. */
+const known = new WeakMap<MaterialIndex, WeakMap<TaskDraft, Grounding>>();
+
+/** Sprawdza zadanie na tle tekstu lekcji. Ten sam wynik widać na karcie i w pokryciu, a liczy się raz. */
 export function groundTask(d: TaskDraft, idx: MaterialIndex): Grounding {
+  let byDraft = known.get(idx);
+  if (!byDraft) known.set(idx, (byDraft = new WeakMap()));
+  let grounding = byDraft.get(d);
+  if (!grounding) byDraft.set(d, (grounding = ground(d, idx)));
+  return grounding;
+}
+
+function ground(d: TaskDraft, idx: MaterialIndex): Grounding {
   const { content, answer } = taskText(d);
   const checks: Check[] = [];
   let passage: Passage | null = null;
@@ -284,7 +294,7 @@ export function groundTask(d: TaskDraft, idx: MaterialIndex): Grounding {
       checks.push({
         status: "unverified",
         ref: "source",
-        message: "Nie widać, z którego fragmentu tekstu lekcji jest to zadanie. Sprawdź, czy go nie wykracza.",
+        message: "Nie widać, z którego fragmentu tekstu lekcji jest to zadanie. Sprawdź, czy nie wykracza poza lekcję.",
       });
     }
   }
@@ -292,7 +302,7 @@ export function groundTask(d: TaskDraft, idx: MaterialIndex): Grounding {
   // Fakty: w zadaniu „fałsz” treść celowo zawiera błąd, a rachunki sprawdza strażnik klucza.
   if (d.type !== "obliczeniowe") {
     const facts = [
-      ...(d.type === "prawda-falsz" && /^fa[lł]sz/i.test(d.answer.trim()) ? [] : factsOf(content)),
+      ...(d.type === "prawda-falsz" && /^f(?:a[lł]sz|$)/i.test(d.answer.trim()) ? [] : factsOf(content)),
       ...(answer ? factsOf(answer, answer.split(/\s+/).length <= 6) : []),
     ];
     const unique = [...new Set(facts)];
