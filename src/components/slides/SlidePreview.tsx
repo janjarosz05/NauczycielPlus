@@ -1,21 +1,37 @@
 "use client";
 
 import { useTheme } from "@/components/looks/ThemeContext";
+import { readSlide } from "@/lib/presentations/layouts";
+import { LINE, POINT_GAP, POINT_INDENT, pointsBox, slideShapes, titleBox, type Area } from "@/lib/presentations/shapes";
 import { CSS_FONT } from "@/lib/themes";
+import type { SlideLayout } from "@/lib/types";
+import { inch, pt, SlideShapes } from "./SlideShapes";
+
+/** Miejsce na slajdzie w calach (i rozmiar liter w punktach) zamienione na styl podglądu. */
+const place = (a: Area & { size?: number }) => ({
+  left: inch(a.x),
+  top: inch(a.y),
+  width: inch(a.w),
+  height: inch(a.h),
+  ...(a.size ? { fontSize: pt(a.size) } : {}),
+});
 
 /**
- * Miniatura slajdu 16:9, wyglądająca jak slajd w pliku PPTX, w motywie edytowanej prezentacji.
- * Rozmiary tekstu są liczone od szerokości miniatury (jednostki cqw), więc proporcje się zgadzają.
+ * Podgląd slajdu 16:9 w motywie edytowanej prezentacji: te same miejsca i rozmiary liter co w pliku PPTX
+ * (liczy je presentations/shapes.ts), tylko w jednostkach cqw, czyli w procentach szerokości podglądu.
  */
 export function SlidePreview({
   title,
   bullets = [],
+  layout,
   subtitle,
   cover = false,
   muted = false,
 }: {
   title: string;
   bullets?: string[];
+  /** Układ treści. Brak: zwykłe punkty. */
+  layout?: SlideLayout;
   subtitle?: string;
   cover?: boolean;
   muted?: boolean;
@@ -49,8 +65,16 @@ export function SlidePreview({
 
   const band = theme.deco === "band";
   const side = theme.deco === "side";
+  const body = readSlide({ bullets, layout });
+  const drawing = slideShapes({ bullets, layout }, theme);
+  const head = titleBox(title, theme);
   return (
-    <div className={`@container w-full ${muted ? "opacity-60" : ""}`} data-testid="slide-preview" data-theme={theme.id}>
+    <div
+      className={`@container w-full ${muted ? "opacity-60" : ""}`}
+      data-testid="slide-preview"
+      data-theme={theme.id}
+      data-layout={body.layout}
+    >
       <div
         className="relative aspect-video w-full overflow-hidden rounded-md border border-border shadow-sm"
         style={{ background: c.paper, color: c.ink, fontFamily }}
@@ -58,27 +82,26 @@ export function SlidePreview({
         {theme.deco === "stripe" && <div className="absolute inset-x-0 top-0 h-[1.6%]" style={{ background: c.accent }} />}
         {band && <div className="absolute inset-x-0 top-0 h-[20%]" style={{ background: c.accent }} />}
         {side && <div className="absolute inset-y-0 left-0 w-[2.25%]" style={{ background: c.accent }} />}
-        <div className={`relative ${side ? "pl-[6.4%]" : "pl-[5%]"} pr-[5%]`}>
-          <div
-            className="flex items-center leading-tight font-bold"
-            style={{
-              fontSize: `${4.6 * k}cqw`,
-              height: band ? "11.25cqw" : undefined,
-              paddingTop: band ? 0 : "4cqw",
-              color: band ? c.onAccent : side ? c.accent : c.ink,
-            }}
-          >
-            {title || "(bez tytułu)"}
-          </div>
-          {side && <div className="mt-[1.2%] h-[0.5cqw] w-[10%]" style={{ background: c.highlight }} />}
-          <ul className="mt-[3%] list-disc space-y-[1.2%] pl-[4%] leading-snug" style={{ fontSize: `${3.3 * k}cqw` }}>
-            {bullets
-              .filter((b) => b.trim())
-              .map((b, i) => (
-                <li key={i}>{b}</li>
-              ))}
-          </ul>
+        <div
+          className="absolute flex items-center font-bold"
+          style={{ ...place(head), lineHeight: LINE, color: band ? c.onAccent : side ? c.accent : c.ink }}
+        >
+          {title || "(bez tytułu)"}
         </div>
+        {/* Ten sam pasek co we wzorcu slajdu w pliku PPTX. */}
+        {side && (
+          <div className="absolute" style={{ ...place({ x: head.x, y: 1.5, w: 1.3, h: 0.07 }), background: c.highlight }} />
+        )}
+        {body.layout === "punkty" && (
+          <ul className="absolute list-disc" style={{ ...place(pointsBox(body.items, theme)), lineHeight: LINE, paddingLeft: pt(POINT_INDENT) }}>
+            {body.items.map((b, i) => (
+              <li key={i} style={{ marginBottom: pt(POINT_GAP) }}>
+                {b}
+              </li>
+            ))}
+          </ul>
+        )}
+        {drawing && <SlideShapes shapes={drawing.shapes} />}
       </div>
     </div>
   );

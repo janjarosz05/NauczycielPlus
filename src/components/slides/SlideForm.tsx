@@ -1,7 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import type { SlideDraft } from "@/lib/types";
+import { convertBody, missingFor, readSlide, writeSlide, type SlideBody } from "@/lib/presentations/layouts";
+import type { SlideDraft, SlideLayout } from "@/lib/types";
+import { LayoutPicker } from "./LayoutPicker";
+import { SlideFields } from "./SlideFields";
 import { SlidePreview } from "./SlidePreview";
 
 interface Props {
@@ -11,37 +14,53 @@ interface Props {
   onCancel: () => void;
 }
 
-/** Edycja slajdu: tytuł, punkty (jeden w linii) i notatki dla nauczyciela, z podglądem na żywo. */
+/** Edycja slajdu: tytuł, układ, treść w polach tego układu i notatki dla nauczyciela, z podglądem na żywo. */
 export function SlideForm({ initial, saveLabel, onSave, onCancel }: Props) {
   const [title, setTitle] = useState(initial.title);
-  const [bullets, setBullets] = useState(initial.bullets.join("\n"));
+  const [body, setBody] = useState<SlideBody>(() => readSlide(initial));
+  /** Treść wpisana w innych układach. Powrót do układu oddaje ją bez zmian, więc można śmiało próbować. */
+  const [others, setOthers] = useState<Partial<Record<SlideLayout, SlideBody>>>({});
   const [notes, setNotes] = useState(initial.notes);
-  const lines = bullets
-    .split("\n")
-    .map((b) => b.trim())
-    .filter(Boolean);
+  const [tried, setTried] = useState(false);
+  const missing = missingFor(body);
+  const bullets = writeSlide(body);
+  const layout = body.layout === "punkty" ? undefined : body.layout;
+
+  function changeLayout(to: SlideLayout) {
+    if (to === body.layout) return;
+    setOthers({ ...others, [body.layout]: body });
+    setBody(others[to] ?? convertBody(body, to));
+    setTried(false);
+  }
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <form
-        className="space-y-2"
+        className="min-w-0 space-y-3"
         onSubmit={(e) => {
           e.preventDefault();
-          onSave({ ...initial, title: title.trim(), bullets: lines, notes: notes.trim() });
+          if (missing) {
+            setTried(true);
+            return;
+          }
+          onSave({ ...initial, title: title.trim(), bullets, layout, notes: notes.trim() });
         }}
       >
         <label className="block text-sm">
           Tytuł slajdu
           <input className="input" required value={title} onChange={(e) => setTitle(e.target.value)} />
         </label>
-        <label className="block text-sm">
-          Punkty na slajdzie (każdy w osobnej linii)
-          <textarea className="input min-h-28" value={bullets} onChange={(e) => setBullets(e.target.value)} />
-        </label>
+        <LayoutPicker value={body.layout} onChange={changeLayout} />
+        <SlideFields body={body} onChange={setBody} />
         <label className="block text-sm">
           Notatki dla Ciebie (nie widać ich na slajdzie)
           <textarea className="input min-h-16" value={notes} onChange={(e) => setNotes(e.target.value)} />
         </label>
+        {tried && missing && (
+          <p role="alert" className="text-sm text-red-600">
+            {missing}
+          </p>
+        )}
         <div className="flex gap-2">
           <button type="submit" className="btn-primary">
             {saveLabel}
@@ -51,9 +70,10 @@ export function SlideForm({ initial, saveLabel, onSave, onCancel }: Props) {
           </button>
         </div>
       </form>
-      <div className="space-y-1">
+      <div className="min-w-0 space-y-1">
         <p className="text-xs text-muted">Podgląd</p>
-        <SlidePreview title={title} bullets={lines} />
+        <SlidePreview title={title} bullets={bullets} layout={layout} />
+        {missing && !tried && <p className="text-xs text-muted">Podgląd na razie jako punkty. {missing}</p>}
       </div>
     </div>
   );

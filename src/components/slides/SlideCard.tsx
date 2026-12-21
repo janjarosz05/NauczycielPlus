@@ -2,6 +2,10 @@
 
 import { useState } from "react";
 import { AiError } from "@/components/AiError";
+import { useTheme } from "@/components/looks/ThemeContext";
+import { TruthBox } from "@/components/TruthBox";
+import { countChecks } from "@/lib/animation/truth";
+import { checkSlide } from "@/lib/presentations/check";
 import type { OutlineItem, SlideDraft, SlideProposal } from "@/lib/types";
 import { SlideForm } from "./SlideForm";
 import { SlidePreview } from "./SlidePreview";
@@ -18,6 +22,8 @@ interface Props {
   item: OutlineItem;
   slide?: SlideProposal;
   rejectedCount: number;
+  /** Kontekst z ustawień prezentacji: tam nauczyciel mógł wkleić cytat ze źródła. */
+  context: string;
   generating: boolean;
   /** Komunikat, gdy ostatnia prośba do AI o ten slajd się nie udała. */
   error?: string;
@@ -31,7 +37,8 @@ interface Props {
 
 /** Jeden slajd (dla jednego punktu konspektu) i decyzje nauczyciela. */
 export function SlideCard(props: Props) {
-  const { no, item, slide, rejectedCount, generating, error } = props;
+  const { no, item, slide, rejectedCount, context, generating, error } = props;
+  const theme = useTheme();
   const [mode, setMode] = useState<"view" | "edit" | "reject">("view");
   const [reason, setReason] = useState("");
 
@@ -78,6 +85,7 @@ export function SlideCard(props: Props) {
 
   const { draft } = slide;
   const kept = slide.decision === "accepted" || slide.decision === "edited";
+  const checks = checkSlide(draft, theme, context);
 
   return (
     <div
@@ -97,8 +105,9 @@ export function SlideCard(props: Props) {
         />
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          <SlidePreview title={draft.title} bullets={draft.bullets} />
-          <div className="space-y-3 text-sm">
+          <SlidePreview title={draft.title} bullets={draft.bullets} layout={draft.layout} />
+          <div className="min-w-0 space-y-3 text-sm">
+            <TruthBox checks={checks} />
             {draft.notes && (
               <p>
                 <span className="text-muted">Notatki dla Ciebie:</span> {draft.notes}
@@ -114,7 +123,7 @@ export function SlideCard(props: Props) {
               <details className="rounded-md bg-background p-2">
                 <summary className="cursor-pointer text-muted">Pokaż wersję zaproponowaną przez AI</summary>
                 <div className="mt-2 space-y-2">
-                  <SlidePreview title={slide.original.title} bullets={slide.original.bullets} muted />
+                  <SlidePreview title={slide.original.title} bullets={slide.original.bullets} layout={slide.original.layout} muted />
                   <button className="btn" onClick={props.onRevertToAi}>
                     Wróć do wersji AI
                   </button>
@@ -164,7 +173,7 @@ export function SlideCard(props: Props) {
                 ) : (
                   <>
                     <button className="btn btn-accept" onClick={props.onAccept}>
-                      ✓ Akceptuj
+                      {countChecks(checks).problem > 0 ? "✓ Akceptuj mimo uwag" : "✓ Akceptuj"}
                     </button>
                     <button className="btn btn-edit" onClick={() => setMode("edit")}>
                       ✎ Edytuj

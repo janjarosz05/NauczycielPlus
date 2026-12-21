@@ -2,6 +2,7 @@ import type { OutlineDraft, SlideDraft, TaskDraft, TaskType, TeacherProfile } fr
 import { STYLE_LABELS } from "../types";
 import { AIError, takeDebugFailure, takeDebugSloppy } from "./errors";
 import { spots, taskFromSpot, usedSources } from "./mockMaterial";
+import { mockSlideContent } from "./mockSlide";
 import { mockScene, mockSceneFix, mockStoryboard, spoilScene } from "./mockVideo";
 import type { AIProvider, ProposeOutlineInput, ProposeSlideInput, ProposeTasksInput } from "./provider";
 
@@ -133,17 +134,14 @@ export const mockProvider: AIProvider = {
     );
   },
 
-  async proposeSlide({ topic, item, outline, index, profile, rejected }: ProposeSlideInput) {
+  async proposeSlide(input: ProposeSlideInput) {
+    const { item, outline, index, profile, rejected } = input;
     await wait(400 + index * 80);
     counter += 1;
     const lastReason = rejected?.at(-1)?.reason;
     return {
       title: item.title,
-      bullets: [
-        `Główna myśl slajdu „${item.title}” [wariant ${counter}]`,
-        `Przykład związany z tematem „${topic}”`,
-        "Pytanie do klasy, które sprawdza zrozumienie",
-      ],
+      ...mockSlideContent(input, counter),
       notes: `Cel slajdu: ${item.goal} Zacznij od pytania, co uczniowie już wiedzą.`,
       rationale:
         `Przykładowa treść (udawane AI). Slajd ${index + 1} z ${outline.length}, ${profileNote(profile)}.` +

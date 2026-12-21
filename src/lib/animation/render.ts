@@ -171,6 +171,10 @@ export function fit(
   return { lines, size: s, cut: true };
 }
 
+/** Czy jakieś słowo jest szersze niż linia, więc zostałoby przełamane w połowie („kościuszko|wskie”). */
+const breaksWord = (texts: string[], max: number, size: number, weight: Weight, m: Measure) =>
+  texts.some((t) => t.split(/\s+/).some((word) => m(word, size, weight) > max));
+
 /** Liczba na osi: polski przecinek i prawdziwy minus. */
 export function formatNumber(n: number): string {
   const r = Math.round(n * 100) / 100;
@@ -582,16 +586,20 @@ function schemat(s: Extract<SceneSpec, { kind: "schemat" }>, c: Ctx) {
     const fitted = s.items.map((it) => fit(it, boxW - 36, size, size, 4, 600, c.m));
     const boxH = Math.max(...fitted.map((f) => f.lines.length)) * size * 1.25 + 44;
     const ok = !fitted.some((f) => f.cut) && rows * boxH + (rows - 1) * rowGap <= c.bottom - top;
-    return { perRow, rows, boxW, boxH, size, fitted, ok };
+    const broken = breaksWord(s.items, boxW - 36, size, 600, c.m);
+    return { perRow, rows, boxW, boxH, size, fitted, ok, broken };
   };
   const candidates = [...new Set([n <= 4 ? n : Math.ceil(n / 2), Math.min(2, n)])];
   let best: ReturnType<typeof layout> | undefined;
-  for (const perRow of candidates) {
-    for (let size = 30; size >= 20; size -= 2) {
-      const l = layout(perRow, size);
-      if (!l.ok) continue;
-      if (!best || l.size > best.size) best = l;
-      break;
+  // Najpierw szukamy układu, w którym żadne słowo nie jest przełamane w połowie. Gdy takiego nie ma, bierzemy zwykły.
+  for (const whole of [true, false]) {
+    for (const perRow of best ? [] : candidates) {
+      for (let size = 30; size >= 20; size -= 2) {
+        const l = layout(perRow, size);
+        if (!l.ok || (whole && l.broken)) continue;
+        if (!best || l.size > best.size) best = l;
+        break;
+      }
     }
   }
   const { perRow, rows, boxW, boxH, size, fitted } = best ?? layout(candidates[candidates.length - 1], 20);
@@ -644,7 +652,7 @@ function osCzasu(s: Extract<SceneSpec, { kind: "os-czasu" }>, c: Ctx) {
   const datesAt = (sz: number) => s.events.map((e) => fit(e.date, slot - 16, sz, sz, 2, 700, c.m));
   let dateSize = 36;
   let dates = datesAt(dateSize);
-  while (dates.some((f) => f.cut) && dateSize > 20) {
+  while ((dates.some((f) => f.cut) || breaksWord(s.events.map((e) => e.date), slot - 16, dateSize, 700, c.m)) && dateSize > 20) {
     dateSize -= 2;
     dates = datesAt(dateSize);
   }
@@ -658,7 +666,7 @@ function osCzasu(s: Extract<SceneSpec, { kind: "os-czasu" }>, c: Ctx) {
   };
   let labelSize = 28;
   let labels = labelsAt(labelSize);
-  while (labels.some((f) => f.cut) && labelSize > 18) {
+  while ((labels.some((f) => f.cut) || breaksWord(s.events.map((e) => e.label), slot - 20, labelSize, 400, c.m)) && labelSize > 18) {
     labelSize -= 2;
     labels = labelsAt(labelSize);
   }

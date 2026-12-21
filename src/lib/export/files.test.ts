@@ -139,6 +139,50 @@ describe("eksport: prezentacja", () => {
     if (out) writeFileSync(join(out, "prezentacja.pptx"), buf);
   });
 
+  /** Prezentacja z jednym slajdem w każdym układzie. */
+  async function layoutDeck(theme?: Theme) {
+    const { default: Pptx } = await import("pptxgenjs");
+    const { fillDeck } = await import("./pptx");
+    const { buildDeck } = await import("./deck");
+    const { samplePresentation, slideDraft } = await import("../presentations/fixtures");
+    const pres = await import("../presentations/ops");
+    const drafts = [
+      slideDraft("Droga do unii", { layout: "os-czasu", bullets: ["1385 | Unia w Krewie", "1413 | Unia horodelska", "1501 | Unia mielnicka", "1569 | Unia lubelska"] }),
+      slideDraft("Skąd unia?", { layout: "schemat", bullets: ["Zagrożenie ze strony Moskwy", "Litwa szuka wsparcia", "Unia realna"] }),
+      slideDraft("Dwa stany", { layout: "porownanie", bullets: ["Szlachta | Mieszczanie", "głosuje na sejmikach | nie ma głosu"] }),
+      slideDraft("Źródło", { layout: "cytat", bullets: ["Nic nowego bez wspólnej zgody.", "źródło: konstytucja nihil novi, 1505", "O czyją zgodę chodzi?"] }),
+      slideDraft("Quiz", { layout: "pytanie", bullets: ["Kiedy zawarto unię lubelską?", "1385", "✓ 1569", "1791"] }),
+    ];
+    let p = { ...samplePresentation(), title: "Unia lubelska", subject: "historia", outline: [] as ReturnType<typeof samplePresentation>["outline"] };
+    drafts.forEach((d, i) => (p = pres.addOutlineItem(p, `o${i}`, { title: d.title, goal: "" }) as typeof p));
+    p = pres.approveOutline(p) as typeof p;
+    drafts.forEach((d, i) => (p = pres.acceptSlide(pres.addSlide(p, pres.newSlideProposal(`s${i}`, `o${i}`, d)), `s${i}`) as typeof p));
+    return (await fillDeck(new Pptx(), buildDeck(p, theme)).write({ outputType: "nodebuffer" })) as Buffer;
+  }
+
+  it.each([undefined, SCHOOL])("PPTX z układami: zwykłe kształty, tabela i klucz tylko w notatkach", async (theme) => {
+    const { default: JSZip } = await import("jszip");
+    const buf = await layoutDeck(theme);
+    const zip = await JSZip.loadAsync(buf);
+    const slide = (n: number) => zip.files[`ppt/slides/slide${n}.xml`].async("string");
+    const [timeline, chain, table, quote, quiz] = await Promise.all([2, 3, 4, 5, 6].map(slide));
+    expect(timeline.match(/prst="ellipse"/g)).toHaveLength(4);
+    expect(timeline).toContain("Unia lubelska");
+    expect(chain.match(/<a:tailEnd type="triangle"/g)).toHaveLength(2);
+    expect(chain.match(/prst="roundRect"/g)).toHaveLength(3);
+    expect(table).toContain("<a:tbl>");
+    expect(quote).toContain("„Nic nowego bez wspólnej zgody.”");
+    expect(quiz).toContain("1569");
+    for (const xml of [timeline, chain, table, quote, quiz]) {
+      expect(xml).not.toContain("<p:pic>"); // żadnych obrazków: wszystko da się poprawić w PowerPoincie
+      expect(xml).not.toMatch(/NaN|undefined/);
+    }
+    // Na slajdzie nie widać klucza ani znaku ✓. Klucz jest w notatkach prelegenta.
+    expect(quiz).not.toMatch(/✓|Poprawna/);
+    expect(await zip.files["ppt/notesSlides/notesSlide6.xml"].async("string")).toContain("Poprawna odpowiedź: B. 1569");
+    if (out) writeFileSync(join(out, `prezentacja-uklady${theme ? "-szkola" : ""}.pptx`), buf);
+  });
+
   it.each([...THEMES, SCHOOL])("PPTX w motywie $name ma jego kolory i krój pisma", async (theme) => {
     const buf = await deck(theme);
     const xml = await slideXml(buf);

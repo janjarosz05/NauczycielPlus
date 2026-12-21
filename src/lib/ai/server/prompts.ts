@@ -9,6 +9,7 @@
 import { COMMON_HELP, LIMITS, SCENE_KIND_LIST, type SceneKind } from "../../animation/scene";
 import { READING } from "../../animation/reading";
 import { answerIndex } from "../../exams/guard";
+import { isSlideLayout, LAYOUT_IDS, readSlide, SLIDE_LIMITS, writeSlide } from "../../presentations/layouts";
 import { STYLE_LABELS, TASK_TYPE_LABELS, type TaskType } from "../../types";
 import type { OutlineDraft, SceneDraft, SlideDraft, StoryboardDraft, TaskDraft } from "../../types";
 import { AIError } from "../errors";
@@ -205,11 +206,26 @@ const PRES_RULES = [
   BASE_RULES,
   "Przygotowujesz prezentację na lekcję.",
   "Konspekt: każdy punkt to jeden slajd z krótkim tytułem i celem (jedno zdanie: co uczniowie mają z niego wynieść).",
-  "Slajd: krótki tytuł, 3–5 punktów po najwyżej 12 słów, bez akapitów i bez Markdownu. notes: co nauczyciel mówi przy slajdzie (2–4 zdania).",
+  "Slajd: krótki tytuł i treść w liniach (bullets), każda najwyżej 12 słów, bez akapitów i bez Markdownu. notes: co nauczyciel mówi przy slajdzie (2–4 zdania).",
+  "layout to układ slajdu. Wybierz ten, który pokazuje treść, a nie tylko ją wylicza, i zapisz bullets dokładnie tak:",
+  "- punkty: 3–5 punktów listy. Dla definicji, cech i podsumowań.",
+  `- os-czasu: ${SLIDE_LIMITS.minChain}–${SLIDE_LIMITS.maxChain} linii „data | wydarzenie”, od najwcześniejszej, np. „1569 | Unia lubelska”. Gdy ważna jest kolejność wydarzeń.`,
+  `- schemat: ${SLIDE_LIMITS.minChain}–${SLIDE_LIMITS.maxChain} etapów po najwyżej 8 słów, każdy wynika z poprzedniego: przyczyna, skutek, dalszy skutek. Gdy coś z czegoś wynika albo ma etapy.`,
+  `- porownanie: pierwsza linia to nagłówki dwóch kolumn „lewa | prawa”, potem 2–5 linii „cecha po lewej | odpowiadająca cecha po prawej”. Gdy zestawiasz dwie rzeczy.`,
+  "- pytanie: pierwsza linia to pytanie do klasy, potem 2–4 odpowiedzi, a poprawna zaczyna się od znaku „✓ ”. Bez odpowiedzi, gdy pytanie jest otwarte. Klucza nie podawaj w tytule.",
+  "- cytat: pierwsza linia to cytat, druga „źródło: autor, dzieło, rok”, trzecia (opcjonalnie) pytanie do uczniów. Tylko gdy treść cytatu jest w danych od nauczyciela, przepisana słowo w słowo. Nigdy nie układaj cytatu z pamięci.",
+  "Dobieraj układ do celu slajdu i nie powtarzaj jednego układu w całej prezentacji, ale nie wymuszaj go: gdy treść nie pasuje, użyj punktów.",
 ].join("\n");
 
 const outlineSchema = object({ items: { type: "array", items: object({ title: text, goal: text }) } });
-const slideSchema = object({ title: text, bullets: texts, notes: text, rationale: text });
+const slideSchema = object({
+  title: text,
+  // Układ przed treścią: model najpierw wybiera, jak pokazać temat, a potem pisze linie w tym zapisie.
+  layout: { type: "string", enum: [...LAYOUT_IDS] },
+  bullets: texts,
+  notes: text,
+  rationale: text,
+});
 
 function outlineRequest(i: AiInputs["outline"]): AiRequestSpec<OutlineDraft[]> {
   return {
@@ -247,7 +263,7 @@ function slideRequest(i: AiInputs["slide"]): AiRequestSpec<SlideDraft> {
     parts.push(
       "",
       "Wersje tego slajdu odrzucone przez nauczyciela. Napisz inną i uwzględnij powody:",
-      ...i.rejected.map((r) => `- ${JSON.stringify({ title: r.draft.title, bullets: r.draft.bullets })}\n  Powód: ${r.reason || "nie podał"}`),
+      ...i.rejected.map((r) => `- ${JSON.stringify({ title: r.draft.title, layout: r.draft.layout ?? "punkty", bullets: r.draft.bullets })}\n  Powód: ${r.reason || "nie podał"}`),
     );
   }
   return {
@@ -258,12 +274,21 @@ function slideRequest(i: AiInputs["slide"]): AiRequestSpec<SlideDraft> {
     maxOutputTokens: 12000,
     parse(value) {
       const v = obj(value);
-      const bullets = arr(v.bullets)
-        .map((b) => clean(b, 300).replace(/^[-•*]\s*/, ""))
+      const lines = arr(v.bullets)
+        .map((b) => clean(b, 300).replace(/\s*\n\s*/g, " ").replace(/^[-•*]\s*/, ""))
         .filter(Boolean)
         .slice(0, 8);
-      if (!bullets.length) throw formatError("slajd bez punktów");
-      return { title: clean(v.title, 200) || i.item.title, bullets, notes: clean(v.notes, 1500), rationale: clean(v.rationale, 600) };
+      if (!lines.length) throw formatError("slajd bez punktów");
+      // Czytamy treść w układzie od AI i zapisujemy ją od nowa. Gdy AI pomyliło zapis, wychodzą z niej zwykłe
+      // punkty, więc nauczyciel zawsze dostaje cały slajd, tylko prościej pokazany.
+      const body = readSlide({ bullets: lines, layout: isSlideLayout(v.layout) ? v.layout : "punkty" });
+      return {
+        title: clean(v.title, 200) || i.item.title,
+        bullets: writeSlide(body),
+        ...(body.layout === "punkty" ? {} : { layout: body.layout }),
+        notes: clean(v.notes, 1500),
+        rationale: clean(v.rationale, 600),
+      };
     },
   };
 }

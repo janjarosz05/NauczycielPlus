@@ -153,10 +153,19 @@ export interface OutlineItem extends OutlineDraft {
   aiTitle?: string;
 }
 
+/**
+ * Układ slajdu: jak pokazać treść. „punkty” to zwykła lista.
+ * Znaczenie linii treści w każdym układzie opisuje lib/presentations/layouts.ts.
+ */
+export type SlideLayout = "punkty" | "os-czasu" | "schemat" | "porownanie" | "cytat" | "pytanie";
+
 /** Treść jednego slajdu zaproponowana przez AI. */
 export interface SlideDraft {
   title: string;
+  /** Linie treści. Bez układu (albo w układzie „punkty”) to po prostu punkty listy. */
   bullets: string[];
+  /** Brak pola znaczy: punkty (także w prezentacjach zapisanych, zanim powstały układy). */
+  layout?: SlideLayout;
   /** Notatki dla nauczyciela: nie są widoczne na slajdzie. */
   notes: string;
   /** Uzasadnienie AI: dlaczego taka treść. */
@@ -235,6 +244,8 @@ export interface SceneProposal extends Proposal<SceneDraft> {
   forItem?: StoryboardDraft;
   /** Jest tylko wtedy, gdy kontrola miała uwagi do pierwszej wersji od AI. */
   autoFix?: AutoFixReport;
+  /** Numer slajdu, z którego aplikacja złożyła tę scenę (bez AI). Brak pola: scenę napisało AI. */
+  fromSlide?: number;
 }
 
 /** Filmik animowany kodem, zapisany w przeglądarce nauczyciela. */
@@ -252,6 +263,8 @@ export interface Video {
   scenes: SceneProposal[];
   /** Motyw wybrany dla tego filmiku. Brak pola: domyślny z profilu. */
   theme?: string;
+  /** Prezentacja, z której powstał filmik. Brak pola: filmik zaczęty od scenariusza. */
+  fromPresentation?: { id: string; title: string };
   createdAt: number;
   updatedAt: number;
 }

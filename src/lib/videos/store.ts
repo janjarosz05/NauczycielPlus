@@ -31,6 +31,8 @@ export const useVideos = () => videos.useAll();
 export const useVideo = (id: string) => videos.useOne(id);
 export const updateVideo = videos.update;
 export const deleteVideo = videos.remove;
+/** Zapisuje gotowy filmik, np. złożony z prezentacji (fromPresentation.ts). */
+export const addVideo = videos.add;
 
 export function createVideo(profile: TeacherProfile): Video {
   const now = Date.now();

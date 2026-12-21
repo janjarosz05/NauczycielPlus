@@ -138,6 +138,25 @@ describe("silnik animacji", () => {
   });
 });
 
+describe("długie słowa", () => {
+  const wordsShown = (code: string) => {
+    const r = parseScene(code);
+    if (!r.ok) throw new Error(r.errors.map((e) => e.message).join(" "));
+    return renderScene(r.scene, r.scene.duration, approxMeasure).flatMap((o) => (o.op === "text" && o.ref ? o.text.split(" ") : []));
+  };
+
+  it("oś czasu z sześcioma datami nie łamie słowa w połowie, tylko zmniejsza litery", () => {
+    const events = ["1764 | Stanisław August Poniatowski królem", "1772 | I rozbiór", "1791 | Konstytucja 3 maja", "1793 | II rozbiór", "1794 | Powstanie kościuszkowskie", "1795 | III rozbiór"];
+    expect(wordsShown(["rodzaj: oś czasu", "czas: 14", ...events.map((e) => `- ${e}`)].join("\n"))).toContain("kościuszkowskie");
+  });
+
+  it("schemat też zostawia całe słowa", () => {
+    const items = ["Przedsiębiorczość", "Odpowiedzialność", "Konkurencyjność", "Niezależność finansowa"];
+    const shown = wordsShown(["rodzaj: schemat", "czas: 12", ...items.map((e) => `- ${e}`)].join("\n"));
+    for (const w of items.flatMap((i) => i.split(" "))) expect(shown).toContain(w);
+  });
+});
+
 describe("motyw wyglądu w filmiku", () => {
   /** Wszystkie kolory użyte w klatce. */
   const colorsOf = (ops: Op[]) =>
