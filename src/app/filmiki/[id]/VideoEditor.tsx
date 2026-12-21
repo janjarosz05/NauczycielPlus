@@ -321,8 +321,23 @@ function ScenesStage({
   /** Punkty bez sceny, których AI właśnie nie pisze (np. po odświeżeniu strony w trakcie pisania). */
   const missing = ops.missingScenes(v).filter((o) => !generating.includes(o.id));
 
+  const from = v.fromPresentation;
+
   return (
     <section className="space-y-4" aria-labelledby="scenes-heading">
+      {/* Filmik z prezentacji jest od razu gotowy do obejrzenia, więc odtwarzacz stoi na samej górze. */}
+      {from && (
+        <>
+          <p className="text-sm text-muted" data-testid="from-presentation">
+            Ten filmik powstał ze slajdów prezentacji{" "}
+            <Link href={`/prezentacje/${from.id}`} className="text-accent underline">
+              {from.title}
+            </Link>
+            . Chcesz zmienić treść? Najłatwiej poprawić slajd i zrobić filmik jeszcze raz.
+          </p>
+          <ExportPanel v={v} />
+        </>
+      )}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="scenes-heading" className="text-lg font-semibold">
@@ -339,8 +354,9 @@ function ScenesStage({
       </div>
 
       <p className="text-sm text-muted">
-        Każda scena to krótki kod, który aplikacja zamienia w animację. Obejrzyj scenę (▶), zajrzyj do kodu, a potem
-        zaakceptuj ją, popraw kod albo odrzuć z uwagą dla AI.
+        {from
+          ? "Każdy slajd to jedna scena albo kilka, gdy ma dużo tekstu. Scena, do której aplikacja ma uwagi, czeka na Twoją decyzję."
+          : "Każda scena to krótki kod, który aplikacja zamienia w animację. Obejrzyj scenę (▶), zajrzyj do kodu, a potem zaakceptuj ją, popraw kod albo odrzuć z uwagą dla AI."}
       </p>
 
       {missing.length > 0 && (
@@ -384,7 +400,7 @@ function ScenesStage({
         );
       })}
 
-      <ExportPanel v={v} />
+      {!from && <ExportPanel v={v} />}
     </section>
   );
 }

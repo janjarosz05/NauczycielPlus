@@ -35,6 +35,11 @@ npm test        # testy logiki, silnika animacji i eksportu
    `sheet.ts` → `pdf.ts` (pdfmake) i `docx.ts` (docx): arkusz dla ucznia i klucz odpowiedzi.
    `deck.ts` → `pptx.ts` (pptxgenjs): prezentacja z notatkami dla nauczyciela.
    Do plików trafia tylko to, o czym zdecydował nauczyciel.
+   Układy slajdów (`src/lib/presentations/`): oprócz punktów slajd może być osią czasu, schematem
+   przyczyna → skutek, porównaniem, cytatem ze źródła albo pytaniem do klasy. Treść to nadal zwykłe linie
+   tekstu: `layouts.ts` je czyta i zapisuje, `shapes.ts` liczy z nich kształty w calach. Z tych samych
+   kształtów powstaje podgląd i plik PPTX (zwykłe kształty PowerPointa, które można poprawiać),
+   a `check.ts` sprawdza to, co da się policzyć: kolejność dat, klucz pytania, czy tekst się mieści.
 6. `src/lib/animation/`: filmiki animowane kodem, warstwa po warstwie:
    - `expr.ts`: bezpieczny kalkulator wzorów (`2x + 1`, `x² − 4`, `sin(x)`), bez `eval`.
    - `scene.ts`: 7 rodzajów scen (plansza, punkty, kroki, wykres, schemat, oś czasu, pytanie).
@@ -45,6 +50,8 @@ npm test        # testy logiki, silnika animacji i eksportu
    - `paint.ts`: rysuje kształty na płótnie (canvas). To samo daje podgląd i plik wideo.
    - `encode.ts`: zapis do MP4 (H.264) albo WebM klatka po klatce, w przeglądarce
      (WebCodecs + mediabunny), bez serwera.
+   - `src/lib/videos/fromPresentation.ts`: filmik z gotowej prezentacji, bez AI i bez pisania kodu.
+     Zatwierdzone slajdy zamienia na sceny; te, w których trzeba coś sprawdzić, czekają na decyzję.
 7. Wygląd materiałów. Wybiera go nauczyciel: domyślny w profilu, inny przy konkretnym materiale.
    - `src/lib/themes.ts`: 7 motywów prezentacji i filmików (kolory, krój pisma, ozdoba slajdu).
      Każdy kolor ma jedną rolę, a test sprawdza kontrast każdej pary „tekst na tle”.

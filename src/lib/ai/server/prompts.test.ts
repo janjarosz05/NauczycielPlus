@@ -5,6 +5,7 @@ import { inspectScene } from "../checked";
 import { AIError } from "../errors";
 import type { AiInputs, AiProfile } from "../protocol";
 import { MATERIAL_MAX } from "../../exams/material";
+import { LAYOUT_IDS } from "../../presentations/layouts";
 import { readInput } from "./input";
 import { buildRequest, SCENE_EXAMPLES, unwrapCode } from "./prompts";
 
@@ -164,6 +165,35 @@ describe("prezentacje", () => {
       rationale: "r",
     });
     expect(() => spec.parse({ title: "T", bullets: [], notes: "", rationale: "" })).toThrow(AIError);
+  });
+
+  it("slajd: układ od AI zostaje, gdy treść do niego pasuje, a inaczej wychodzą punkty", () => {
+    const spec = buildRequest("slide", {
+      topic: "unia lubelska",
+      item: { title: "Droga do unii", goal: "Uczniowie znają daty." },
+      outline: [],
+      index: 0,
+      profile,
+      rejected: [{ draft: { title: "Stary", bullets: ["966 | Chrzest", "1025 | Koronacja"], layout: "os-czasu", notes: "", rationale: "" } }],
+    });
+    // AI wie, jakie są układy i w jakim była odrzucona wersja.
+    for (const id of LAYOUT_IDS) expect(spec.instructions).toContain(`- ${id}:`);
+    expect(spec.input).toContain('"layout":"os-czasu"');
+    const parse = (layout: unknown, bullets: string[]) => spec.parse({ title: "T", layout, bullets, notes: "n", rationale: "r" });
+    expect(parse("os-czasu", ["- 1385|Unia w Krewie", "1569 | Unia lubelska"])).toEqual({
+      title: "T",
+      layout: "os-czasu",
+      bullets: ["1385 | Unia w Krewie", "1569 | Unia lubelska"],
+      notes: "n",
+      rationale: "r",
+    });
+    expect(parse("pytanie", ["Kiedy?", "1385", "✔1569"]).bullets).toEqual(["Kiedy?", "1385", "✓ 1569"]);
+    // Oś z jedną datą albo nieznany układ: zwykłe punkty, bez kresek w tekście.
+    const broken = parse("os-czasu", ["1569 | Unia lubelska", "potem spokój"]);
+    expect(broken.bullets).toEqual(["1569: Unia lubelska", "potem spokój"]);
+    expect(broken).not.toHaveProperty("layout");
+    expect(parse("fajerwerki", ["a", "b"])).not.toHaveProperty("layout");
+    expect(parse("punkty", ["a", "b"])).not.toHaveProperty("layout");
   });
 });
 

@@ -9,7 +9,11 @@ import type { OutlineDraft, OutlineItem, Presentation, SlideDraft, SlideProposal
 
 export const isKeptSlide = (s: SlideProposal) => s.decision === "accepted" || s.decision === "edited";
 
-const sameDraft = (a: SlideDraft, b: SlideDraft) => JSON.stringify(a) === JSON.stringify(b);
+/** Czy slajd jest taki sam. Brak układu i układ „punkty” to to samo, a uzasadnienia AI nauczyciel nie zmienia. */
+const sameDraft = (a: SlideDraft, b: SlideDraft) => {
+  const key = (d: SlideDraft) => JSON.stringify([d.title, d.bullets, d.layout ?? "punkty", d.notes]);
+  return key(a) === key(b);
+};
 
 // ---------- Konspekt ----------
 

@@ -2,14 +2,17 @@
  * Model prezentacji do eksportu. Trafiają do niego wyłącznie slajdy,
  * które nauczyciel zaakceptował albo poprawił, w kolejności konspektu.
  */
+import { answerNote, readSlide } from "../presentations/layouts";
 import { deck } from "../presentations/ops";
 import { resolveTheme, type Theme } from "../themes";
-import type { Presentation } from "../types";
+import type { Presentation, SlideLayout } from "../types";
 import { fileBaseName } from "./sheet";
 
 export interface DeckSlide {
   title: string;
   bullets: string[];
+  layout?: SlideLayout;
+  /** Notatki prelegenta. Przy pytaniu do klasy jest tu też klucz, bo na slajdzie by go zdradził. */
   notes: string;
 }
 
@@ -30,7 +33,8 @@ export function buildDeck(p: Presentation, theme: Theme = resolveTheme(p.theme))
     slides: deck(p).map(({ slide }) => ({
       title: slide.draft.title.trim(),
       bullets: slide.draft.bullets.map((b) => b.trim()).filter(Boolean),
-      notes: slide.draft.notes.trim(),
+      layout: slide.draft.layout,
+      notes: [slide.draft.notes.trim(), answerNote(readSlide(slide.draft))].filter(Boolean).join("\n\n"),
     })),
   };
 }

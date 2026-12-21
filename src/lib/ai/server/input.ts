@@ -4,6 +4,7 @@
  */
 import { SCENE_KINDS, type SceneKind } from "../../animation/scene";
 import { MATERIAL_MAX } from "../../exams/material";
+import { isSlideLayout } from "../../presentations/layouts";
 import { STYLE_LABELS, TASK_TYPE_LABELS, type Style, type TaskType } from "../../types";
 import type { OutlineDraft, SceneDraft, SlideDraft, StoryboardDraft, TaskDraft } from "../../types";
 import type { RejectionFeedback } from "../provider";
@@ -74,7 +75,8 @@ function readSlide(v: unknown): SlideDraft | null {
   const bullets = list(s.bullets, 10, (b) => str(b, 300) || null);
   const title = str(s.title, 200);
   if (!title && !bullets.length) return null;
-  return { title, bullets, notes: str(s.notes, 1500), rationale: "" };
+  const layout = isSlideLayout(s.layout) ? { layout: s.layout } : {};
+  return { title, bullets, ...layout, notes: str(s.notes, 1500), rationale: "" };
 }
 
 const readStoryItem = (v: unknown): StoryboardDraft | null => {

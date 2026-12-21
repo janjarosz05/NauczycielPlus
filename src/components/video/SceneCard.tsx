@@ -68,7 +68,11 @@ export function SceneCard(props: Props) {
           {SCENE_KINDS[item.kind].label}: {item.title}
         </span>
       </span>
-      {scene && !generating && <span className={BADGE[scene.decision].cls}>{BADGE[scene.decision].label}</span>}
+      {scene && !generating && (
+        <span className={BADGE[scene.decision].cls}>
+          {scene.decision === "accepted" && scene.fromSlide ? `W filmiku (ze slajdu ${scene.fromSlide})` : BADGE[scene.decision].label}
+        </span>
+      )}
     </div>
   );
 
@@ -110,7 +114,9 @@ export function SceneCard(props: Props) {
 
   const kept = scene.decision === "accepted" || scene.decision === "edited";
   const spec = parsed.ok ? parsed.scene : null;
-  const checks = spec ? checkScene(spec) : [];
+  // O treści sceny ze slajdu nauczyciel zdecydował już na slajdzie, więc tu zostają tylko pewne błędy.
+  const settled = !!scene.fromSlide && scene.decision === "accepted";
+  const checks = (spec ? checkScene(spec) : []).filter((c) => !settled || c.status === "problem");
   const tempo = spec ? readingTempo(spec) : null;
   // Uwagi strażnika i za szybkie tempo czytania niczego nie blokują, ale przycisk mówi wprost, że akceptujesz mimo nich.
   const notes = countChecks(checks).problem + (tempo?.tooFast ? 1 : 0);
@@ -185,7 +191,7 @@ export function SceneCard(props: Props) {
           )}
           {scene.autoFix && scene.decision !== "edited" && <AutoFixNote report={scene.autoFix} />}
           <TruthBox checks={checks} />
-          <details open={!kept} className="rounded-md bg-background p-2">
+          <details open={!kept && !scene.fromSlide} className="rounded-md bg-background p-2">
             <summary className="cursor-pointer text-muted">Kod sceny</summary>
             <pre className="mt-2 max-h-56 overflow-auto whitespace-pre font-mono text-xs leading-5" data-testid="scene-code">
               {scene.draft.code}
@@ -193,18 +199,20 @@ export function SceneCard(props: Props) {
           </details>
           {!kept && scene.draft.rationale && (
             <details className="text-muted">
-              <summary className="cursor-pointer">Dlaczego AI to proponuje?</summary>
+              <summary className="cursor-pointer">{scene.fromSlide ? "Skąd ta scena?" : "Dlaczego AI to proponuje?"}</summary>
               <p className="mt-1">{scene.draft.rationale}</p>
             </details>
           )}
           {scene.decision === "edited" && (
             <details className="rounded-md bg-background p-2">
-              <summary className="cursor-pointer text-muted">Pokaż kod zaproponowany przez AI</summary>
+              <summary className="cursor-pointer text-muted">
+                {scene.fromSlide ? "Pokaż kod złożony ze slajdu" : "Pokaż kod zaproponowany przez AI"}
+              </summary>
               <pre className="mt-2 max-h-56 overflow-auto whitespace-pre font-mono text-xs leading-5 text-muted">
                 {scene.original.code}
               </pre>
               <button className="btn mt-2" onClick={props.onRevertToAi}>
-                Wróć do wersji AI
+                {scene.fromSlide ? "Wróć do wersji ze slajdu" : "Wróć do wersji AI"}
               </button>
             </details>
           )}

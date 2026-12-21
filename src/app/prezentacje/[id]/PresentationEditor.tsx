@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { AiError } from "@/components/AiError";
 import { NumberField } from "@/components/NumberField";
@@ -22,6 +22,8 @@ import { updatePresentation, usePresentation } from "@/lib/presentations/store";
 import { profileOwnThemes, useProfile } from "@/lib/profile";
 import { resolveTheme, themeOf, type Theme } from "@/lib/themes";
 import { useHydrated } from "@/lib/store";
+import { videoFromPresentation } from "@/lib/videos/fromPresentation";
+import { addVideo } from "@/lib/videos/store";
 import type { OutlineItem, Presentation, TeacherProfile } from "@/lib/types";
 
 export function PresentationEditor() {
@@ -355,6 +357,7 @@ function SlidesStage({
             item={item}
             slide={slide}
             rejectedCount={ops.rejectedSlides(p, item.id).length}
+            context={`${p.topic}\n${p.context}`}
             generating={generating.includes(item.id)}
             error={failed[item.id]}
             onRequest={() => requestSlides([item], p)}
@@ -379,6 +382,7 @@ function SlidesStage({
 
 function ExportPanel({ p }: { p: Presentation }) {
   const theme = useTheme();
+  const router = useRouter();
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
   const s = ops.summary(p);
@@ -397,6 +401,12 @@ function ExportPanel({ p }: { p: Presentation }) {
     }
   }
 
+  function makeVideo() {
+    // Filmik jest osobnym materiałem: poprawki w nim nie zmieniają prezentacji i odwrotnie.
+    const video = addVideo(videoFromPresentation({ ...p, theme: theme.id }, newId, Date.now()));
+    router.push(`/filmiki/${video.id}`);
+  }
+
   return (
     <div className="space-y-3 rounded-lg border border-border bg-card p-4">
       <h3 className="font-medium">Eksport</h3>
@@ -405,9 +415,18 @@ function ExportPanel({ p }: { p: Presentation }) {
         kolejności konspektu, w motywie „{theme.name}”. Notatki dla Ciebie trafiają do notatek prelegenta.
         {left > 0 && ` ${left} ${plural(left, "slajd bez decyzji nie trafi", "slajdy bez decyzji nie trafią", "slajdów bez decyzji nie trafi")} do pliku.`}
       </p>
-      <button className="btn-primary" disabled={s.kept === 0 || running} onClick={run}>
-        {running ? "Tworzę plik…" : "Pobierz PowerPoint (PPTX)"}
-      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        <button className="btn-primary" disabled={s.kept === 0 || running} onClick={run}>
+          {running ? "Tworzę plik…" : "Pobierz PowerPoint (PPTX)"}
+        </button>
+        <button className="btn" disabled={s.kept === 0} onClick={makeVideo}>
+          Zrób filmik z tej prezentacji
+        </button>
+      </div>
+      <p className="text-sm text-muted">
+        Filmik to te same slajdy, tylko w ruchu: daty i etapy pojawiają się po kolei, a przy pytaniu jest czas do
+        namysłu. Składa go aplikacja, bez AI. Najpierw go obejrzysz, a potem zapiszesz jako plik wideo (na razie bez dźwięku).
+      </p>
       {error && <p className="text-sm text-red-600">{error}</p>}
     </div>
   );
