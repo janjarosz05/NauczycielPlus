@@ -6,6 +6,7 @@ import { countChecks } from "@/lib/animation/truth";
 import { checkTask } from "@/lib/exams/guard";
 import { groundTask, type MaterialIndex } from "@/lib/exams/material";
 import type { Item } from "@/lib/exams/ops";
+import { plPoints } from "@/lib/pl";
 import { TASK_TYPE_LABELS, type TaskDraft } from "@/lib/types";
 import { SourceLine } from "./SourceLine";
 import { TaskForm } from "./TaskForm";
@@ -15,7 +16,8 @@ interface Props {
   item: Item;
   onAccept: () => void;
   onSaveEdit: (draft: TaskDraft) => void;
-  onReject: (reason: string) => void;
+  /** `another`: nauczyciel chce od razu inną propozycję na to miejsce. */
+  onReject: (reason: string, another: boolean) => void;
   /** Tekst lekcji klasówki: logika pokazuje, skąd jest zadanie, i sprawdza je na jego tle. */
   material?: MaterialIndex | null;
 }
@@ -36,7 +38,7 @@ export function InboxCard({ item, onAccept, onSaveEdit, onReject, material }: Pr
           <span className="badge-ai" data-testid="proposal-badge">
             {draft.sample ? "Szablon z trybu próbnego" : "Propozycja AI"}
           </span>
-          {TASK_TYPE_LABELS[draft.type]} · {draft.points} pkt
+          {TASK_TYPE_LABELS[draft.type]} · {plPoints(draft.points)} pkt
         </span>
         <span className="badge-wait">Czeka na Twoją decyzję</span>
       </div>
@@ -70,19 +72,23 @@ export function InboxCard({ item, onAccept, onSaveEdit, onReject, material }: Pr
           className="space-y-2"
           onSubmit={(e) => {
             e.preventDefault();
-            onReject(reason.trim());
+            onReject(reason.trim(), true);
           }}
         >
           <input
             className="input"
+            aria-label="Powód odrzucenia"
             autoFocus
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="Dlaczego odrzucasz? (opcjonalnie, AI weźmie to pod uwagę)"
           />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button type="submit" className="btn-primary">
               Odrzuć i poproś o inne
+            </button>
+            <button type="button" className="btn" onClick={() => onReject(reason.trim(), false)}>
+              Tylko odrzuć
             </button>
             <button type="button" className="btn" onClick={() => setMode("view")}>
               Anuluj

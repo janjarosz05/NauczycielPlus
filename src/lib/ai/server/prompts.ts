@@ -159,7 +159,7 @@ function parseTask(raw: unknown, expected: TaskType, allowed: TaskType[], withMa
 function tasksRequest(i: AiInputs["tasks"]): AiRequestSpec<TaskDraft[]> {
   const expected = Array.from({ length: i.count }, (_, n) => i.types[n % i.types.length]);
   const parts = [
-    teacherData(i.profile, i.topic),
+    teacherData(i.profile, i.topic || (i.material ? "wynika z tekstu lekcji" : "")),
     "",
     `Napisz ${i.count} ${plural(i.count, "zadanie", "zadania", "zadań")} na klasówkę, w tej kolejności typów:`,
     ...expected.map((t, n) => `${n + 1}. ${t}`),

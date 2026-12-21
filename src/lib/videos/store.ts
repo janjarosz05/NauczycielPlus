@@ -31,6 +31,7 @@ export const useVideos = () => videos.useAll();
 export const useVideo = (id: string) => videos.useOne(id);
 export const updateVideo = videos.update;
 export const deleteVideo = videos.remove;
+export const copyVideo = videos.copy;
 /** Zapisuje gotowy filmik, np. złożony z prezentacji (fromPresentation.ts). */
 export const addVideo = videos.add;
 

@@ -15,26 +15,31 @@ export const KIND_ICON: Record<MaterialKind, (p: { className?: string }) => Reac
   video: IconFilm,
 };
 
-/** Siatka materiałów z miniaturami. Z `onDelete`: przy każdym menu „⋮” z usuwaniem po potwierdzeniu. */
+interface Actions {
+  onCopy: (m: Material) => void;
+  onDelete: (m: Material) => void;
+}
+
+/** Siatka materiałów z miniaturami. Z `actions`: przy każdym menu „⋮” z kopią i usuwaniem po potwierdzeniu. */
 export function MaterialGrid({
   items,
-  onDelete,
+  actions,
   showKind = true,
 }: {
   items: Material[];
-  onDelete?: (m: Material) => void;
+  actions?: Actions;
   showKind?: boolean;
 }) {
   return (
     <ul className="grid gap-x-5 gap-y-8 [grid-template-columns:repeat(auto-fill,minmax(18rem,1fr))]" data-testid="material-grid">
       {items.map((m) => (
-        <MaterialTile key={`${m.kind}-${m.id}`} m={m} onDelete={onDelete} showKind={showKind} />
+        <MaterialTile key={`${m.kind}-${m.id}`} m={m} actions={actions} showKind={showKind} />
       ))}
     </ul>
   );
 }
 
-function MaterialTile({ m, onDelete, showKind }: { m: Material; onDelete?: (m: Material) => void; showKind: boolean }) {
+function MaterialTile({ m, actions, showKind }: { m: Material; actions?: Actions; showKind: boolean }) {
   const now = useNow();
   const Icon = KIND_ICON[m.kind];
   return (
@@ -61,14 +66,15 @@ function MaterialTile({ m, onDelete, showKind }: { m: Material; onDelete?: (m: M
             {now > 0 && ` · ${ago(m.updatedAt, now)}`}
           </p>
         </div>
-        {onDelete && <MoreMenu m={m} onDelete={onDelete} />}
+        {actions && <MoreMenu m={m} {...actions} />}
       </div>
     </li>
   );
 }
 
-function MoreMenu({ m, onDelete }: { m: Material; onDelete: (m: Material) => void }) {
+function MoreMenu({ m, onCopy, onDelete }: { m: Material } & Actions) {
   const [open, setOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const close = useCallback((refocus: boolean) => {
@@ -85,11 +91,32 @@ function MoreMenu({ m, onDelete }: { m: Material; onDelete: (m: Material) => voi
         className="flex h-9 w-9 items-center justify-center rounded-full text-muted hover:bg-card-sunk hover:text-foreground"
         aria-label={`Więcej: ${m.title}`}
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => {
+          setOpen((o) => !o);
+          setDeleting(false);
+        }}
       >
         <IconMore className="h-5 w-5" />
       </button>
-      {open && (
+      {open && !deleting && (
+        <div className="absolute top-10 right-0 w-52 rounded-xl border border-border bg-card p-1.5 text-sm shadow-[var(--shadow-lift)]">
+          <button
+            type="button"
+            className="flex min-h-10 w-full items-center rounded-lg px-3 text-left hover:bg-card-sunk"
+            autoFocus
+            onClick={() => {
+              onCopy(m);
+              close(true);
+            }}
+          >
+            Zrób kopię
+          </button>
+          <button type="button" className="flex min-h-10 w-full items-center rounded-lg px-3 text-left hover:bg-card-sunk" onClick={() => setDeleting(true)}>
+            Usuń…
+          </button>
+        </div>
+      )}
+      {open && deleting && (
         <div className="absolute top-10 right-0 w-64 space-y-3 rounded-xl border border-border bg-card p-3 text-sm shadow-[var(--shadow-lift)]">
           <p>
             Usunąć „{m.title}” na zawsze? Zniknie z tej przeglądarki.

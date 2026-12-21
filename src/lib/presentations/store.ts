@@ -21,6 +21,7 @@ export const usePresentations = () => presentations.useAll();
 export const usePresentation = (id: string) => presentations.useOne(id);
 export const updatePresentation = presentations.update;
 export const deletePresentation = presentations.remove;
+export const copyPresentation = presentations.copy;
 
 export function createPresentation(profile: TeacherProfile): Presentation {
   const now = Date.now();

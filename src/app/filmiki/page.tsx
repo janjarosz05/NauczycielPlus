@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { MaterialsPage } from "@/components/materials/MaterialsPage";
 import { useProfile } from "@/lib/profile";
-import { createVideo, deleteVideo } from "@/lib/videos/store";
+import { copyVideo, createVideo, deleteVideo } from "@/lib/videos/store";
 
 export default function FilmikiPage() {
   const [profile] = useProfile();
@@ -15,6 +15,7 @@ export default function FilmikiPage() {
       createLabel="+ Nowy filmik"
       emptyText="Nie masz jeszcze żadnego filmiku. Zacznij od przycisku „Nowy filmik”."
       onCreate={() => router.push(`/filmiki/${createVideo(profile).id}`)}
+      onCopy={(m) => copyVideo(m.id)}
       onDelete={(m) => deleteVideo(m.id)}
     />
   );

@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
+import { fillKey } from "./zadanie";
 
 /**
  * Wydruk klasówki, klikany jak przez nauczyciela historii: zwykły arkusz, który algorytm „mniej kartek”
@@ -46,7 +47,7 @@ test("wydruk: zwykły arkusz mieści się na jednej kartce, wersja dostosowana m
     await page.getByLabel("Typ zadania").selectOption(t.type);
     await page.getByLabel("Treść zadania").fill(t.content);
     for (const [i, text] of (t.options ?? []).entries()) await page.getByLabel(`Odpowiedź ${"ABCD"[i]}`).fill(text);
-    await page.getByLabel("Odpowiedź / klucz").fill(t.key);
+    await fillKey(page, t.type, t.key);
     await page.getByLabel("Punkty").fill(t.points);
     await page.getByRole("button", { name: "Dodaj do klasówki" }).click();
   }

@@ -18,9 +18,15 @@ test("menu „Utwórz”, materiał na stronie startowej i usuwanie z menu ⋮",
   await page.getByRole("navigation", { name: "Główne menu" }).getByRole("link", { name: "Klasówki" }).click();
   await page.waitForURL(/\/klasowki$/);
   await page.getByRole("button", { name: "Więcej: Nowa klasówka" }).click();
-  // Domyślnie fokus stoi na „Nie”, żeby Enter niczego nie usunął.
-  await expect(page.getByRole("button", { name: "Nie", exact: true })).toBeFocused();
-  await page.getByRole("button", { name: "Tak, usuń" }).click();
+  await page.getByRole("button", { name: "Zrób kopię" }).click();
+  await expect(page.getByRole("link", { name: "Nowa klasówka (kopia)", exact: true })).toBeVisible();
+  for (const title of ["Nowa klasówka (kopia)", "Nowa klasówka"]) {
+    await page.getByRole("button", { name: `Więcej: ${title}`, exact: true }).click();
+    await page.getByRole("button", { name: "Usuń…" }).click();
+    // Domyślnie fokus stoi na „Nie”, żeby Enter niczego nie usunął.
+    await expect(page.getByRole("button", { name: "Nie", exact: true })).toBeFocused();
+    await page.getByRole("button", { name: "Tak, usuń" }).click();
+  }
   await expect(page.getByText("Nie masz jeszcze żadnej klasówki.")).toBeVisible();
 });
 
