@@ -434,6 +434,10 @@ function ExportPanel({ p }: { p: Presentation }) {
   const [error, setError] = useState("");
   const s = ops.summary(p);
   const left = s.pending + s.missing;
+  const own = ops.deck(p).some(({ slide }) => {
+    const { looks, extras } = slide.draft;
+    return !!extras?.length || Object.keys(looks ?? {}).length > 0;
+  });
 
   async function run() {
     setRunning(true);
@@ -473,6 +477,7 @@ function ExportPanel({ p }: { p: Presentation }) {
       <p className="text-sm text-muted">
         Filmik to te same slajdy, tylko w ruchu: daty i etapy pojawiają się po kolei, a przy pytaniu jest czas do
         namysłu. Składa go aplikacja, bez AI. Najpierw go obejrzysz, a potem zapiszesz jako plik wideo (na razie bez dźwięku).
+        {own && " Własne ramki, strzałki i kolory z edytora slajdu zostają w prezentacji, do filmiku nie przechodzą."}
       </p>
       {error && <p className="text-sm text-red-600">{error}</p>}
     </div>
