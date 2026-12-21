@@ -292,6 +292,8 @@ export interface Video {
   scenes: SceneProposal[];
   /** Motyw wybrany dla tego filmiku. Brak pola: domyślny z profilu. */
   theme?: string;
+  /** Styl filmiku: ruch, tło i przejścia (lib/animation/styles.ts). Brak pola: spokojny. */
+  style?: string;
   /** Prezentacja, z której powstał filmik. Brak pola: filmik zaczęty od scenariusza. */
   fromPresentation?: { id: string; title: string };
   createdAt: number;

@@ -5,8 +5,9 @@
  */
 import { describe, expect, it } from "vitest";
 import { codeNumber, parseScene, printScene } from "./code";
-import { approxMeasure, layoutProblems, minDuration, renderScene, type Measure, type Op } from "./render";
+import { approxMeasure, H, layoutProblems, minDuration, renderScene, W, type Measure, type Op } from "./render";
 import { LETTERS, LIMITS, SCENE_KINDS, type SceneKind, type SceneSpec } from "./scene";
+import { FILM_STYLES } from "./styles";
 
 // ---------- Losowanie (PRNG mulberry32) ----------
 
@@ -297,6 +298,55 @@ describe("właściwości silnika i języka scen (losowe sceny)", () => {
         const need = ref === "answer" ? 0.99 : 0.25;
         if (a < need) {
           failures.push(`[${kind}] „${ref}” w t=${t.toFixed(1)} ma alfę ${a.toFixed(2)}, potrzeba ≥ ${need} | ${flat(code)}`);
+        }
+      }
+    }
+    report(failures);
+  });
+
+  it("w każdym stylu ostatnia klatka ma ten sam tekst w tym samym miejscu, więc kontrola miejsca obejmuje wszystkie style", () => {
+    // Szeryfowy krój bywa szerszy albo węższy: w obu przypadkach tytuł ma się zmieścić tam, gdzie bezszeryfowy.
+    for (const serif of [0.9, 1, 1.15]) {
+      const m: Measure = (t, sz, w, isSerif) => approxMeasure(t, sz, w) * (isSerif ? serif : 1);
+      const failures: string[] = [];
+      for (const { kind, code, spec } of accepted) {
+        const texts = (ops: Op[]) => ops.flatMap((o) => (o.op === "text" ? [o] : []));
+        const base = texts(renderScene(spec, spec.duration, m));
+        for (const st of FILM_STYLES) {
+          const now = texts(renderScene(spec, spec.duration, m, undefined, st));
+          if (now.length !== base.length) failures.push(`[${kind}] ${st.name}: ${now.length} linii zamiast ${base.length} | ${flat(code)}`);
+          now.forEach((o, i) => {
+            const b = base[i];
+            const same = b && o.text === b.text && o.x === b.x && o.y === b.y && o.align === b.align && (o.alpha ?? 1) === (b.alpha ?? 1) && o.reveal === undefined;
+            if (!same) failures.push(`[${kind}] ${st.name}: „${o.text}” stoi inaczej niż w stylu spokojnym | ${flat(code)}`);
+            else if (m(o.text, o.size, o.weight, o.serif) > m(b.text, b.size, b.weight) + 0.01) {
+              failures.push(`[${kind}] ${st.name}: „${o.text}” jest szersze niż miejsce na nie | ${flat(code)}`);
+            }
+          });
+        }
+      }
+      report(failures);
+    }
+  });
+
+  it("w każdym stylu tekst zdąży wejść przed końcem sceny i nie wchodzi na ozdoby przy krawędzi", () => {
+    /** Najszersza ozdoba przy krawędzi: podwójna ramka w stylu „Kronika”. */
+    const EDGE = 28;
+    const failures: string[] = [];
+    for (const { kind, code, spec } of accepted) {
+      for (const st of FILM_STYLES) {
+        for (const o of renderScene(spec, spec.duration - 1.2, approxMeasure, undefined, st)) {
+          if (o.op !== "text" || !o.ref) continue;
+          if ((o.alpha ?? 1) < 0.25 && o.ref !== "answer") failures.push(`[${kind}] ${st.name}: „${o.text}” jeszcze nie widać | ${flat(code)}`);
+        }
+        for (const o of renderScene(spec, spec.duration, approxMeasure, undefined, st)) {
+          if (o.op !== "text" || !o.ref) continue;
+          const w = approxMeasure(o.text, o.size, o.weight);
+          const left = o.align === "center" ? o.x - w / 2 : o.align === "right" ? o.x - w : o.x;
+          const top = o.baseline === "middle" ? o.y - o.size * 0.6 : o.y;
+          if (left < EDGE || left + w > W - EDGE || top < EDGE || top + o.size > H - EDGE) {
+            failures.push(`[${kind}] ${st.name}: „${o.text}” wchodzi na ozdobę przy krawędzi | ${flat(code)}`);
+          }
         }
       }
     }
