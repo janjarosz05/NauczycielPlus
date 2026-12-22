@@ -3,7 +3,9 @@
  * Do arkusza trafiają wyłącznie zadania, o których zdecydował nauczyciel.
  */
 import { gradeTable, pointRange, pointStep, thresholdText, type GradeRow, type GradeStep } from "../exams/grades";
-import { draftFor, keptItems } from "../exams/ops";
+import { filledOptions, keyText, LETTERS } from "../exams/draft";
+import { draftFor, keptItems, sumPoints } from "../exams/ops";
+import { plPoints } from "../pl";
 import type { Exam, TaskType } from "../types";
 import { resolveSheetStyle, type SheetStyleId } from "./sheetStyle";
 
@@ -55,7 +57,7 @@ export interface SheetOptions {
   style?: SheetStyleId;
 }
 
-export const LETTERS = "ABCDEFGHIJ";
+export { LETTERS };
 
 export function buildSheet(exam: Exam, opts: SheetOptions = {}): SheetModel {
   const group: Group | undefined = exam.groupB ? (opts.group ?? "A") : undefined;
@@ -64,10 +66,10 @@ export function buildSheet(exam: Exam, opts: SheetOptions = {}): SheetModel {
     no: i + 1,
     type: d.type,
     content: d.content.trim(),
-    options: d.type === "zamkniete" ? d.options?.filter((o) => o.trim()) : undefined,
+    options: d.type === "zamkniete" ? filledOptions(d) : undefined,
     points: d.points,
   }));
-  const totalPoints = tasks.reduce((sum, t) => sum + t.points, 0);
+  const totalPoints = sumPoints(tasks);
   const model: SheetModel = {
     title: exam.title.trim() || "Klasówka",
     subtitle: [exam.subject, exam.level].map((s) => s.trim()).filter(Boolean).join(" · "),
@@ -75,7 +77,7 @@ export function buildSheet(exam: Exam, opts: SheetOptions = {}): SheetModel {
     durationMin: exam.durationMin,
     totalPoints,
     tasks,
-    key: drafts.map((d, i) => ({ no: i + 1, content: d.content.trim(), answer: d.answer.trim(), points: d.points })),
+    key: drafts.map((d, i) => ({ no: i + 1, content: d.content.trim(), answer: keyText(d), points: d.points })),
     style: resolveSheetStyle(exam.sheetStyle, opts.style).id,
   };
   if (group) model.group = group;
@@ -85,8 +87,6 @@ export function buildSheet(exam: Exam, opts: SheetOptions = {}): SheetModel {
   }
   return model;
 }
-
-const plPoints = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
 
 /** Wiersze skali ocen do tabeli w kluczu: ocena, próg, punkty. */
 export function gradeLines(m: SheetModel): [string, string, string][] {
@@ -114,7 +114,7 @@ export const groupSuffix = (m: SheetModel) => (m.group ? ` · grupa ${m.group}` 
  * Bez czasu (`time: false`) w wersji dostosowanej: o wydłużonym czasie decyduje nauczyciel.
  */
 export function metaLine(m: SheetModel, { time = true }: { time?: boolean } = {}): string {
-  return [m.subtitle, time && m.durationMin ? `Czas: ${m.durationMin} min` : "", `Razem: ${m.totalPoints} pkt`]
+  return [m.subtitle, time && m.durationMin ? `Czas: ${m.durationMin} min` : "", `Razem: ${plPoints(m.totalPoints)} pkt`]
     .filter(Boolean)
     .join(" · ");
 }

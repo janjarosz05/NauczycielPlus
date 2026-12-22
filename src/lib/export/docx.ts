@@ -6,6 +6,7 @@ import {
   HeadingLevel,
   HeightRule,
   type IParagraphOptions,
+  type IRunOptions,
   LeaderType,
   LineRuleType,
   Packer,
@@ -19,6 +20,7 @@ import {
   TextRun,
   WidthType,
 } from "docx";
+import { plPoints } from "../pl";
 import {
   LETTERS,
   excerpt,
@@ -53,6 +55,10 @@ const pageMargin = (st: SheetStyle) => Math.round((st.margin / 48) * 1134);
 const contentWidth = (st: SheetStyle) => PAGE.width - 2 * pageMargin(st);
 /** Wielkość pisma w połówkach punktu, jak chce Word. */
 const half = (pt: number) => Math.round(pt * 2);
+
+/** Tekst nauczyciela z zachowaniem nowych linii: Word sam zamienia „\n” na spację. */
+const lines = (text: string, look: Omit<IRunOptions, "text" | "break" | "children"> = {}): TextRun[] =>
+  text.split("\n").map((line, i) => new TextRun({ ...look, text: line, ...(i > 0 ? { break: 1 } : {}) }));
 
 /** Linijka do pisania: tabulator z ciągłą cienką linią na całą szerokość (jak w PDF). */
 const writingLine = (width: number, st: SheetStyle): IParagraphOptions => ({
@@ -111,10 +117,10 @@ function taskChildren(t: SheetTask, st: SheetStyle): (Paragraph | Table)[] {
       spacing: st.frame ? undefined : { before: Math.round(st.taskGap * 17.5) },
       children: [
         new TextRun({ text: `Zadanie ${t.no}.`, bold: true }),
-        new TextRun({ text: `\t.......... / ${t.points} pkt`, color: GREY, size: st.frame ? undefined : small }),
+        new TextRun({ text: `\t.......... / ${plPoints(t.points)} pkt`, color: GREY, size: st.frame ? undefined : small }),
       ],
     },
-    { spacing: { before: 60, after: 80 }, children: [new TextRun(t.content)] },
+    { spacing: { before: 60, after: 80 }, children: lines(t.content) },
   ];
   // Wersja dostosowana: jedno dosłowne polecenie, pogrubione (bez kursywy i podkreśleń).
   if (st.adapted) parts.push({ spacing: { after: 100 }, children: [new TextRun({ text: TASK_GUIDE[t.type], bold: true })] });
@@ -122,7 +128,7 @@ function taskChildren(t: SheetTask, st: SheetStyle): (Paragraph | Table)[] {
     parts.push({
       indent: { left: 280 },
       spacing: { after: st.adapted ? 80 : 20 },
-      children: [new TextRun({ text: `${LETTERS[i]}. `, bold: st.adapted }), new TextRun(o)],
+      children: [new TextRun({ text: `${LETTERS[i]}. `, bold: st.adapted }), ...lines(o)],
     }),
   );
   if (t.type === "prawda-falsz") {
@@ -136,9 +142,9 @@ function taskChildren(t: SheetTask, st: SheetStyle): (Paragraph | Table)[] {
   if (t.type === "obliczeniowe" && !st.adapted) {
     parts.push({ spacing: { after: st.answer === "grid" ? 80 : 0 }, children: [new TextRun({ text: "Obliczenia:", color: GREY, size: small })] });
   }
-  const lines = writingLinesFor(t.type, st);
-  if (lines && st.answer === "grid") parts.push({ grid: gridRowsFor(t.type, st) });
-  else for (let i = 0; i < lines; i++) parts.push(writingLine(width, st));
+  const rows = writingLinesFor(t.type, st);
+  if (rows && st.answer === "grid") parts.push({ grid: gridRowsFor(t.type, st) });
+  else for (let i = 0; i < rows; i++) parts.push(writingLine(width, st));
   if (t.type === "obliczeniowe") {
     parts.push({
       spacing: { before: 200 },
@@ -210,11 +216,11 @@ function studentChildren(m: SheetModel, st: SheetStyle): (Paragraph | Table)[] {
         { type: TabStopType.RIGHT, position: width, leader: LeaderType.DOT },
       ],
       children: [
-        new TextRun({ text: `Punkty: \t / ${m.totalPoints}    Ocena: \t`, size: half(Math.max(10, st.fontSize - 2)) }),
+        new TextRun({ text: `Punkty: \t / ${plPoints(m.totalPoints)}    Ocena: \t`, size: half(Math.max(10, st.fontSize - 2)) }),
       ],
     }),
     ...(m.instructions
-      ? [new Paragraph({ spacing: { after: 120 }, children: [new TextRun({ text: m.instructions, italics: !st.adapted })] })]
+      ? [new Paragraph({ spacing: { after: 120 }, children: lines(m.instructions, { italics: !st.adapted }) })]
       : []),
     ...m.tasks.flatMap((t) => taskChildren(t, st)),
   ];
@@ -257,11 +263,11 @@ function keyChildren(m: SheetModel): (Paragraph | Table)[] {
                 cell(
                   [
                     new Paragraph({ children: [new TextRun({ text: excerpt(r.content), color: GREY, size: 18 })] }),
-                    new Paragraph({ spacing: { before: 40 }, children: [new TextRun(r.answer || "(brak klucza)")] }),
+                    new Paragraph({ spacing: { before: 40 }, children: lines(r.answer || "(brak klucza)") }),
                   ],
                   widths[1],
                 ),
-                cell([right(String(r.points))], widths[2]),
+                cell([right(plPoints(r.points))], widths[2]),
               ],
             }),
         ),
@@ -269,7 +275,7 @@ function keyChildren(m: SheetModel): (Paragraph | Table)[] {
           children: [
             cell([new Paragraph("")], widths[0]),
             cell([right("Razem", true)], widths[1]),
-            cell([right(String(m.totalPoints), true)], widths[2]),
+            cell([right(plPoints(m.totalPoints), true)], widths[2]),
           ],
         }),
       ],

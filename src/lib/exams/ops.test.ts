@@ -43,12 +43,45 @@ describe("decyzje nauczyciela", () => {
     expect(e.items[2].rejectionReason).toBeUndefined();
   });
 
-  it("wyjęcie z klasówki: propozycja AI wraca do skrzynki z poprawkami, własne zadanie znika", () => {
+  it("wyjęcie z klasówki: propozycja AI wraca do skrzynki z poprawkami, usunięte własne zadanie można przywrócić", () => {
     let e = ops.saveEdit(sampleExam(), "a", draft("Moja wersja"));
     e = ops.takeOut(e, "a");
     expect(e.items[0]).toMatchObject({ decision: "pending", draft: { content: "Moja wersja" } });
     e = ops.takeOut(e, "own");
-    expect(ids(e.items)).not.toContain("own");
+    expect(ids(ops.keptItems(e))).not.toContain("own");
+    expect(ids(ops.rejectedItems(e))).toEqual(["own"]);
+    e = ops.restore(e, "own");
+    expect(ids(ops.keptItems(e))).toEqual(["own"]);
+  });
+
+  it("poprawiona, wyjęta i wzięta z powrotem propozycja nadal jest „poprawiona”", () => {
+    let e = ops.saveEdit(sampleExam(), "a", draft("Moja wersja"));
+    e = ops.accept(ops.takeOut(e, "a"), "a");
+    expect(e.items[0]).toMatchObject({ decision: "edited", draft: { content: "Moja wersja" } });
+    e = ops.accept(ops.takeOut(ops.revertToAi(e, "a"), "a"), "a");
+    expect(e.items[0].decision).toBe("accepted");
+  });
+
+  it("zapis bez zmian zadania z trzema odpowiedziami to akceptacja, a nie poprawka", () => {
+    const closed = draft("Kiedy?", { type: "zamkniete", options: ["1569", "1385", "1410"], answer: "A" });
+    let e = { ...sampleExam(), items: [ops.newProposal("z", closed)] };
+    e = ops.saveEdit(e, "z", { ...closed, options: ["1569 ", "1385", "1410", ""] });
+    expect(e.items[0].decision).toBe("accepted");
+  });
+
+  it("suma punktów nie gubi się na ułamkach", () => {
+    const e = { ...sampleExam(), items: [0.1, 0.2, 1.5].map((points, i) => ops.newOwnTask(`p${i}`, draft("x", { points }))) };
+    expect(ops.summary(e).points).toBe(1.8);
+  });
+
+  it("przy kolejnej prośbie AI wie, co już jest, co czeka i co nauczyciel odrzucił", () => {
+    let e = ops.accept(sampleExam(), "b");
+    e = ops.reject(e, "c", "za łatwe");
+    e = ops.takeOut(e, "own");
+    const memory = ops.aiMemory(e);
+    expect(memory.existing.map((d) => d.content)).toEqual(["Zadanie B", "Zadanie A", "Zadanie D"]);
+    // Usunięte własne zadanie to nie jest odrzucona propozycja AI.
+    expect(memory.rejected).toEqual([{ draft: draft("Zadanie C"), reason: "za łatwe" }]);
   });
 });
 

@@ -1,8 +1,11 @@
 /** Geometria slajdów na losowej treści: nic nie wychodzi poza slajd i żadne pola tekstowe na siebie nie wchodzą. */
 import { describe, expect, it } from "vitest";
 import { THEMES } from "../themes";
-import type { SlideLayout } from "../types";
-import { bodyArea, pointsBox, slideShapes, titleBox, type SlideShape } from "./shapes";
+import type { SlideDraft, SlideLayout } from "../types";
+import { readSlide } from "./layouts";
+import { bodyArea, bodyShapes, pointsBox, titleBox, type SlideShape } from "./shapes";
+
+const slideShapes = (d: Pick<SlideDraft, "bullets" | "layout">, theme: (typeof THEMES)[number]) => bodyShapes(readSlide(d), theme);
 
 function random(seed: number) {
   let a = seed >>> 0;
@@ -74,12 +77,12 @@ describe.each(Object.keys(MAKE) as (keyof typeof MAKE)[])("kształty: %s", (layo
 describe("tytuł i zwykłe punkty", () => {
   it("krótkie dostają duże litery, długie mniejsze, a za długie są zgłoszone", () => {
     for (const theme of THEMES) {
-      expect(pointsBox(["Raz", "Dwa", "Trzy"], theme).size).toBeGreaterThanOrEqual(26);
+      expect(pointsBox(["Raz", "Dwa", "Trzy"], theme).rows[0].size).toBeGreaterThanOrEqual(26);
       const long = pointsBox(Array.from({ length: 6 }, () => text(130)), theme);
       expect(long.overflow).toBe(false);
       expect(pointsBox(Array.from({ length: 8 }, () => "bardzo długi punkt ".repeat(16)), theme).overflow).toBe(true);
-      expect(titleBox("Unia lubelska", theme).size).toBeGreaterThanOrEqual(32);
-      expect(titleBox("Dlaczego Rzeczpospolita nie obroniła się przed rozbiorami, mimo że uchwaliła konstytucję i zmieniła ustrój państwa?", theme).size).toBeLessThan(32);
+      expect(titleBox("Unia lubelska", theme).text.size).toBeGreaterThanOrEqual(32);
+      expect(titleBox("Dlaczego Rzeczpospolita nie obroniła się przed rozbiorami, mimo że uchwaliła konstytucję i zmieniła ustrój państwa?", theme).text.size).toBeLessThan(32);
     }
   });
 });

@@ -1,7 +1,7 @@
 import type PptxGenJS from "pptxgenjs";
 import { readSlide } from "../presentations/layouts";
 import {
-  bodyArea, POINT_GAP, POINT_INDENT, pointsBox, SLIDE_H, SLIDE_W, slideShapes, titleBox, type ShapeText, type SlideShape,
+  bodyArea, drawSlide, POINT_GAP, POINT_INDENT, SLIDE_H, SLIDE_W, type ShapeText, type SlideShape,
 } from "../presentations/shapes";
 import { PPTX_FONT, type Theme } from "../themes";
 import type { DeckModel } from "./deck";
@@ -15,12 +15,17 @@ const hex = (color: string) => color.replace("#", "").toUpperCase();
  */
 const sizes = (t: Theme) => (t.font === "sans" ? { cover: 44, sub: 22, foot: 11 } : { cover: 40, sub: 20, foot: 11 });
 
+/** Wygląd tekstu tak, jak chce go biblioteka. Zakreślacz to w PowerPoincie kolor wyróżnienia tekstu. */
+const textLook = (t: ShapeText, fontFace: string) => ({
+  fontSize: t.size, bold: t.bold ?? false, italic: t.italic ?? false, color: hex(t.color), fontFace,
+  ...(t.mark ? { highlight: hex(t.mark) } : {}),
+});
+
 /** Kształty slajdu z układem jako zwykłe obiekty PowerPointa: pola tekstowe, linie i tabela, które da się poprawić. */
 function addShapes(slide: PptxGenJS.Slide, shapes: SlideShape[], fontFace: string) {
   // Marginesy podajemy w punktach (pola tekstowe) i w calach (komórki tabeli): tak chce biblioteka.
   const textOptions = (t: ShapeText) => ({
-    fontSize: t.size, bold: t.bold ?? false, italic: t.italic ?? false, color: hex(t.color), fontFace,
-    align: t.align ?? ("left" as const), valign: t.valign ?? ("top" as const),
+    ...textLook(t, fontFace), align: t.align ?? ("left" as const), valign: t.valign ?? ("top" as const),
   });
   for (const s of shapes) {
     if (s.type === "line") {
@@ -45,7 +50,7 @@ function addShapes(slide: PptxGenJS.Slide, shapes: SlideShape[], fontFace: strin
         ...(s.radius ? { rectRadius: s.radius } : {}),
       };
       const shape = s.ellipse ? "ellipse" : s.radius ? "roundRect" : "rect";
-      if (s.text) slide.addText(s.text.text, { ...box, shape, ...textOptions(s.text), margin: (s.text.pad ?? 0) * 72 });
+      if (s.text?.text) slide.addText([{ text: s.text.text, options: textLook(s.text, fontFace) }], { ...box, shape, ...textOptions(s.text), margin: (s.text.pad ?? 0) * 72 });
       else slide.addShape(shape, box);
     }
   }
@@ -57,7 +62,7 @@ export function fillDeck(pptx: PptxGenJS, m: DeckModel) {
   const c = theme.colors;
   const font = PPTX_FONT[theme.font];
   const size = sizes(theme);
-  const [paper, ink, muted, accent] = [c.paper, c.ink, c.muted, c.accent].map(hex);
+  const [paper, muted, accent] = [c.paper, c.muted, c.accent].map(hex);
 
   pptx.layout = "LAYOUT_WIDE"; // 13,33 x 7,5 cala (16:9)
   pptx.title = m.title;
@@ -98,24 +103,22 @@ export function fillDeck(pptx: PptxGenJS, m: DeckModel) {
     });
   }
 
-  const titleColor = theme.deco === "band" ? hex(c.onAccent) : theme.deco === "side" ? accent : ink;
   // Tytuł, podpis i kształty zaczynają się w tej samej linii (bez domyślnego marginesu pola tekstowego).
   for (const s of m.slides) {
     const slide = pptx.addSlide({ masterName: "TRESC" });
-    const { size: titleSize, ...titleArea } = titleBox(s.title, theme);
-    slide.addText(s.title, {
-      ...titleArea, fontSize: titleSize, bold: true, color: titleColor, fontFace: font, valign: "middle", margin: 0,
-    });
-    const drawing = slideShapes(s, theme);
-    const body = readSlide(s);
-    if (drawing) addShapes(slide, drawing.shapes, font);
-    else if (body.layout === "punkty" && body.items.length) {
-      const p = pointsBox(body.items, theme);
+    const d = drawSlide({ ...s, body: readSlide(s) }, theme);
+    addShapes(slide, [{ type: "box", ...d.title }], font);
+    if (d.points?.rows.length) {
+      const { rows, x, y, w, h } = d.points;
       slide.addText(
-        body.items.map((b) => ({ text: b, options: { bullet: { indent: POINT_INDENT }, breakLine: true } })),
-        { x: p.x, y: p.y, w: p.w, h: p.h, fontSize: p.size, color: ink, fontFace: font, valign: "top", paraSpaceAfter: POINT_GAP, margin: 0 },
+        rows.map((r) => ({
+          text: r.text,
+          options: { ...textLook(r, font), ...(r.align ? { align: r.align } : {}), bullet: { indent: POINT_INDENT }, breakLine: true },
+        })),
+        { x, y, w, h, fontFace: font, valign: "top", paraSpaceAfter: POINT_GAP, margin: 0 },
       );
     }
+    addShapes(slide, [...d.shapes, ...d.extras], font);
     if (s.notes) slide.addNotes(s.notes);
   }
   return pptx;

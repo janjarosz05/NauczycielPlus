@@ -22,6 +22,7 @@ export const useExams = () => exams.useAll();
 export const useExam = (id: string) => exams.useOne(id);
 export const updateExam = exams.update;
 export const deleteExam = exams.remove;
+export const copyExam = exams.copy;
 
 export function createExam(profile: TeacherProfile): Exam {
   const now = Date.now();

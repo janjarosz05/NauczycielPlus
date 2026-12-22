@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { openFold } from "./fold";
+import { fillKey } from "./zadanie";
 
 /**
  * Grupy A i B oraz skala ocen, klikane jak przez nauczyciela.
@@ -13,7 +14,7 @@ async function addOwnTask(page: Page, type: string, content: string, key: string
   await page.getByLabel("Typ zadania").selectOption(type);
   await page.getByLabel("Treść zadania").fill(content);
   for (const [i, text] of options.entries()) await page.getByLabel(`Odpowiedź ${"ABCD"[i]}`).fill(text);
-  await page.getByLabel("Odpowiedź / klucz").fill(key);
+  await fillKey(page, type, key);
   await page.getByRole("button", { name: "Dodaj do klasówki" }).click();
 }
 
@@ -46,7 +47,7 @@ test("grupa B: inne liczby z policzonym kluczem, inna kolejność odpowiedzi i w
   const calc = items.nth(0).getByTestId("variant-b");
   await expect(calc).toContainText("inne liczby, klucz policzony przez logikę");
   await expect(calc).toContainText("Logika zmieniła liczby i sama policzyła klucz:");
-  const first = (await calc.locator("p.whitespace-pre-wrap").innerText()).trim();
+  const first = (await calc.locator("p.whitespace-pre-wrap").first().innerText()).trim();
   const m = /^Oblicz: (\d+) · (\d+) \+ (\d+)\.$/.exec(first);
   expect(m, first).not.toBeNull();
   expect(first).not.toBe("Oblicz: 12 · 3 + 4.");
@@ -55,12 +56,12 @@ test("grupa B: inne liczby z policzonym kluczem, inna kolejność odpowiedzi i w
   await expect(calc.getByTestId("truth-box")).toHaveCount(0);
 
   await calc.getByRole("button", { name: "Wylosuj inne liczby" }).click();
-  await expect(calc.locator("p.whitespace-pre-wrap")).not.toHaveText(first);
+  await expect(calc.locator("p.whitespace-pre-wrap").first()).not.toHaveText(first);
 
   // Zadanie zamknięte: te same odpowiedzi w innej kolejności, klucz wskazuje dalej chloroplasty.
   const closed = items.nth(1).getByTestId("variant-b");
   await expect(closed).toContainText("inna kolejność odpowiedzi");
-  const options = (await closed.locator("li").allInnerTexts()).map((t) => t.trim());
+  const options = (await closed.locator("li").allInnerTexts()).map((t) => t.replace("✓", "").trim());
   expect(options.map((o) => o.slice(3)).sort()).toEqual(["Chloroplasty", "Mitochondria", "Rybosomy"]);
   expect(options).not.toEqual(["A. Mitochondria", "B. Chloroplasty", "C. Rybosomy"]);
   const letter = options.find((o) => o.endsWith("Chloroplasty"))![0];

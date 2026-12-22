@@ -155,7 +155,7 @@ describe("kolejność dat na osi", () => {
     expect(checks).toContainEqual({
       status: "unverified",
       ref: "scene",
-      message: "Aplikacja nie rozpoznała daty: „za Piastów”. Jej miejsce sprawdź sam.",
+      message: "Aplikacja nie rozpoznała daty: „za Piastów”. Jej miejsce sprawdź samodzielnie.",
     });
     expect(checks).toContainEqual(expect.objectContaining({ status: "problem", ref: "date:2" }));
   });
@@ -174,7 +174,7 @@ describe("kolejność dat na osi", () => {
     expect(checks).toContainEqual({
       status: "unverified",
       ref: "scene",
-      message: "Aplikacja nie rozpoznała dat: „za Piastów”, „ok. połowy wieku”. Ich kolejność sprawdź sam.",
+      message: "Aplikacja nie rozpoznała dat: „za Piastów”, „ok. połowy wieku”. Ich kolejność sprawdź samodzielnie.",
     });
   });
 

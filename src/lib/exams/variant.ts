@@ -12,9 +12,10 @@
  */
 import { plNumber } from "../animation/checks";
 import { parseExpr } from "../animation/expr";
-import { locateMath, type MathSpot } from "../animation/quizmath";
+import { joinThousands, locateMath, type MathSpot } from "../animation/quizmath";
 import type { TaskDraft, TaskVariant } from "../types";
-import { answerIndex, checkTask, withAnswerLetter } from "./guard";
+import { afterAnswerLetter, answerIndex, filledOptions, LETTERS, withAnswerLetter } from "./draft";
+import { checkTask } from "./guard";
 
 export type MadeVariant = Pick<TaskVariant, "draft" | "how" | "note">;
 
@@ -104,7 +105,9 @@ function candidates(t: Token, max = Infinity): number[] {
   if (n === 0 || /^0\d/.test(t.text)) return [];
   const whole = t.decimals === 0;
   // Krok liczymy na cyfrach, więc 2,5 zmienia się w 1,5 albo 3,5, a nie w 3,3.
-  const step = n >= 10 && n % 10 === 0 ? (n >= 200 && n % 100 === 0 ? 100 : 10) : n >= 10 && n % 5 === 0 ? 5 : 1;
+  let step = n >= 10 && n % 10 === 0 ? 10 : n >= 10 && n % 5 === 0 ? 5 : 1;
+  // Okrągłe zostają okrągłe: 300 → 500, 12 000 → 15 000, a nie 11 300.
+  while (step >= 10 && n % (step * 10) === 0 && n >= step * 20) step *= 10;
   const spread = Math.max(2 * step, Math.round((n * 0.5) / step) * step);
   const digits = String(n).length;
   const lo = Math.max(step === 1 ? 2 : step, 10 ** (digits - 1), n - spread);
@@ -176,6 +179,22 @@ function renumber(content: string, spot: MathSpot, tokens: Token[], next: Next):
 
 const ATTEMPTS = 300;
 
+/** Zadanie z liczbami bez spacji w środku: na takim logika liczy i losuje. */
+const joined = (a: TaskDraft): TaskDraft => ({
+  ...a,
+  content: joinThousands(a.content),
+  answer: joinThousands(a.answer),
+  ...(a.options ? { options: a.options.map(joinThousands) } : {}),
+});
+
+/** Gdy grupa A pisze „12 000”, grupa B też ma spację w dużych liczbach (twardą, żeby liczba się nie łamała). */
+function groupedLike(a: TaskDraft, b: TaskDraft): TaskDraft {
+  const plain = joined(a);
+  if (plain.content === a.content && plain.answer === a.answer && !a.options?.some((o, i) => o !== plain.options![i])) return b;
+  const group = (t: string) => t.replace(/(?<![\d.,])\d{4,}(?!\d)/g, (n) => n.replace(/\B(?=(?:\d{3})+$)/g, "\u00a0"));
+  return { ...b, content: group(b.content), answer: group(b.answer), ...(b.options ? { options: b.options.map(group) } : {}) };
+}
+
 /** Strażnik potwierdził klucz („ok”) i nie ma żadnego problemu. */
 function keyConfirmed(d: TaskDraft): boolean {
   const checks = checkTask(d);
@@ -206,23 +225,28 @@ function rekey(answer: string, spot: MathSpot): string | null {
   return head + tail.slice(0, m.index) + plNumber(spot.expected.value) + tail.slice(m.index + m[0].length);
 }
 
-function computationVariant(a: TaskDraft, next: Next): MadeVariant {
+function computationVariant(original: TaskDraft, next: Next): MadeVariant {
+  const a = joined(original);
   const found = changeable(a);
-  if (typeof found === "string") return same(a, found);
+  if (typeof found === "string") return same(original, found);
   if (!keyConfirmed(a)) {
     const problem = checkTask(a).some((c) => c.status === "problem");
-    return same(a, problem ? SAME_NOTE.keyMismatch : SAME_NOTE.keyUnclear);
+    return same(original, problem ? SAME_NOTE.keyMismatch : SAME_NOTE.keyUnclear);
   }
   for (let i = 0; i < ATTEMPTS; i++) {
     const made = renumber(a.content, found.spot, found.tokens, next);
     if (!made) continue;
     const answer = rekey(a.answer, made.spot);
-    if (answer === null) return same(a, SAME_NOTE.keyUnclear);
+    if (answer === null) return same(original, SAME_NOTE.keyUnclear);
     const draft: TaskDraft = { ...a, content: made.content, answer };
     if (!keyConfirmed(draft)) continue;
-    return { draft, how: "numbers", note: `Logika zmieniła liczby i sama policzyła klucz: ${made.spot.expected.calc}.` };
+    return {
+      draft: groupedLike(original, draft),
+      how: "numbers",
+      note: `Logika zmieniła liczby i sama policzyła klucz: ${made.spot.expected.calc}.`,
+    };
   }
-  return same(a, SAME_NOTE.noNiceNumbers);
+  return same(original, SAME_NOTE.noNiceNumbers);
 }
 
 // ---------- Zadanie zamknięte ----------
@@ -262,7 +286,9 @@ function reorder(a: TaskDraft, options: string[], correct: number, next: Next): 
 }
 
 /** Zadanie zamknięte z rachunkiem i liczbowymi odpowiedziami: nowe liczby w treści i w odpowiedziach. */
-function closedNumbersVariant(a: TaskDraft, options: string[], correct: number, next: Next): MadeVariant | null {
+function closedNumbersVariant(original: TaskDraft, correct: number, next: Next): MadeVariant | null {
+  const a = joined(original);
+  const options = filledOptions(a);
   const found = changeable(a);
   if (typeof found === "string" || !keyConfirmed(a)) return null;
   const parsed = options.map((o) => NUMERIC_OPTION.exec(o));
@@ -281,10 +307,12 @@ function closedNumbersVariant(a: TaskDraft, options: string[], correct: number, 
     const texts = moved.map((v, k) => prefixes[k] + plNumber(v));
     const placed = reorder(a, texts, correct, next);
     if (!placed) return null;
+    // Klucz „B. 14” ma w sobie starą liczbę: zostaje sama litera, a treść odpowiedzi dokłada wydruk klucza.
+    if (/\d/.test(afterAnswerLetter(a.answer))) placed.answer = LETTERS[answerIndex(placed.answer)!];
     const draft: TaskDraft = { ...a, content: made.content, ...placed };
     if (!keyConfirmed(draft)) continue;
     return {
-      draft,
+      draft: groupedLike(original, draft),
       how: "numbers",
       note: `Logika zmieniła liczby i sama policzyła klucz: ${made.spot.expected.calc}. Błędne odpowiedzi przesunęła o tyle samo i przestawiła kolejność.`,
     };
@@ -294,11 +322,11 @@ function closedNumbersVariant(a: TaskDraft, options: string[], correct: number, 
 
 function closedVariant(a: TaskDraft, next: Next): MadeVariant {
   // Tak samo jak na kartce: puste pola nie liczą się do liter.
-  const options = (a.options ?? []).map((o) => o.trim()).filter(Boolean);
+  const options = filledOptions(a);
   const correct = answerIndex(a.answer);
   if (options.length < 2 || correct === null || correct >= options.length) return same(a, SAME_NOTE.noKey);
   if (options.some((o) => CROSS_REFS.test(o) || LETTER_REFS.test(o))) return same(a, SAME_NOTE.crossRefs);
-  const numbers = closedNumbersVariant(a, options, correct, next);
+  const numbers = closedNumbersVariant(a, correct, next);
   if (numbers) return numbers;
   const placed = reorder(a, options, correct, next);
   if (!placed) return same(a, SAME_NOTE.noKey);

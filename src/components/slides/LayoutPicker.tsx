@@ -36,7 +36,7 @@ export function LayoutPicker({ value, onChange }: { value: SlideLayout; onChange
   return (
     <fieldset className="space-y-1.5" data-testid="layout-picker">
       <legend className="text-sm">Układ slajdu</legend>
-      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-1.5">
         {LAYOUTS.map((l) => (
           <label
             key={l.layout}

@@ -10,6 +10,7 @@ import {
   type SheetTask,
   type SheetVariant,
 } from "./sheet";
+import { plPoints } from "../pl";
 import { fitPages, probe } from "./fit";
 import {
   ADAPTED_STYLE,
@@ -73,7 +74,7 @@ function gridArea(rows: number, width: number): Content {
 }
 
 /** Pole na punkty przy zadaniu: nauczyciel wpisuje zdobyte punkty, a suma jest szybciej policzona. */
-const pointsField = (points: number) => `.......... / ${points} pkt`;
+const pointsField = (points: number) => `.......... / ${plPoints(points)} pkt`;
 
 function taskBlock(t: SheetTask, st: SheetStyle): Content {
   const small = st.fontSize - 1;
@@ -139,7 +140,7 @@ function scoreBox(m: SheetModel, st: SheetStyle): Content {
     { text: right, color: GREY, alignment: "right", margin: [0, 5, 0, 5] },
   ];
   return {
-    table: { widths: ["auto", Math.round(size * 5.5)], body: [row("Punkty", `/ ${m.totalPoints}`), row("Ocena", "")] },
+    table: { widths: ["auto", Math.round(size * 5.5)], body: [row("Punkty", `/ ${plPoints(m.totalPoints)}`), row("Ocena", "")] },
     layout: {
       hLineWidth: () => 0.7,
       vLineWidth: () => 0.7,
@@ -199,12 +200,12 @@ function keyContent(m: SheetModel): Content[] {
         { text: r.answer || "(brak klucza)", margin: [0, 2, 0, 0] },
       ],
     },
-    { text: String(r.points), alignment: "right" },
+    { text: plPoints(r.points), alignment: "right" },
   ]);
   const total: TableCell[] = [
     "",
     { text: "Razem", bold: true, alignment: "right" },
-    { text: String(m.totalPoints), bold: true, alignment: "right" },
+    { text: plPoints(m.totalPoints), bold: true, alignment: "right" },
   ];
   return [
     { text: `Klucz odpowiedzi${groupSuffix(m)}`, style: "title" },

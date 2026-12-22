@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TaskDraft } from "../types";
-import { answerIndex, checkTask, keyNumber } from "./guard";
+import { answerIndex } from "./draft";
+import { checkTask, keyNumber } from "./guard";
 
 const closed = (content: string, options: string[], answer: string): TaskDraft => ({
   type: "zamkniete",
@@ -111,5 +112,36 @@ describe("zadanie obliczeniowe", () => {
 
   it("milczy, gdy w treści nie ma czego liczyć", () => {
     expect(checkTask(computed("Oblicz wartość dla danych a = 5, b = 9.", "a + b = 14"))).toEqual([]);
+  });
+});
+
+describe("liczby jak na lekcji przedsiębiorczości", () => {
+  const calc = (content: string, answer: string) => checkTask({ type: "obliczeniowe", content, answer, points: 1, rationale: "" });
+  const closed = (content: string, options: string[], answer: string) =>
+    checkTask({ type: "zamkniete", content, options, answer, points: 1, rationale: "" });
+  const statuses = (checks: { status: string }[]) => checks.map((c) => c.status);
+
+  it("spacja w dużej liczbie nie psuje rachunku", () => {
+    expect(statuses(calc("Oblicz 5% z 12 000 zł.", "600 zł"))).toEqual(["ok"]);
+    expect(statuses(calc("Oblicz 5% z 12\u00a0000 zł.", "600"))).toEqual(["ok"]);
+    expect(statuses(calc("Oblicz: 1 000 000 : 4", "250 000"))).toEqual(["ok"]);
+    expect(statuses(calc("Oblicz: 12 000 · 3", "35 000"))).toEqual(["problem"]);
+    expect(keyNumber("razem = 1 250 000 zł")?.value).toBe(1_250_000);
+    // Rok i liczba obok siebie to nie jedna liczba.
+    expect(keyNumber("1569 100")).toBeNull();
+  });
+
+  it("odpowiedzi z tą samą jednostką są porównywane", () => {
+    expect(statuses(closed("Ile to 5% z 12 000 zł?", ["60 zł", "600 zł", "6 000 zł"], "B"))).toEqual(["ok"]);
+    expect(statuses(closed("Ile to 5% z 12 000 zł?", ["60 zł", "600 zł", "6 000 zł"], "A"))).toEqual(["problem"]);
+    // Wynik w innej jednostce: aplikacja nie twierdzi, że wszystkie odpowiedzi są złe.
+    expect(statuses(closed("Ile to jest 3 · 20 minut?", ["1 godz.", "2 godz.", "3 godz."], "A"))).toEqual(["unverified"]);
+  });
+
+  it("nie zgłasza błędu tam, gdzie rachunek to tylko część zadania albo wcale nie rachunek", () => {
+    expect(statuses(calc("Cena to 500 zł. Oblicz 10% z 200 zł i odejmij od ceny.", "480 zł"))).toEqual(["unverified"]);
+    expect(calc("Ile to 5% z 2 mln zł?", "100 000 zł")).toEqual([]);
+    expect(calc("Ustawę poparło 2/3 posłów. Ilu to posłów?", "306")).toEqual([]);
+    expect(statuses(closed("W klasie są 33 osoby. Ile to 1/3 + 1/3 klasy?", ["11", "22", "33"], "B"))).toEqual(["unverified"]);
   });
 });

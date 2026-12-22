@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { MaterialsPage } from "@/components/materials/MaterialsPage";
-import { createExam, deleteExam } from "@/lib/exams/store";
+import { copyExam, createExam, deleteExam } from "@/lib/exams/store";
 import { useProfile } from "@/lib/profile";
 
 export default function KlasowkiPage() {
@@ -15,6 +15,7 @@ export default function KlasowkiPage() {
       createLabel="+ Nowa klasówka"
       emptyText="Nie masz jeszcze żadnej klasówki. Zacznij od przycisku „Nowa klasówka”."
       onCreate={() => router.push(`/klasowki/${createExam(profile).id}`)}
+      onCopy={(m) => copyExam(m.id)}
       onDelete={(m) => deleteExam(m.id)}
     />
   );

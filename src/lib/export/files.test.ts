@@ -59,6 +59,26 @@ describe.each<SheetVariant>(["uczen", "klucz"])("eksport: %s", (variant) => {
     if (out) writeFileSync(join(out, `${variant}.pdf`), buf);
   });
 
+  it("Word zachowuje nowe linie w poleceniu, treści i kluczu, a punkty mają przecinek", async () => {
+    const text = "Źródło:\nAla ma kota.\nO kim mowa?";
+    const e = {
+      ...sampleExam(),
+      instructions: "Pisz czytelnie.\nMasz 45 minut.",
+      items: [ops.newOwnTask("a", draft(text, { points: 1.5, answer: "Definicja (1 pkt)\nPrzykład (0,5 pkt)" }))],
+    };
+    const { default: JSZip } = await import("jszip");
+    const xml = async (variant: SheetVariant) =>
+      (await JSZip.loadAsync(await Packer.toBuffer(docxDocument(buildSheet(e), variant)))).file("word/document.xml")!.async("string");
+    const sheet = await xml("uczen");
+    expect(sheet.match(/<w:br\/>/g)).toHaveLength(3);
+    expect(sheet).toContain("/ 1,5 pkt");
+    expect(sheet).toContain("Razem: 1,5 pkt");
+    const key = await xml("klucz");
+    expect(key.match(/<w:br\/>/g)).toHaveLength(1);
+    expect(key).toContain(">1,5<");
+    for (const variant of ["uczen", "klucz", "dostosowany"] as const) expect(JSON.stringify(pdfDefinition(buildSheet(e), variant))).not.toContain("1.5 pkt");
+  });
+
   it("DOCX", async () => {
     const buf = await Packer.toBuffer(docxDocument(model, variant));
     expect(buf.subarray(0, 2).toString()).toBe("PK");

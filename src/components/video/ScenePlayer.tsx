@@ -6,6 +6,7 @@ import { measureWith, paint } from "@/lib/animation/paint";
 import { renderFrame, W } from "@/lib/animation/render";
 import { totalDuration, type SceneSpec } from "@/lib/animation/scene";
 import { formatDuration } from "@/lib/videos/ops";
+import { useFilmStyle } from "./FilmStyleContext";
 
 interface Props {
   scenes: SceneSpec[];
@@ -15,7 +16,11 @@ interface Props {
   fades?: boolean;
   /** Co widać przed odtworzeniem: koniec sceny (cała treść) albo pierwszą scenę. */
   poster?: "end" | "first";
+  /** Zaczyna grać zaraz po pokazaniu, chyba że system prosi o mniej ruchu. */
+  autoPlay?: boolean;
 }
+
+const calmMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Krótkie sceny w sekundach z dziesiątymi częściami (2,4 / 7,5 s), dłuższe filmiki jako 0:42. */
 function clock(t: number, total: number) {
@@ -25,12 +30,13 @@ function clock(t: number, total: number) {
 }
 
 /** Odtwarzacz: rysuje klatki silnikiem animacji na płótnie, z przyciskiem i suwakiem czasu. */
-export function ScenePlayer({ scenes, label, fades = false, poster = "end" }: Props) {
+export function ScenePlayer({ scenes, label, fades = false, poster = "end", autoPlay = false }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const startFrom = useRef(0);
   const theme = useTheme();
+  const style = useFilmStyle();
   const [time, setTime] = useState<number | null>(null);
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState(() => autoPlay && !calmMotion());
   const total = totalDuration(scenes);
   const posterTime = poster === "end" ? total : Math.max(0, (scenes[0]?.duration ?? 0) - 0.5);
   const shown = Math.min(time ?? posterTime, total);
@@ -39,8 +45,8 @@ export function ScenePlayer({ scenes, label, fades = false, poster = "end" }: Pr
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
-    paint(ctx, renderFrame(scenes, shown, measureWith(ctx), { fades, palette: theme.colors }), canvas.width / W);
-  }, [scenes, shown, fades, theme]);
+    paint(ctx, renderFrame(scenes, shown, measureWith(ctx), { fades, palette: theme.colors, style }), canvas.width / W);
+  }, [scenes, shown, fades, theme, style]);
 
   useEffect(() => {
     if (!playing) return;
@@ -79,6 +85,7 @@ export function ScenePlayer({ scenes, label, fades = false, poster = "end" }: Pr
         role="img"
         aria-label={label}
         data-theme={theme.id}
+        data-style={style.id}
         onClick={toggle}
         className="aspect-video h-auto w-full cursor-pointer rounded-md border border-border bg-background"
       />

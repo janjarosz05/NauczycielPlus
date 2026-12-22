@@ -32,28 +32,36 @@ test("nauczyciel zmienia punkty w oś czasu, a aplikacja pilnuje kolejności dat
   await expect(preview(4)).toHaveAttribute("data-layout", "porownanie");
   await expect(preview(5)).toHaveAttribute("data-layout", "pytanie");
 
+  // Kliknięty tekst otwiera edytor od razu z kursorem w tym miejscu. Trzy wklejone linie to trzy punkty.
   const card = page.getByTestId("slide-card").first();
-  await card.getByRole("button", { name: "✎ Edytuj" }).click();
-  await card.getByLabel("Punkty na slajdzie (każdy w osobnej linii)").fill("1569 – unia lubelska\n1385 – unia w Krewie\npierwszy wspólny sejm");
-  await card.getByText("Oś czasu", { exact: true }).click();
-  // Daty z punktów same trafiły na oś. Brakuje jednej, więc slajd się nie zapisze.
-  await expect(card.getByLabel("Data, 1")).toHaveValue("1569");
-  await expect(card.getByLabel("Wydarzenie, 2")).toHaveValue("unia w Krewie");
-  await card.getByRole("button", { name: "Zapisz moją wersję" }).click();
-  await expect(card.getByRole("alert")).toHaveText("Każde wydarzenie potrzebuje daty i opisu.");
-  await card.getByLabel("Data, 3").fill("1570");
-  await expect(preview(0)).toHaveAttribute("data-layout", "os-czasu");
-  await card.getByRole("button", { name: "Zapisz moją wersję" }).click();
+  const studio = page.getByTestId("slide-studio");
+  const text = (name: string) => studio.getByTestId("studio-slide").getByRole("textbox", { name, exact: true });
+  await card.getByText("✎ Edytuj").click();
+  await studio.getByTestId("studio-fields").locator("summary").click();
+  await studio.getByLabel("Punkty na slajdzie (każdy w osobnej linii)").fill("1569 – unia lubelska\n1385 – unia w Krewie\npierwszy wspólny sejm");
+  await studio.getByText("Oś czasu", { exact: true }).click();
+  // Daty z punktów same trafiły na oś. Brakuje jednej, więc slajdu nie da się jeszcze przyjąć.
+  await expect(text("Data 1")).toHaveText("1569");
+  await expect(text("Wydarzenie 2")).toHaveText("unia w Krewie");
+  await expect(studio.getByTestId("studio-status")).toContainText("Każde wydarzenie potrzebuje daty i opisu.");
+  await expect(studio.getByRole("button", { name: /^✓ Akceptuj/ })).toBeDisabled();
+  await text("Data 3").fill("1570");
+  await expect(studio.getByTestId("studio-status")).toHaveText("Zapisane");
 
-  // Kontrola widzi, że 1385 jest po 1569.
-  await expect(card.getByTestId("truth-box")).toContainText("1 problem");
-  await card.getByRole("button", { name: "✎ Popraw" }).click();
-  await card.getByLabel("Data, 1").fill("1385");
-  await card.getByLabel("Wydarzenie, 1").fill("unia w Krewie");
-  await card.getByLabel("Data, 2").fill("1569");
-  await card.getByLabel("Wydarzenie, 2").fill("unia lubelska");
-  await card.getByRole("button", { name: "Zapisz", exact: true }).click();
-  await expect(card.getByTestId("truth-box")).not.toContainText("problem");
+  // Kontrola widzi, że 1385 jest po 1569. Wystarczy przestawić wydarzenie o jedno miejsce.
+  await expect(studio.getByTestId("truth-box")).toContainText("1 problem");
+  await text("Data 2").click();
+  await studio.getByRole("button", { name: "Przesuń wcześniej" }).click();
+  await expect(text("Data 1")).toHaveText("1385");
+  await expect(text("Data 1")).toBeFocused();
+  await expect(studio.getByTestId("truth-box")).not.toContainText("problem");
+  await expect(studio.getByTestId("truth-box")).toContainText("zgadza się: 1");
+  await studio.getByRole("button", { name: "✓ Akceptuj moją wersję" }).click();
+  // Edytor sam przechodzi do następnego slajdu, który czeka na decyzję.
+  await expect(studio.getByRole("heading", { name: /Slajd 3/ })).toBeVisible();
+  await studio.getByRole("button", { name: "← Wróć do prezentacji" }).click();
+  await expect(studio).toHaveCount(0);
+  await expect(card).toContainText("W prezentacji (poprawiony przez Ciebie)");
   await expect(card.getByTestId("truth-box")).toContainText("zgadza się: 1");
 
   // Po odświeżeniu układ i treść zostają, a wersja AI jest dalej pod ręką.

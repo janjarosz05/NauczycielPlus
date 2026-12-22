@@ -5,13 +5,10 @@
 import { answerNote, readSlide } from "../presentations/layouts";
 import { deck } from "../presentations/ops";
 import { resolveTheme, type Theme } from "../themes";
-import type { Presentation, SlideLayout } from "../types";
+import type { Presentation, SlideDraft } from "../types";
 import { fileBaseName } from "./sheet";
 
-export interface DeckSlide {
-  title: string;
-  bullets: string[];
-  layout?: SlideLayout;
+export interface DeckSlide extends Pick<SlideDraft, "title" | "bullets" | "layout" | "looks" | "extras"> {
   /** Notatki prelegenta. Przy pytaniu do klasy jest tu też klucz, bo na slajdzie by go zdradził. */
   notes: string;
 }
@@ -34,6 +31,8 @@ export function buildDeck(p: Presentation, theme: Theme = resolveTheme(p.theme))
       title: slide.draft.title.trim(),
       bullets: slide.draft.bullets.map((b) => b.trim()).filter(Boolean),
       layout: slide.draft.layout,
+      looks: slide.draft.looks,
+      extras: slide.draft.extras,
       notes: [slide.draft.notes.trim(), answerNote(readSlide(slide.draft))].filter(Boolean).join("\n\n"),
     })),
   };

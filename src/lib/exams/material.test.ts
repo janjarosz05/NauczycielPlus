@@ -106,7 +106,7 @@ describe("skąd jest zadanie", () => {
     const g = groundTask(draft("Kto odkrył Amerykę?", { answer: "Krzysztof Kolumb" }), idx);
     expect(g.passage).toBeNull();
     expect(g.checks.map((c) => c.message)).toEqual([
-      "Nie widać, z którego fragmentu tekstu lekcji jest to zadanie. Sprawdź, czy go nie wykracza.",
+      "Nie widać, z którego fragmentu tekstu lekcji jest to zadanie. Sprawdź, czy nie wykracza poza lekcję.",
       "W tekście lekcji nie ma: Amerykę, Krzysztof Kolumb. Sprawdź, czy to się zgadza.",
     ]);
   });

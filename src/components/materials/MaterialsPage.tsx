@@ -12,6 +12,7 @@ export function MaterialsPage({
   createLabel,
   emptyText,
   onCreate,
+  onCopy,
   onDelete,
 }: {
   kind: MaterialKind;
@@ -19,6 +20,7 @@ export function MaterialsPage({
   createLabel: string;
   emptyText: string;
   onCreate: () => void;
+  onCopy: (m: Material) => void;
   onDelete: (m: Material) => void;
 }) {
   const hydrated = useHydrated();
@@ -46,7 +48,7 @@ export function MaterialsPage({
           <div className="rounded-2xl border border-dashed border-line-strong bg-card p-8 text-center text-muted">{emptyText}</div>
         )}
 
-        {items.length > 0 && <MaterialGrid items={items} onDelete={onDelete} showKind={false} />}
+        {items.length > 0 && <MaterialGrid items={items} actions={{ onCopy, onDelete }} showKind={false} />}
       </div>
     </div>
   );

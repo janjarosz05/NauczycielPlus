@@ -5,6 +5,7 @@ import { TruthBox } from "@/components/TruthBox";
 import { checkTask } from "@/lib/exams/guard";
 import { groundTask, type MaterialIndex } from "@/lib/exams/material";
 import { isOwn, isVariantStale, type Item } from "@/lib/exams/ops";
+import { plPoints } from "@/lib/pl";
 import { TASK_TYPE_LABELS, type TaskDraft, type TaskVariant } from "@/lib/types";
 import { SourceLine } from "./SourceLine";
 import { TaskForm } from "./TaskForm";
@@ -116,7 +117,7 @@ export function ExamItemCard({ item, no, isFirst, isLast, onMove, onSaveEdit, on
         <span>
           <strong className="text-sm">Zadanie {no}.</strong>{" "}
           <span className="text-muted">
-            {TASK_TYPE_LABELS[draft.type]} · {draft.points} pkt
+            {TASK_TYPE_LABELS[draft.type]} · {plPoints(draft.points)} pkt
           </span>
         </span>
         <span className="badge-kept">{origin}</span>

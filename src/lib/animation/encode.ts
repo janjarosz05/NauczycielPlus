@@ -8,6 +8,7 @@
 import { paint, measureWith } from "./paint";
 import { H, renderFrame, W, type Palette } from "./render";
 import { totalDuration, type SceneSpec } from "./scene";
+import type { FilmStyle } from "./styles";
 
 export const FPS = 30;
 
@@ -25,7 +26,7 @@ const nextTask = () => new Promise<void>((r) => setTimeout(r, 0));
 
 export async function encodeVideo(
   scenes: SceneSpec[],
-  opts: { onProgress?: (fraction: number) => void; signal?: AbortSignal; palette?: Palette } = {},
+  opts: { onProgress?: (fraction: number) => void; signal?: AbortSignal; palette?: Palette; style?: FilmStyle } = {},
 ): Promise<EncodedVideo> {
   if (!scenes.length) throw new VideoExportError("Filmik nie ma jeszcze żadnej zaakceptowanej sceny.");
   if (typeof VideoEncoder === "undefined") {
@@ -62,7 +63,7 @@ export async function encodeVideo(
     for (let i = 0; i < frames; i++) {
       if (opts.signal?.aborted) throw new DOMException("Przerwano", "AbortError");
       const t = i / FPS;
-      paint(ctx, renderFrame(scenes, t, measure, { palette: opts.palette }));
+      paint(ctx, renderFrame(scenes, t, measure, { palette: opts.palette, style: opts.style }));
       await source.add(t, 1 / FPS);
       const pct = Math.floor((i / frames) * 100);
       if (pct !== reported) {

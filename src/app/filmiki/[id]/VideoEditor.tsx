@@ -9,6 +9,8 @@ import { SceneCard } from "@/components/video/SceneCard";
 import { ThemeProvider, useTheme } from "@/components/looks/ThemeContext";
 import { Fold } from "@/components/Fold";
 import { ThemePicker } from "@/components/looks/ThemePicker";
+import { FilmStyleProvider, useFilmStyle } from "@/components/video/FilmStyleContext";
+import { FilmStylePicker } from "@/components/video/FilmStylePicker";
 import { ScenePlayer } from "@/components/video/ScenePlayer";
 import { StoryboardEditor } from "@/components/video/StoryboardEditor";
 import { getProvider } from "@/lib/ai";
@@ -20,6 +22,7 @@ import { saveBlob } from "@/lib/export/save";
 import { fileBaseName } from "@/lib/export/sheet";
 import { plural } from "@/lib/pl";
 import { profileOwnThemes, useProfile } from "@/lib/profile";
+import { filmStyle } from "@/lib/animation/styles";
 import { resolveTheme, themeOf, type Theme } from "@/lib/themes";
 import { useHydrated } from "@/lib/store";
 import type { StoryboardItem, TeacherProfile, Video } from "@/lib/types";
@@ -104,18 +107,20 @@ function Editor({ v, profile }: { v: Video; profile: TeacherProfile }) {
 
   return (
     <ThemeProvider theme={theme}>
-      <div className="mx-auto max-w-5xl space-y-6">
-        <Link href="/filmiki" className="text-sm text-muted hover:text-foreground">
-          ← Wszystkie filmiki
-        </Link>
-        <Settings v={v} up={up} themeId={theme.id} own={own} />
-        <Stepper stage={v.stage} />
-        {v.stage === "storyboard" ? (
-          <StoryboardStage v={v} profile={profile} up={up} onApprove={approve} />
-        ) : (
-          <ScenesStage v={v} up={up} generating={generating} fixing={fixing} failed={failed} requestScenes={requestScenes} />
-        )}
-      </div>
+      <FilmStyleProvider style={filmStyle(v.style)}>
+        <div className="mx-auto max-w-5xl space-y-6">
+          <Link href="/filmiki" className="text-sm text-muted hover:text-foreground">
+            ← Wszystkie filmiki
+          </Link>
+          <Settings v={v} up={up} themeId={theme.id} own={own} />
+          <Stepper stage={v.stage} />
+          {v.stage === "storyboard" ? (
+            <StoryboardStage v={v} profile={profile} up={up} onApprove={approve} />
+          ) : (
+            <ScenesStage v={v} up={up} generating={generating} fixing={fixing} failed={failed} requestScenes={requestScenes} />
+          )}
+        </div>
+      </FilmStyleProvider>
     </ThemeProvider>
   );
 }
@@ -162,13 +167,14 @@ function Settings({ v, up, themeId, own }: { v: Video; up: Up; themeId: string; 
           />
         </label>
       </Fold>
-      <Fold title="Wygląd filmiku" hint={themeOf(themeId, own).name} testId="settings-look">
+      <Fold title="Wygląd filmiku" hint={`${filmStyle(v.style).name} · ${themeOf(themeId, own).name}`} testId="settings-look">
+        <FilmStylePicker onChange={(id) => up((x) => ({ ...x, style: id }))} />
         <ThemePicker
-          label="Wygląd filmiku"
+          label="Kolory"
           value={themeId}
           own={own}
           onChange={(id) => up((x) => ({ ...x, theme: id }))}
-          note="Motyw zmienia kolory scen. Treść, układ i czas scen zostają te same. Motyw na start i własne motywy ustawiasz w profilu."
+          note="Motyw zmienia kolory scen. Motyw na start i własne motywy ustawiasz w profilu."
         />
       </Fold>
     </section>
@@ -413,6 +419,7 @@ type ExportState =
 
 function ExportPanel({ v }: { v: Video }) {
   const theme = useTheme();
+  const style = useFilmStyle();
   const [state, setState] = useState<ExportState>({ status: "idle" });
   const abort = useRef<AbortController | null>(null);
   const parts = useMemo(() => ops.film(v), [v]);
@@ -430,6 +437,7 @@ function ExportPanel({ v }: { v: Video }) {
       const { encodeVideo } = await import("@/lib/animation/encode");
       const video = await encodeVideo(specs, {
         palette: theme.colors,
+        style,
         signal: controller.signal,
         onProgress: (progress) => setState({ status: "running", progress }),
       });
@@ -455,7 +463,7 @@ function ExportPanel({ v }: { v: Video }) {
       <h3 className="font-medium">Zapis filmiku</h3>
       <p className="text-sm text-muted">
         Do filmiku {plural(s.kept, "trafia", "trafiają", "trafia")} {s.kept} {plural(s.kept, "scena", "sceny", "scen")} z Twoją decyzją, w kolejności scenariusza.
-        Długość: {ops.formatDuration(s.duration)}. Obraz 1280×720, 30 klatek na sekundę, motyw „{theme.name}”, na razie bez dźwięku.
+        Długość: {ops.formatDuration(s.duration)}. Obraz 1280×720, 30 klatek na sekundę, styl „{style.name}”, motyw „{theme.name}”, na razie bez dźwięku.
         {left > 0 && ` ${left} ${plural(left, "scena bez decyzji nie trafi", "sceny bez decyzji nie trafią", "scen bez decyzji nie trafi")} do filmiku.`}
       </p>
       {staleInFilm > 0 && (

@@ -34,7 +34,7 @@ describe("kontrola sceny", () => {
   });
 
   it("tego, czego logika nie umie sprawdzić, nie odsyła do AI", () => {
-    // Punkty to zwykły tekst: strażnik mówi „sprawdź sam”, ale to nie jest uwaga do poprawki.
+    // Punkty to zwykły tekst: strażnik mówi „sprawdź samodzielnie”, ale to nie jest uwaga do poprawki.
     expect(inspectScene("rodzaj: punkty\nczas: 10\ntytuł: Pojęcia\n- Stolicą Polski jest Kraków", { kind: "punkty" })).toEqual([]);
   });
 });

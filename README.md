@@ -26,6 +26,9 @@ npm test        # testy logiki, silnika animacji i eksportu
    Klasówka z tekstu lekcji: `src/lib/exams/material.ts` dzieli wklejony tekst na fragmenty,
    przy każdym zadaniu wskazuje fragment („skąd”), sprawdza cytat, na który powołuje się AI,
    wyłapuje daty i nazwy spoza tekstu i liczy, które fragmenty mają już zadania.
+   Zadania klasówki: `src/lib/exams/draft.ts` pilnuje, żeby klucz wskazywał tę samą odpowiedź w formularzu
+   i na kartce (puste pola, zmiana kolejności), `guard.ts` sprawdza rachunki i powtórzenia,
+   a `variant.ts` układa grupę B.
 3. `src/lib/exams/ops.ts`, `src/lib/presentations/ops.ts`, `src/lib/videos/ops.ts`: czyste funkcje
    decyzji nauczyciela (akceptuj, popraw, odrzuć, przywróć, zmień kolejność, zatwierdź konspekt
    albo scenariusz). Wywołuje je tylko interfejs, nigdy AI.
@@ -40,6 +43,9 @@ npm test        # testy logiki, silnika animacji i eksportu
    tekstu: `layouts.ts` je czyta i zapisuje, `shapes.ts` liczy z nich kształty w calach. Z tych samych
    kształtów powstaje podgląd i plik PPTX (zwykłe kształty PowerPointa, które można poprawiać),
    a `check.ts` sprawdza to, co da się policzyć: kolejność dat, klucz pytania, czy tekst się mieści.
+   Edytor slajdu na cały ekran (`components/slides/studio/`): kliknięcie w element zaznacza go i pokazuje
+   jego opcje. Wygląd elementu (`looks`) i własne ramki, teksty i strzałki (`extras`) zmienia `parts.ts`,
+   a `drawSlide` w `shapes.ts` liczy z nich ten sam slajd dla podglądu, edytora i pliku PPTX.
 6. `src/lib/animation/`: filmiki animowane kodem, warstwa po warstwie:
    - `expr.ts`: bezpieczny kalkulator wzorów (`2x + 1`, `x² − 4`, `sin(x)`), bez `eval`.
    - `scene.ts`: 7 rodzajów scen (plansza, punkty, kroki, wykres, schemat, oś czasu, pytanie).
@@ -47,6 +53,9 @@ npm test        # testy logiki, silnika animacji i eksportu
      Parser sprawdza każdą linię i zwraca błędy po polsku z numerem linii.
    - `render.ts`: silnik. Czysta funkcja (scena, chwila t) → lista kształtów. Bez przeglądarki,
      więc da się go testować.
+   - `styles.ts`: 5 stylów filmiku (spokojny, zeszyt, kronika, kino, dynamiczny): sposób wejścia, tło,
+     ramki, nagłówki i przejście między scenami. Styl nie zmienia treści, położenia ani czasu czytania,
+     czego pilnują testy w `invariants.test.ts`.
    - `paint.ts`: rysuje kształty na płótnie (canvas). To samo daje podgląd i plik wideo.
    - `encode.ts`: zapis do MP4 (H.264) albo WebM klatka po klatce, w przeglądarce
      (WebCodecs + mediabunny), bez serwera.
