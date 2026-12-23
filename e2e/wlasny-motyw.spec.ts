@@ -21,7 +21,7 @@ async function setColor(editor: Locator, label: string, hex: string) {
 /** Układa w profilu motyw „Barwy szkoły” (granat i złoto, krój klasyczny) i zwraca jego id. */
 async function makeSchoolTheme(page: Page) {
   await page.goto("/profil");
-  await openFold(page, "looks");
+  await openFold(page, "own-themes-fold");
   await page.getByRole("button", { name: "+ Ułóż własny motyw" }).click();
   const editor = page.getByTestId("own-theme-editor");
   await editor.getByLabel("Nazwa motywu").fill("Barwy szkoły");
@@ -82,13 +82,14 @@ test("własny motyw: kolory szkoły, poprawka czytelności jednym kliknięciem i
   await page.getByLabel("Ile slajdów z treścią?").fill("2");
   await page.getByRole("button", { name: "Poproś AI o konspekt" }).click();
   await page.getByRole("button", { name: "Zatwierdzam konspekt" }).click();
-  const cover = page.getByTestId("slide-preview").first();
+  await page.getByTestId("slide-card").getByRole("button", { name: /Akceptuj/ }).click();
+  await page.getByRole("navigation", { name: "Etapy" }).getByRole("button", { name: "Pobranie" }).click();
+  const cover = page.getByTestId("deck-table").getByTestId("slide-preview").first();
   await expect(cover).toHaveAttribute("data-theme", ownId);
-  await expect(theme(page, ownId).locator("input")).toBeChecked();
+  await expect(theme(await openFold(page, "settings-look"), ownId).locator("input")).toBeChecked();
   expect(await background(cover.locator("div").first())).toBe("rgb(20, 33, 61)");
 
   // …i w pliku: kolory, krój i pasek z lewej w kolorze przewodnim.
-  await page.getByTestId("slide-card").first().getByRole("button", { name: /Akceptuj/ }).click();
   await expect(page.getByText("w motywie „Barwy szkoły”")).toBeVisible();
   const downloading = page.waitForEvent("download");
   await page.getByRole("button", { name: "Pobierz PowerPoint (PPTX)" }).click();
@@ -128,33 +129,44 @@ test("własny motyw: zmiana obejmuje filmik, który go ma, a po usunięciu filmi
   await page.getByLabel("Temat filmiku").fill("historia szkoły");
   await page.getByRole("button", { name: "Poproś AI o scenariusz" }).click();
   await page.getByRole("button", { name: "Zatwierdzam scenariusz" }).click();
-  const canvas = page.getByTestId("scene-card").nth(1).locator("canvas");
+  const scenes = page.getByRole("list", { name: "Sceny" }).getByRole("button");
+  const steps = page.getByRole("navigation", { name: "Etapy" });
+  const canvas = page.getByTestId("scene-player").locator("canvas");
+  /** Druga scena ma zwykłe tło, więc na niej widać kolory motywu. */
+  const openScene = () => scenes.nth(1).click();
+  await openScene();
   await expect(canvas).toHaveAttribute("data-theme", "szalwia");
+  await steps.getByRole("button", { name: "Pobranie" }).click();
   await theme(await openFold(page, "settings-look"), ownId).click();
+  await steps.getByRole("button", { name: "Sceny" }).click();
+  await openScene();
   await expect(canvas).toHaveAttribute("data-theme", ownId);
   await expect.poll(() => corner(canvas)).toEqual([255, 255, 255]);
 
   // Zmiana motywu w profilu: kremowe tło. Profil mówi, że zmiana obejmie ten filmik.
   await page.goto("/profil");
-  await openFold(page, "looks");
+  await openFold(page, "own-themes-fold");
   await page.getByRole("button", { name: "Zmień motyw Barwy szkoły" }).click();
   const again = page.getByTestId("own-theme-editor");
   await expect(again).toContainText("Zmiana obejmie też 1 materiał w tym motywie.");
   await setColor(again, "Tło", "#FFF4D6");
   await again.getByRole("button", { name: "Zapisz motyw" }).click();
   await page.goto(videoUrl);
+  await openScene();
   await expect.poll(() => corner(canvas)).toEqual([255, 244, 214]);
 
   // Usunięcie: profil uprzedza, a filmik dostaje motyw na start z profilu (tu domyślną „Szałwię”).
   await page.goto("/profil");
-  await openFold(page, "looks");
+  await openFold(page, "own-themes-fold");
   await page.getByRole("button", { name: "Usuń motyw Barwy szkoły" }).click();
   await expect(page.getByTestId("own-themes").getByRole("alert")).toContainText("1 materiał w tym motywie dostanie motyw na start z profilu.");
   await page.getByRole("button", { name: "Tak, usuń" }).click();
   await expect(page.locator("[data-own-theme]")).toHaveCount(0);
   await page.goto(videoUrl);
+  await openScene();
   await expect(canvas).toHaveAttribute("data-theme", "szalwia");
   await expect.poll(() => corner(canvas)).toEqual([247, 245, 239]);
-  await expect(theme(page, "szalwia").locator("input")).toBeChecked();
+  await steps.getByRole("button", { name: "Pobranie" }).click();
+  await expect(theme(await openFold(page, "settings-look"), "szalwia").locator("input")).toBeChecked();
   expect(errors).toEqual([]);
 });

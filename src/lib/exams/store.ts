@@ -1,6 +1,6 @@
 "use client";
 
-import { createCollection, newId } from "../collection";
+import { createCollection, newId, type MaterialStart } from "../collection";
 import type { Exam, TeacherProfile } from "../types";
 
 export { newId };
@@ -24,14 +24,15 @@ export const updateExam = exams.update;
 export const deleteExam = exams.remove;
 export const copyExam = exams.copy;
 
-export function createExam(profile: TeacherProfile): Exam {
+/** `start`: to, co nauczyciel wpisał już na stronie startowej. Puste pola biorą wartości z profilu. */
+export function createExam(profile: TeacherProfile, start: MaterialStart = {}): Exam {
   const now = Date.now();
   return exams.add({
     id: newId(),
     title: "Nowa klasówka",
     subject: profile.subject,
-    level: profile.level,
-    topic: "",
+    level: start.level?.trim() || profile.level,
+    topic: start.topic?.trim() ?? "",
     instructions: "",
     durationMin: null,
     createdAt: now,

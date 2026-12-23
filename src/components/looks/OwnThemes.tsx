@@ -68,27 +68,21 @@ export function OwnThemes({ themes, startFrom, defaultId, usage, onStore }: Prop
 
   return (
     <div className="space-y-3" data-testid="own-themes">
-      <div>
-        <h3 className="text-sm font-medium">Własne motywy</h3>
-        <p className="text-sm text-muted">
-          Ułóż motyw z kolorów swojej szkoły albo przedmiotu. Pojawi się obok gotowych motywów w profilu, przy
-          prezentacjach i przy filmikach.
-        </p>
-      </div>
+      <p className="looks-note">Twój motyw stanie obok gotowych, także przy prezentacjach i filmikach.</p>
 
       {themes.length > 0 && (
         <ul className="space-y-2">
           {themes.map((o) => {
             const used = usage(o.id);
             return (
-              <li key={o.id} className="space-y-2 rounded-md border border-border bg-background p-2" data-own-theme={o.id}>
+              <li key={o.id} className="space-y-2 rounded-xl bg-background p-3" data-own-theme={o.id}>
                 <div className="flex flex-wrap items-center gap-3">
-                  <span className="block w-28 shrink-0 rounded border border-border">
+                  <span className="block w-28 shrink-0">
                     <Swatch theme={ownToTheme(o)} />
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{o.name}</span>
-                    <span className="block text-xs text-muted">
+                  <span className="min-w-40 flex-1">
+                    <span className="block truncate font-semibold">{o.name}</span>
+                    <span className="block text-sm text-muted">
                       {used > 0 ? `Materiały w tym motywie: ${used}` : "Jeszcze żaden materiał nie ma tego motywu"}
                       {o.id === defaultId && ". To Twój motyw na start"}
                     </span>
@@ -110,14 +104,14 @@ export function OwnThemes({ themes, startFrom, defaultId, usage, onStore }: Prop
                   </button>
                 </div>
                 {confirm === o.id && (
-                  <div className="flex flex-wrap items-center gap-2 rounded-md border border-red-300 p-2 text-sm" role="alert">
-                    <span className="flex-1">
+                  <div className="flex flex-wrap items-center gap-2 border-t-2 border-danger pt-3" role="alert">
+                    <span className="min-w-56 flex-1">
                       Usunąć motyw „{o.name}”?
                       {used > 0 &&
                         ` ${used} ${plural(used, "materiał w tym motywie dostanie", "materiały w tym motywie dostaną", "materiałów w tym motywie dostanie")} motyw na start z profilu.`}
                       {o.id === defaultId && ` Motywem na start znów będzie „${DEFAULT_THEME.name}”.`}
                     </span>
-                    <button type="button" className="btn text-red-600" onClick={() => remove(o)}>
+                    <button type="button" className="btn btn-danger" onClick={() => remove(o)}>
                       Tak, usuń
                     </button>
                     <button type="button" className="btn" onClick={() => setConfirm(null)}>
@@ -146,11 +140,11 @@ export function OwnThemes({ themes, startFrom, defaultId, usage, onStore }: Prop
           <button type="button" className="btn" disabled={full} onClick={startNew}>
             + Ułóż własny motyw
           </button>
-          {full && <span className="text-sm text-muted">Masz już {MAX_OWN_THEMES} własnych motywów. Usuń któryś, żeby dodać nowy.</span>}
+          {full && <span className="looks-note">Masz już {MAX_OWN_THEMES} własnych motywów. Usuń któryś, żeby dodać nowy.</span>}
         </div>
       )}
       {message && (
-        <p className="text-sm text-ok" role="status">
+        <p className="font-semibold text-ok" role="status">
           {message}
         </p>
       )}

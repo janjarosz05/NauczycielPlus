@@ -42,9 +42,9 @@ export function FilmStylePicker({ onChange }: { onChange: (id: string) => void }
     <fieldset className="space-y-2" data-testid="film-style-picker">
       <legend className="text-sm font-medium">Styl</legend>
       <p className="text-sm text-muted">Styl zmienia tło, ramki, ruch tekstu i przejścia między scenami. Treść i czas zostają te same.</p>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2 min-[26rem]:grid-cols-3">
         {FILM_STYLES.map((s) => (
-          <label key={s.id} className="block cursor-pointer text-center text-xs" title={s.hint} data-film-style={s.id}>
+          <label key={s.id} className="block cursor-pointer text-center text-sm" title={s.hint} data-film-style={s.id}>
             <input
               type="radio"
               className="peer sr-only"

@@ -1,0 +1,359 @@
+/*
+ * Warsztat (components/bench): wspólny układ klasówki, prezentacji i filmiku.
+ * Po lewej panel z trzema krokami, po prawej na blacie to, co powstaje.
+ */
+
+.bench {
+  @apply flex min-h-0 min-w-0 flex-1 flex-col;
+}
+
+.bench-top {
+  @apply flex items-center gap-3 px-3 py-2.5 sm:px-5;
+  color: var(--desk-ink);
+}
+.bench-back {
+  @apply grid flex-none place-items-center rounded-xl;
+  width: 2.75rem;
+  height: 2.75rem;
+  background: var(--desk-deep);
+}
+.bench-back:hover {
+  background: var(--desk-raised);
+}
+.bench-title {
+  @apply w-full min-w-0 rounded-lg border-2 border-transparent bg-transparent px-1.5 text-[1.15rem] leading-tight font-extrabold text-ellipsis outline-none sm:text-[1.55rem];
+  font-variation-settings: "CASL" 1;
+  letter-spacing: -0.015em;
+  min-height: 2.25rem;
+}
+.bench-title::placeholder {
+  color: var(--desk-soft);
+  opacity: 1;
+}
+.bench-title:hover {
+  border-color: var(--desk-line);
+}
+.bench-title:focus {
+  border-color: var(--desk-ink);
+  background: var(--desk-deep);
+}
+.bench-meta {
+  @apply truncate px-2 text-[0.95rem];
+  color: var(--desk-soft);
+}
+
+.bench-body {
+  @apply flex min-h-0 flex-1 flex-col;
+}
+
+/* Panel: jedyne miejsce, w którym się wpisuje i decyduje. */
+.bench-panel {
+  @apply flex min-w-0 flex-1 flex-col;
+  border-radius: 1.5rem 1.5rem 0 0;
+  box-shadow: none;
+}
+.bench-scroll {
+  @apply min-w-0 flex-1 px-4 pt-5 pb-28 outline-none sm:px-6;
+}
+
+.steps {
+  @apply grid flex-none border-b-2 px-2 sm:px-4;
+  border-color: var(--line);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.step {
+  @apply relative flex min-w-0 flex-col items-start px-2 pt-3 pb-2.5 text-left font-semibold;
+  color: var(--ink-soft);
+}
+.step-no {
+  @apply flex items-center gap-1.5 text-[0.8rem] leading-5 font-medium;
+}
+.step-label {
+  @apply max-w-full truncate text-[1.05rem] leading-6;
+}
+.step:hover .step-label {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.step[aria-current="step"] {
+  color: var(--ink);
+}
+.step[aria-current="step"] .step-label {
+  font-weight: 800;
+  text-decoration: none;
+}
+.step[aria-current="step"]::after {
+  content: "";
+  position: absolute;
+  right: 0.5rem;
+  bottom: -2px;
+  left: 0.5rem;
+  height: 5px;
+  border-radius: 5px;
+  background: var(--act);
+}
+.step-done {
+  color: var(--panel-ok);
+  font-weight: 800;
+}
+
+/* Blat z materiałem. */
+.bench-stage {
+  @apply relative min-w-0 px-4 pt-3 pb-28 outline-none sm:px-6;
+}
+.bench-tools {
+  @apply flex flex-wrap items-center gap-2;
+}
+
+/* Warsztat zajmuje całą wysokość okna, żeby panel sięgał dołu także przy krótkiej treści. */
+body:has(.bench) main {
+  display: flex;
+}
+
+/* Telefon i tablet: widać albo panel, albo blat. Przełącza je stały przycisk na dole. */
+@media (max-width: 1023px) {
+  .bench[data-show="panel"] .bench-stage,
+  .bench[data-show="panel"] .bench-top .bench-tools,
+  .bench[data-show="stage"] .bench-panel {
+    display: none;
+  }
+  .bench[data-show="stage"] .bench-stage {
+    flex: 1;
+  }
+  .bench-top {
+    flex-wrap: wrap;
+  }
+  .bench-top .bench-tools {
+    order: 9;
+    width: 100%;
+  }
+  .bench-flip {
+    @apply fixed inset-x-0 bottom-0 z-20 flex gap-2 p-3;
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+    background: var(--desk-deep);
+    color: var(--desk-ink);
+  }
+  .bench-flip > button {
+    @apply flex-1;
+    background: var(--desk-raised);
+  }
+}
+
+@media (min-width: 1024px) {
+  body:has(.bench) {
+    height: 100dvh;
+    overflow: hidden;
+  }
+  body:has(.bench) main {
+    min-height: 0;
+  }
+  .bench-body {
+    display: grid;
+    grid-template-columns: clamp(23.5rem, 34vw, 31rem) minmax(0, 1fr);
+  }
+  .bench-panel {
+    min-height: 0;
+    border-radius: 0 1.75rem 0 0;
+  }
+  .bench-scroll,
+  .bench-stage {
+    min-height: 0;
+    overflow-y: auto;
+    padding-bottom: 2.5rem;
+  }
+  .bench-flip {
+    display: none;
+  }
+}
+
+/* Niskie okno (telefon z klawiaturą, duże powiększenie strony): nagłówek i kroki oddają miejsce treści. */
+@media (max-height: 560px) {
+  .bench-top {
+    @apply py-1;
+  }
+  .bench-meta {
+    display: none;
+  }
+  .step {
+    @apply flex-row items-center gap-1.5 py-2.5;
+  }
+  .step-no {
+    font-size: 0;
+    gap: 0.25rem;
+  }
+  .step-no > * {
+    font-size: 0.8rem;
+  }
+  .bench:has(.bench-panel :is(textarea, input:not([type="checkbox"], [type="radio"], [type="range"])):focus) .bench-flip {
+    display: none;
+  }
+}
+
+/* Przełącznik widoku na blacie: arkusz, klucz, wersja dostosowana. */
+.seg {
+  @apply flex rounded-2xl p-1;
+  background: var(--desk-deep);
+}
+.seg > button {
+  @apply rounded-xl px-3.5 text-[0.95rem] font-semibold whitespace-nowrap;
+  min-height: 2.25rem;
+  color: var(--desk-soft);
+}
+.seg > button:hover {
+  color: var(--desk-ink);
+}
+.seg > button[aria-pressed="true"] {
+  background: var(--desk-ink);
+  color: var(--desk);
+}
+
+/* ---------- „Twój ruch”: jedna propozycja AI i trzy równe decyzje ---------- */
+
+.move {
+  @apply overflow-hidden rounded-[1.15rem];
+  border: 2.5px solid var(--ink);
+  background: var(--panel);
+}
+.move-head {
+  @apply flex flex-wrap items-center justify-between gap-x-3 px-4 py-2 text-[0.95rem];
+  background: var(--lamp);
+  color: var(--on-lamp);
+}
+.move-head strong {
+  font-weight: 800;
+}
+.move-body {
+  @apply space-y-3 p-4;
+}
+.move-question {
+  @apply text-[1.15rem] leading-snug font-medium whitespace-pre-wrap;
+}
+/* Trzy przyciski tej samej wielkości: wygląd nie popycha do akceptowania. */
+.trio {
+  @apply grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 2px solid var(--ink);
+}
+.trio > button {
+  @apply px-1 py-2 text-[1.02rem] leading-tight font-bold;
+  min-height: 3.35rem;
+  background: var(--panel);
+}
+.trio > button:disabled {
+  color: var(--ink-soft);
+  cursor: not-allowed;
+}
+.trio > button + button {
+  border-left: 2px solid var(--ink);
+}
+.trio > button:hover {
+  background: var(--panel-sunk);
+}
+.trio > button:focus-visible {
+  outline-offset: -4px;
+}
+.trio > .btn-accept:hover {
+  background: var(--panel-ok-soft);
+  color: var(--panel-ok);
+}
+.trio > .btn-edit:hover {
+  background: var(--act-soft);
+  color: var(--act);
+}
+.trio > .btn-reject:hover {
+  background: color-mix(in oklab, var(--panel-danger) 12%, var(--panel));
+  color: var(--panel-danger);
+}
+
+/* Wiersz listy w panelu: następna propozycja w kolejce albo zadanie, które już jest w materiale. */
+.row {
+  @apply flex w-full items-center gap-3 rounded-xl border-2 px-3.5 text-left;
+  min-height: 3rem;
+  border-color: var(--line);
+  background: var(--panel);
+}
+button.row:hover,
+.row:has(> button:hover) {
+  border-color: var(--line-firm);
+}
+.row[aria-current="true"],
+.row[aria-expanded="true"] {
+  border-color: var(--act);
+  background: var(--act-soft);
+}
+.row-text {
+  @apply min-w-0 flex-1 truncate;
+}
+
+/* Puste miejsce, w którym coś się pojawi. */
+.empty {
+  @apply rounded-xl border-2 border-dashed p-4;
+  border-color: var(--border);
+  color: var(--muted);
+}
+
+/* Duży slajd albo scena na środku blatu, pod spodem taśma ze wszystkimi. */
+.stage-wide {
+  @apply flex flex-col gap-4;
+}
+.stage-big {
+  @apply mx-auto w-full;
+  max-width: 62rem;
+}
+.strip {
+  @apply flex gap-3 overflow-x-auto px-1 pt-2 pb-3;
+  scroll-padding-inline: 1rem;
+}
+.strip > li {
+  @apply relative w-36 flex-none;
+}
+.strip-item {
+  @apply block w-full rounded-lg text-left;
+  color: var(--desk-soft);
+}
+.strip-thumb {
+  @apply relative block aspect-video overflow-hidden rounded-lg;
+  background: var(--desk-deep);
+  box-shadow: 0 0 0 2px var(--desk-line);
+}
+.strip-item:hover .strip-thumb {
+  box-shadow: 0 0 0 2px var(--desk-firm);
+}
+.strip-item[aria-current="true"] {
+  color: var(--desk-ink);
+}
+.strip-item[aria-current="true"] .strip-thumb {
+  box-shadow: 0 0 0 4px var(--desk-ink);
+}
+.strip-label {
+  @apply mt-1.5 flex items-center gap-1.5 text-sm font-semibold;
+}
+.strip-mark {
+  @apply inline-grid h-5 min-w-5 flex-none place-items-center rounded-md px-1 text-xs font-extrabold;
+  background: var(--desk-deep);
+  color: var(--desk-soft);
+}
+.strip-mark[data-state="waiting"] {
+  background: var(--lamp);
+  color: var(--on-lamp);
+}
+.strip-mark[data-state="kept"] {
+  color: var(--desk-ok);
+}
+@media (min-width: 1024px) {
+  .stage-wide {
+    min-height: 100%;
+    justify-content: center;
+  }
+  /* Slajd, pasek nad nim i taśma mieszczą się na ekranie bez przewijania. */
+  .stage-big {
+    max-width: min(62rem, calc((100dvh - 19rem) * 16 / 9));
+  }
+}
+
+/* Biała kartka na blacie: konspekt, scenariusz. Arkusz klasówki ma własne style (sheet.css). */
+.paper {
+  @apply mx-auto w-full rounded-[3px] px-5 py-6 sm:px-10 sm:py-9;
+  max-width: 46rem;
+  box-shadow: var(--shadow-lift);
+}

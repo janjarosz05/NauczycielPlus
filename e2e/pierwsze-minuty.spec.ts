@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { openFold } from "./fold";
+import { goStep, newExam } from "./zadanie";
 
 /**
  * Pierwsze minuty z aplikacją, klikane jak przez nauczyciela, który widzi ją pierwszy raz:
- * trzy krótkie pytania na powitanie, kafelek „Nowa klasówka”, temat na samej górze,
+ * trzy krótkie pytania na powitanie, jedno zdanie do uzupełnienia, temat na samej górze,
  * widoczne czekanie na AI i propozycje od razu na ekranie, bez szukania ich niżej.
  */
 const TASKS = [
@@ -29,21 +30,27 @@ test("powitanie: trzy pytania ustawiają profil, a nowa klasówka bierze z niego
 
   // Powitanie nie wraca po odświeżeniu, a odpowiedzi są w profilu.
   await page.reload();
-  await expect(page.getByTestId("start-cards")).toBeVisible();
+  await expect(page.getByRole("form", { name: "Nowy materiał" })).toBeVisible();
   await expect(page.getByTestId("welcome")).toHaveCount(0);
   await page.goto("/profil");
   await expect(page.getByRole("textbox", { name: "Przedmiot" })).toHaveValue("matematyka");
 
-  // Kafelek od razu tworzy klasówkę; przedmiot i klasy są już wpisane (schowane pod „Więcej ustawień”).
+  // Zdanie ma już klasy z profilu. Bez tematu „Zaczynamy” czeka, a po wpisaniu tworzy klasówkę i ją otwiera.
   await page.goto("/");
-  await page.getByTestId("start-cards").getByRole("button", { name: /Nowa klasówka/ }).click();
+  const form = page.getByRole("form", { name: "Nowy materiał" });
+  await expect(form.getByRole("textbox", { name: "Klasa" })).toHaveValue("klasy 4–6");
+  const go = form.getByRole("button", { name: "Zaczynamy" });
+  await expect(go).toBeDisabled();
+  await form.getByRole("textbox", { name: "Temat" }).fill("ułamki zwykłe");
+  await go.click();
   await page.waitForURL(/\/klasowki\/.+/);
-  const more = page.getByTestId("exam-more");
-  await expect(more).not.toHaveAttribute("open", "");
-  await expect(more.locator("summary")).toContainText("matematyka");
-  await expect(more.locator("summary")).toContainText("klasy 4–6");
-  await expect(page.getByLabel("Temat", { exact: true })).toBeInViewport();
-  await expect(page.getByRole("button", { name: "Poproś AI o propozycje" })).toBeInViewport();
+  // „Zaczynamy” od razu prosi AI: pierwsza propozycja czeka na decyzję bez kolejnego klikania.
+  await expect(page.getByTestId("inbox-card").first()).toContainText("Twój ruch");
+  await goStep(page, "Temat");
+  await expect(page.getByRole("textbox", { name: "Temat", exact: true })).toHaveValue("ułamki zwykłe");
+  // Przedmiot i klasy wzięły się z profilu.
+  const exams = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("np.exams") ?? "{}")));
+  expect(exams).toEqual([expect.objectContaining({ subject: "matematyka", level: "klasy 4–6", topic: "ułamki zwykłe" })]);
   expect(errors).toEqual([]);
 });
 
@@ -52,7 +59,7 @@ test("powitanie można pominąć i nie wraca", async ({ page }) => {
   await page.getByTestId("welcome").getByRole("button", { name: "Pomiń, ustawię później" }).click();
   await expect(page.getByTestId("welcome")).toHaveCount(0);
   await page.reload();
-  await expect(page.getByTestId("start-cards")).toBeVisible();
+  await expect(page.getByRole("form", { name: "Nowy materiał" })).toBeVisible();
   await expect(page.getByTestId("welcome")).toHaveCount(0);
 });
 
@@ -74,12 +81,8 @@ test("klasówka: tytuł z tematu, widoczne czekanie na AI i propozycje od razu n
     localStorage.setItem("np.ui.welcomed", "true");
   });
 
-  await page.goto("/klasowki");
-  await page.getByRole("button", { name: "+ Nowa klasówka" }).click();
-  await page.waitForURL(/\/klasowki\/.+/);
-  await expect(page.getByTestId("inbox-empty")).toContainText("Tu pojawią się propozycje AI.");
-
-  await page.getByLabel("Temat", { exact: true }).fill("ułamki zwykłe");
+  await newExam(page);
+  await page.getByRole("textbox", { name: "Temat", exact: true }).fill("ułamki zwykłe");
   await page.getByLabel("Ile propozycji?").fill("2");
   await page.getByRole("button", { name: "Poproś AI o propozycje" }).click();
 
@@ -87,7 +90,6 @@ test("klasówka: tytuł z tematu, widoczne czekanie na AI i propozycje od razu n
   const waiting = page.getByTestId("ai-waiting");
   await expect(waiting).toContainText("AI układa 2 propozycje…");
   await expect(waiting).toBeInViewport();
-  await expect(page.getByRole("button", { name: "AI przygotowuje propozycje…" })).toBeDisabled();
   await expect(page.getByTestId("inbox-empty")).toHaveCount(0);
 
   release();
@@ -95,22 +97,24 @@ test("klasówka: tytuł z tematu, widoczne czekanie na AI i propozycje od razu n
   await expect(waiting).toHaveCount(0);
   // Wzrok i fokus klawiatury trafiają na propozycje, a tytuł klasówki wziął się z tematu.
   await expect(page.locator("#proposals-heading")).toBeFocused();
-  await expect(page.getByText("Który ułamek jest największy?")).toBeInViewport();
+  await expect(page.getByTestId("inbox-card").first().getByText("Który ułamek jest największy?")).toBeInViewport();
   await expect(page.getByLabel("Tytuł klasówki")).toHaveValue("Ułamki zwykłe");
-  await expect(page.getByRole("button", { name: "Poproś o kolejne propozycje" })).toBeVisible();
+  // Na telefonie kartkę pokazuje stały przycisk na dole, a drugie kliknięcie wraca do pracy.
+  await page.getByRole("button", { name: "Zobacz kartkę" }).click();
+  await expect(page.getByTestId("sheet-proposal")).toBeInViewport();
+  await page.getByRole("button", { name: "← Wróć do pracy" }).click();
+  await expect(page.getByTestId("inbox-card").first()).toBeInViewport();
 });
 
 test("filmiki są schowane, dopóki nauczyciel ich nie włączy albo nie ma już filmiku", async ({ page }) => {
+  // Zdanie na biurku pojawia się po powitaniu, więc je pomijamy.
   await page.goto("/");
+  await page.getByRole("button", { name: "Pomiń, ustawię później" }).click();
   const menu = page.getByRole("navigation", { name: "Główne menu" });
-  const cards = page.getByTestId("start-cards");
-  await expect(cards.getByRole("button")).toHaveCount(2);
-  await expect(cards.getByRole("button", { name: /Nowy filmik/ })).toHaveCount(0);
+  const kinds = page.getByRole("combobox", { name: "Rodzaj materiału" }).getByRole("option");
+  await expect(kinds).toHaveText(["klasówkę", "prezentację"]);
   await expect(menu.getByRole("link", { name: "Prezentacje" })).toBeVisible();
   await expect(menu.getByRole("link", { name: "Filmiki" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Utwórz" }).click();
-  await expect(page.getByRole("button", { name: /Prezentacja/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Filmik/ })).toHaveCount(0);
 
   // Włączenie w profilu: filmiki wracają do menu i na start.
   await page.goto("/profil");
@@ -119,7 +123,7 @@ test("filmiki są schowane, dopóki nauczyciel ich nie włączy albo nie ma już
   await fold.getByRole("checkbox", { name: "Pokazuj filmiki w menu i na stronie startowej" }).check();
   await expect(fold.locator("summary")).toContainText("włączone");
   await page.goto("/");
-  await expect(cards.getByRole("button")).toHaveCount(3);
+  await expect(kinds).toHaveText(["klasówkę", "prezentację", "filmik"]);
   await expect(menu.getByRole("link", { name: "Filmiki" })).toBeVisible();
 
   // Wyłączenie przy istniejącym filmiku nie chowa go: praca nie znika z menu.

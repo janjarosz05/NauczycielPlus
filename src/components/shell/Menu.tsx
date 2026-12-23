@@ -1,21 +1,21 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useMaterials } from "@/components/materials/useMaterials";
 import type { MaterialKind } from "@/lib/materials";
 import { useHydrated } from "@/lib/store";
 import { useVideosShown } from "@/lib/videos/visible";
-import { IconExam, IconFilm, IconProfile, IconSlides, IconStart } from "./icons";
+import { IconDesk, IconExam, IconFilm, IconProfile, IconSlides } from "./icons";
 
 const isActive = (href: string, path?: string) =>
   path !== undefined && (path === href || (href !== "/" && path.startsWith(`${href}/`)));
 
 /**
- * Przewodnik po aplikacji: z lewej na komputerze (szeroki albo same ikony), na telefonie pasek na dole.
- * Przy materiałach licznik w kolorze zakreślacza: ile propozycji AI czeka na decyzję.
+ * Menu aplikacji. Przy materiałach żółty licznik: ile propozycji AI czeka na decyzję.
  * Bez `active` (zanim znany jest adres strony) żaden link nie jest wyróżniony.
  */
-export function Guide({ active }: { active?: string }) {
+export function Menu({ active }: { active?: string }) {
   const hydrated = useHydrated();
   const materials = useMaterials();
   const videosShown = useVideosShown();
@@ -23,9 +23,9 @@ export function Guide({ active }: { active?: string }) {
 
   const link = (href: string, label: string, Icon: (p: { className?: string }) => React.ReactNode, count = 0) => (
     <li>
-      <Link href={href} className="guide-link" aria-current={isActive(href, active) ? "page" : undefined}>
-        <Icon className="h-6 w-6 shrink-0" />
-        <span className="guide-label">{label}</span>
+      <Link href={href} className="top-link" aria-current={isActive(href, active) ? "page" : undefined}>
+        <Icon className="h-6 w-6 md:hidden" />
+        {label}
         {hydrated && count > 0 && (
           <span className="tally" title={`Czeka na Twoją decyzję: ${count}`}>
             {count}
@@ -37,18 +37,18 @@ export function Guide({ active }: { active?: string }) {
   );
 
   return (
-    <nav className="guide" aria-label="Główne menu">
-      <ul>
-        {link("/", "Start", IconStart)}
-        <li className="guide-heading" aria-hidden>
-          Twoje materiały
-        </li>
+    <nav className="top-nav" aria-label="Główne menu">
+      <ul className="flex gap-1">
+        {link("/", "Biurko", IconDesk)}
         {link("/klasowki", "Klasówki", IconExam, waiting("exam"))}
         {link("/prezentacje", "Prezentacje", IconSlides, waiting("presentation"))}
         {(videosShown || isActive("/filmiki", active)) && link("/filmiki", "Filmiki", IconFilm, waiting("video"))}
-        <li className="guide-sep" aria-hidden />
-        {link("/profil", "Mój profil", IconProfile)}
+        {link("/profil", "Profil", IconProfile)}
       </ul>
     </nav>
   );
+}
+
+export function ActiveMenu() {
+  return <Menu active={usePathname()} />;
 }

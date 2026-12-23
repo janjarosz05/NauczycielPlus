@@ -1,0 +1,239 @@
+/*
+ * Klasówka: kartka na biurku taka, jak wyjdzie z drukarki. Kolory są tu na sztywno, bo papier jest biały,
+ * a druk czarny w każdym wyglądzie aplikacji. Wymiary liczy komponent w punktach wydruku (--u).
+ */
+.sheet-desk {
+  @apply mx-auto flex w-full flex-col gap-6;
+  max-width: 50rem;
+}
+.sheet-page {
+  container-type: inline-size;
+  background: #ffffff;
+  color: #111111;
+  box-shadow: var(--shadow-lift);
+}
+.sheet-in {
+  --u: calc(100cqw / 595.28);
+  position: relative;
+  text-align: left;
+}
+.sheet-foot {
+  position: absolute;
+  inset: auto 0 calc(var(--u) * 14);
+  text-align: center;
+  color: #6f6f6f;
+}
+.sheet-empty {
+  border: 2px dashed #a9afbd;
+  border-radius: 0.5rem;
+  padding: 1.25rem;
+  color: #525b76;
+  font-family: var(--font-body);
+  font-size: 1rem;
+  text-align: center;
+}
+.sheet-count {
+  text-align: center;
+  color: var(--desk-soft);
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+}
+
+.sheet-score td {
+  border: 1px solid #555555;
+  white-space: nowrap;
+}
+.sheet-line {
+  border-bottom: 1px solid #b4b4b4;
+}
+.sheet-grid {
+  box-sizing: content-box;
+  background-image: linear-gradient(to right, #9a9a9a 1px, transparent 1px), linear-gradient(to bottom, #9a9a9a 1px, transparent 1px);
+  border-right: 1px solid #9a9a9a;
+  border-bottom: 1px solid #9a9a9a;
+}
+.sheet-frame {
+  border: 1px solid #444444;
+}
+.sheet-key {
+  display: grid;
+  gap: calc(var(--u) * 16);
+  border-bottom: 1px solid #aaaaaa;
+  padding: calc(var(--u) * 2) 0;
+  grid-template-columns: calc(var(--u) * 28) minmax(0, 1fr) calc(var(--u) * 34);
+}
+.sheet-key-head {
+  border-bottom: 2px solid #111111;
+  font-weight: 700;
+}
+.sheet-key-sum {
+  border-bottom: 0;
+}
+.sheet-grade {
+  grid-template-columns: minmax(0, 1fr) calc(var(--u) * 110) calc(var(--u) * 80);
+}
+
+/* Zadanie na kartce: całe jest przyciskiem, a opcje wybranego stoją na marginesie, jak dopiski ołówkiem. */
+.sheet-task {
+  position: relative;
+}
+.sheet-hit {
+  position: absolute;
+  z-index: 1;
+  inset: -0.4rem -0.6rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+.sheet-hit:hover {
+  box-shadow: 0 0 0 2px #9fb0dc;
+}
+.sheet-hit:focus-visible {
+  outline: 3px solid #24397a;
+  outline-offset: 0;
+}
+.sheet-task[data-on] > .sheet-hit {
+  box-shadow: 0 0 0 3px #24397a;
+}
+.sheet-task[data-fresh] {
+  animation: land 0.42s cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+.sheet-tools {
+  position: absolute;
+  z-index: 2;
+  top: -0.4rem;
+  left: calc(100% + 0.95rem);
+  display: grid;
+  gap: 0.3rem;
+}
+.sheet-tools > button {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.7rem;
+  background: #24397a;
+  color: #ffffff;
+  font: 700 1.1rem / 1 var(--font-body);
+}
+.sheet-tools > button:hover:not(:disabled) {
+  background: #3a53a4;
+}
+.sheet-tools > button:focus-visible {
+  outline: 3px solid #24397a;
+  outline-offset: 2px;
+}
+.sheet-tools > button:disabled {
+  background: #c9cfdf;
+  color: #ffffff;
+  cursor: not-allowed;
+}
+.sheet-flag {
+  position: absolute;
+  top: 0;
+  right: calc(100% + 0.85rem);
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 0.45rem;
+  background: #b01f2e;
+  color: #ffffff;
+  font: 800 1.05rem / 1 var(--font-body);
+}
+
+/* Propozycja, o której trzeba zdecydować: widać ją w miejscu, w które trafi. */
+.sheet-ghost {
+  border-radius: 0.5rem;
+  outline: 2px dashed #8b94ad;
+  outline-offset: 0.5rem;
+  margin-top: 1.6rem;
+  color: #4a5163;
+}
+.sheet-ghost-tag {
+  position: absolute;
+  top: -1.35rem;
+  left: 0.4rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 0.4rem;
+  background: #ffcf4d;
+  color: #1b1a2e;
+  font: 700 0.85rem / 1.4 var(--font-body);
+}
+
+@media (max-width: 640px) {
+  /* Na telefonie margines kartki jest za wąski na przyciski: stoją nad zadaniem. */
+  .sheet-tools {
+    top: -2.7rem;
+    right: 0;
+    left: auto;
+    grid-auto-flow: column;
+  }
+  .sheet-ghost-tag {
+    top: -1.45rem;
+    font-size: 0.75rem;
+  }
+}
+
+/* Panel: zadania, które już leżą na kartce. Jeden wiersz na zadanie, rozwinięte jest najwyżej jedno. */
+.item {
+  @apply overflow-hidden rounded-xl border-2;
+  border-color: var(--line);
+  /* Na telefonie dół panelu zasłania stały przycisk „Zobacz kartkę”. */
+  scroll-margin-block: 1rem 6rem;
+}
+.item[data-open] {
+  border-color: var(--act);
+}
+.item-head {
+  @apply flex w-full items-center gap-3 px-3 text-left;
+  min-height: 3rem;
+}
+.item-head:hover {
+  background: var(--panel-sunk);
+}
+.item-head:focus-visible {
+  outline-offset: -4px;
+}
+.item[data-open] > .item-head {
+  background: var(--act-soft);
+  font-weight: 700;
+}
+.item-no {
+  @apply min-w-5 flex-none text-right font-extrabold tabular-nums;
+  color: var(--act);
+}
+.item-flag {
+  @apply grid h-6 w-6 flex-none place-items-center rounded-md text-sm font-extrabold;
+  background: var(--panel-danger);
+  color: var(--panel);
+}
+.item-flag-soft {
+  background: var(--panel-sunk);
+  color: var(--panel-warn);
+}
+.item-body {
+  @apply space-y-3 p-4;
+}
+.item-body[hidden] {
+  display: none;
+}
+
+/*
+ * Pokrycie tekstu lekcji: jeden odcinek na fragment. Pełny = jest zadanie na kartce, żółty = czeka propozycja,
+ * pusty = fragment bez zadania. Liczby obok mówią to samo słowami.
+ */
+.coverage-strip {
+  @apply flex gap-1;
+}
+.coverage-strip > span {
+  @apply h-3 flex-1 rounded-full;
+  background: var(--panel-sunk);
+  box-shadow: inset 0 0 0 1.5px var(--line-firm);
+}
+.coverage-strip > span[data-state="kept"] {
+  background: var(--panel-ok);
+  box-shadow: none;
+}
+.coverage-strip > span[data-state="pending"] {
+  background: var(--lamp);
+}

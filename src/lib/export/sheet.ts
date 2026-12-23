@@ -107,6 +107,9 @@ export function gradeNote(m: SheetModel): string {
 }
 
 /** Dopisek o grupie do tytułów i stopek: „ · grupa B” albo nic. */
+/** Kropki do wpisania odpowiedzi: przy większym piśmie jest ich mniej, żeby linia miała tę samą długość. */
+export const dots = (count: number, fontSize: number) => ".".repeat(Math.round((count * 11) / fontSize));
+
 export const groupSuffix = (m: SheetModel) => (m.group ? ` · grupa ${m.group}` : "");
 
 /**

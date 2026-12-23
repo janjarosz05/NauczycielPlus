@@ -35,12 +35,12 @@ export function LayoutPicker({ value, onChange }: { value: SlideLayout; onChange
   const name = useId();
   return (
     <fieldset className="space-y-1.5" data-testid="layout-picker">
-      <legend className="text-sm">Układ slajdu</legend>
+      <legend className="mb-1 font-bold">Układ slajdu</legend>
       <div className="grid grid-cols-2 gap-1.5">
         {LAYOUTS.map((l) => (
           <label
             key={l.layout}
-            className="flex cursor-pointer items-center gap-2 rounded-md border border-border bg-card px-2 py-1.5 text-sm leading-tight has-checked:border-accent has-checked:bg-accent-soft has-checked:ring-1 has-checked:ring-accent has-focus-visible:ring-2 has-focus-visible:ring-accent"
+            className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-border bg-card px-2 py-1.5 text-sm leading-tight has-checked:border-accent has-checked:bg-accent-soft has-checked:ring-1 has-checked:ring-accent has-focus-visible:ring-2 has-focus-visible:ring-accent"
             data-layout-option={l.layout}
           >
             <input type="radio" className="sr-only" name={name} checked={value === l.layout} onChange={() => onChange(l.layout)} />
@@ -51,7 +51,7 @@ export function LayoutPicker({ value, onChange }: { value: SlideLayout; onChange
           </label>
         ))}
       </div>
-      <p className="text-xs text-muted">{LAYOUTS.find((l) => l.layout === value)?.hint}</p>
+      <p className="text-sm text-muted">{LAYOUTS.find((l) => l.layout === value)?.hint}</p>
     </fieldset>
   );
 }

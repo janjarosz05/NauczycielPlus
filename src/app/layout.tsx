@@ -17,24 +17,22 @@ const body = Recursive({ subsets: ["latin", "latin-ext"], axes: ["CASL"], variab
 const code = Atkinson_Hyperlegible_Mono({ subsets: ["latin", "latin-ext"], variable: "--font-code", display: "swap", adjustFontFallback: false });
 
 export const metadata: Metadata = {
-  title: "PoGodzinach",
+  title: { default: "PoGodzinach", template: "%s · PoGodzinach" },
   description: "AI proponuje, nauczyciel decyduje.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    // data-ui-theme i data-guide ustawia skrypt przed pierwszym malowaniem, więc serwer i przeglądarka mogą się tu różnić.
-    <html lang="pl" className={`h-full antialiased ${body.variable} ${code.variable}`} suppressHydrationWarning>
+    // data-ui-theme ustawia skrypt przed pierwszym malowaniem, więc serwer i przeglądarka mogą się tu różnić.
+    <html lang="pl" className={`antialiased ${body.variable} ${code.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: UI_PREFS_SCRIPT }} />
       </head>
-      <body className="min-h-full">
+      <body>
         <Nav />
-        <div className="shell-main flex flex-col">
-          <AiModeBanner />
-          <SaveProblem />
-          <main className="w-full flex-1 px-4 py-8 sm:px-6 lg:px-10">{children}</main>
-        </div>
+        <AiModeBanner />
+        <SaveProblem />
+        <main className="w-full min-w-0 flex-1">{children}</main>
       </body>
     </html>
   );

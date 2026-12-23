@@ -90,13 +90,13 @@ export function ScenePlayer({ scenes, label, fades = false, poster = "end", auto
         className="aspect-video h-auto w-full cursor-pointer rounded-md border border-border bg-background"
       />
       <div className="flex items-center gap-2 text-xs">
-        <button type="button" className="btn w-10 justify-center" aria-label={playing ? "Pauza" : "Odtwórz"} onClick={toggle}>
+        <button type="button" className="btn w-11 flex-none justify-center px-0" aria-label={playing ? "Pauza" : "Odtwórz"} onClick={toggle}>
           {playing ? "❚❚" : "▶"}
         </button>
         <input
           type="range"
           aria-label="Przewiń"
-          className="min-w-0 flex-1 accent-[var(--accent)]"
+          className="h-11 min-w-0 flex-1 accent-[var(--accent)]"
           min={0}
           max={total}
           step={0.05}

@@ -17,11 +17,12 @@ interface Props {
   onChange: (change: Change) => void;
 }
 
+const COLOR_SHORT: Record<PartColor, string> = { ink: "Zwykły", accent: "Kolor", muted: "Szary" };
 const COLOR_NAMES: Record<PartColor, string> = { ink: "Zwykły kolor tekstu", accent: "Kolor przewodni", muted: "Przygaszony" };
 const FILLS = [
-  { fill: "soft", label: "Jasna ramka" },
-  { fill: "solid", label: "Ramka w kolorze" },
-  { fill: "none", label: "Sam obrys" },
+  { fill: "soft", label: "Jasna ramka", short: "Jasna" },
+  { fill: "solid", label: "Ramka w kolorze", short: "Pełna" },
+  { fill: "none", label: "Sam obrys", short: "Obrys" },
 ] as const;
 
 /** Pasek nad slajdem. Pokazuje tylko to, co da się zrobić z zaznaczonym elementem. */
@@ -32,8 +33,8 @@ export function StudioToolbar({ doc, theme, selected, onDoc, onChange }: Props) 
   const at = part ? listSpot(part) : null;
   if (!part || (!text && !extra)) {
     return (
-      <div className="studio-toolbar" data-testid="studio-toolbar">
-        <p className="shrink px-1 text-sm text-muted">Kliknij tekst na slajdzie, żeby go poprawić. Tutaj pojawią się opcje.</p>
+      <div className="studio-toolbar bg-card" data-testid="studio-toolbar">
+        <p className="shrink px-2 text-muted">Kliknij tekst na slajdzie, żeby go poprawić. Tutaj pojawią się opcje.</p>
       </div>
     );
   }
@@ -48,32 +49,33 @@ export function StudioToolbar({ doc, theme, selected, onDoc, onChange }: Props) 
   const removable = canRemove(doc, part);
 
   return (
-    <div className="studio-toolbar" role="toolbar" aria-label={`Opcje: ${partName(doc, part)}`} data-testid="studio-toolbar">
-      <span className="mr-1 max-w-44 truncate px-1 text-sm font-semibold" data-testid="studio-part">
+    <div className="studio-toolbar bg-card" role="toolbar" aria-label={`Opcje: ${partName(doc, part)}`} aria-keyshortcuts="Alt+F10" data-testid="studio-toolbar">
+      <span className="max-w-56 truncate px-1 font-bold" data-testid="studio-part">
         {partName(doc, part)}
       </span>
       {text && (
         <>
           <Group>
-            <Tool label="Mniejsze litery" disabled={!smaller} onClick={() => smaller && onDoc(smaller)}>
-              <span className="text-xs font-bold">A−</span>
+            <Tool name="Mniejsze" label="Mniejsze litery" disabled={!smaller} onClick={() => smaller && onDoc(smaller)}>
+              <span className="text-sm font-bold">A−</span>
             </Tool>
-            <span className="w-7 text-center text-xs tabular-nums text-muted" title="Rozmiar liter w punktach, jak w PowerPoincie" data-testid="studio-size">
+            <span className="w-7 text-center text-sm tabular-nums text-muted" title="Rozmiar liter w punktach, jak w PowerPoincie" data-testid="studio-size">
               {text.size}
             </span>
-            <Tool label={bigger ? "Większe litery" : "Większe litery już się nie zmieszczą"} disabled={!bigger} onClick={() => bigger && onDoc(bigger)}>
+            <Tool name="Większe" label={bigger ? "Większe litery" : "Większe litery już się nie zmieszczą"} disabled={!bigger} onClick={() => bigger && onDoc(bigger)}>
               <span className="text-base font-bold">A+</span>
             </Tool>
           </Group>
           <Group>
-            <Tool label="Pogrubienie (Ctrl+B)" pressed={!!text.bold} onClick={() => look({ bold: !text.bold })}>
+            <Tool name="Grube" label="Pogrubienie (Ctrl+B)" pressed={!!text.bold} onClick={() => look({ bold: !text.bold })}>
               <span className="font-bold">B</span>
             </Tool>
-            <Tool label="Kursywa (Ctrl+I)" pressed={!!text.italic} onClick={() => look({ italic: !text.italic })}>
+            <Tool name="Pochyłe" label="Kursywa (Ctrl+I)" pressed={!!text.italic} onClick={() => look({ italic: !text.italic })}>
               <span className="font-serif italic">I</span>
             </Tool>
             {alignable && (
               <Tool
+                name={text.align === "center" ? "Do lewej" : "Na środek"}
                 label={text.align === "center" ? "Wyrównaj do lewej" : "Wyśrodkuj"}
                 onClick={() => look({ align: text.align === "center" ? "left" : "center" })}
               >
@@ -84,11 +86,11 @@ export function StudioToolbar({ doc, theme, selected, onDoc, onChange }: Props) 
           {!!text.colors?.length && (
             <Group>
               {text.colors.map((color) => (
-                <Tool key={color} label={COLOR_NAMES[color]} pressed={!text.mark && text.color === c[color]} onClick={() => look({ color, mark: undefined })}>
+                <Tool key={color} name={COLOR_SHORT[color]} label={COLOR_NAMES[color]} pressed={!text.mark && text.color === c[color]} onClick={() => look({ color, mark: undefined })}>
                   <span className="h-5 w-5 rounded-full border border-line-strong" style={{ background: c[color] }} />
                 </Tool>
               ))}
-              <Tool label="Zakreślacz" pressed={!!text.mark} onClick={() => look({ mark: !text.mark, color: undefined })}>
+              <Tool name="Zakreśl" label="Zakreślacz" pressed={!!text.mark} onClick={() => look({ mark: !text.mark, color: undefined })}>
                 <span className="rounded-sm px-1 text-sm leading-5 font-semibold" style={{ background: c.accentSoft, color: c.ink }}>
                   ab
                 </span>
@@ -99,8 +101,8 @@ export function StudioToolbar({ doc, theme, selected, onDoc, onChange }: Props) 
       )}
       {extra?.kind === "ramka" && (
         <Group>
-          {FILLS.map(({ fill, label }) => (
-            <Tool key={fill} label={label} pressed={(extra.fill ?? "soft") === fill} onClick={() => onDoc(updateExtra(doc, { ...extra, fill }))}>
+          {FILLS.map(({ fill, label, short }) => (
+            <Tool key={fill} name={short} label={label} pressed={(extra.fill ?? "soft") === fill} onClick={() => onDoc(updateExtra(doc, { ...extra, fill }))}>
               <span
                 className="h-4 w-6 rounded-[4px] border-2"
                 style={{ borderColor: c.accent, background: fill === "none" ? c.paper : fill === "soft" ? c.accentSoft : c.accent }}
@@ -110,21 +112,21 @@ export function StudioToolbar({ doc, theme, selected, onDoc, onChange }: Props) 
         </Group>
       )}
       {answer !== null && (
-        <button type="button" className="tool px-2.5 text-sm font-semibold" aria-pressed={answer} onMouseDown={hold} onClick={() => onDoc(toggleAnswer(doc, part))}>
+        <button type="button" className="tool px-2 font-semibold" aria-pressed={answer} onMouseDown={hold} onClick={() => onDoc(toggleAnswer(doc, part))}>
           ✓ Poprawna
         </button>
       )}
       {at && (
         <Group>
-          <Tool label="Przesuń wcześniej" disabled={!before} onClick={() => before && onChange(before)}>
+          <Tool name="Wcześniej" label="Przesuń wcześniej" disabled={!before} onClick={() => before && onChange(before)}>
             <Icon d="M10 16V4M5 9l5-5 5 5" />
           </Tool>
-          <Tool label="Przesuń później" disabled={!after} onClick={() => after && onChange(after)}>
+          <Tool name="Później" label="Przesuń później" disabled={!after} onClick={() => after && onChange(after)}>
             <Icon d="M10 4v12M5 11l5 5 5-5" />
           </Tool>
           <button
             type="button"
-            className="tool px-2.5 text-sm font-semibold"
+            className="tool px-2 font-semibold"
             disabled={!canAdd(doc.body)}
             onMouseDown={hold}
             onClick={() => {
@@ -136,7 +138,7 @@ export function StudioToolbar({ doc, theme, selected, onDoc, onChange }: Props) 
           </button>
         </Group>
       )}
-      <Tool label={removable ? "Usuń" : "Wyczyść tekst"} disabled={!removable && !text?.text} onClick={() => onChange(removePart(doc, part))}>
+      <Tool name={removable ? "Usuń" : "Wyczyść"} label={removable ? "Usuń" : "Wyczyść tekst"} disabled={!removable && !text?.text} onClick={() => onChange(removePart(doc, part))}>
         <Icon d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6M8.5 9v4.5M11.5 9v4.5" />
       </Tool>
     </div>
@@ -146,12 +148,16 @@ export function StudioToolbar({ doc, theme, selected, onDoc, onChange }: Props) 
 /** Kliknięcie w pasek nie zabiera kursora z tekstu, więc można dalej pisać. */
 const hold = (e: { preventDefault: () => void }) => e.preventDefault();
 
-const Group = ({ children }: { children: ReactNode }) => <div className="flex items-center gap-0.5 border-l border-border pl-1.5">{children}</div>;
+const Group = ({ children }: { children: ReactNode }) => <div className="flex flex-wrap items-center justify-center border-l border-border pl-0.5">{children}</div>;
 
-function Tool({ label, pressed, disabled, onClick, children }: { label: string; pressed?: boolean; disabled?: boolean; onClick: () => void; children: ReactNode }) {
+/** Znak i pod nim krótka nazwa, żeby nie trzeba było zgadywać. Pełną nazwę czyta czytnik ekranu i pokazuje podpowiedź. */
+function Tool({ name, label, pressed, disabled, onClick, children }: { name: string; label: string; pressed?: boolean; disabled?: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button type="button" className="tool" title={label} aria-label={label} aria-pressed={pressed} disabled={disabled} onMouseDown={hold} onClick={onClick}>
-      {children}
+      <span className="tool-sign">{children}</span>
+      <span className="tool-name" aria-hidden>
+        {name}
+      </span>
     </button>
   );
 }

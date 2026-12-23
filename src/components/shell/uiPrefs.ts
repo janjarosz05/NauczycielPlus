@@ -1,13 +1,13 @@
 /**
- * Ustawienia wyglądu samej aplikacji na tym urządzeniu: jasny/ciemny i szeroki/wąski przewodnik.
- * Nie trafiają do kopii zapasowej (to nie są dane nauczyciela, tylko wygoda na danym ekranie).
- * Wartości leżą w localStorage jako JSON, tak jak reszta danych aplikacji (lib/store.ts).
+ * Wygląd samej aplikacji na tym urządzeniu. Nie trafia do kopii zapasowej (to nie są dane nauczyciela,
+ * tylko wygoda na danym ekranie). Wartość leży w localStorage jako JSON, jak reszta danych (lib/store.ts).
  */
 export const UI_THEME_KEY = "np.ui.theme";
-export const UI_GUIDE_KEY = "np.ui.guide";
 
-export type UiTheme = "system" | "light" | "dark";
-export type UiGuide = "auto" | "full" | "mini";
+/** Ciemne biurko z białymi kartkami, jasne biurko albo noc (ciemne także panele). */
+export type UiTheme = "desk" | "light" | "dark";
 
-/** Działa przed pierwszym malowaniem strony, żeby ciemny motyw nie mignął jasnym. */
-export const UI_PREFS_SCRIPT = `(function(){try{var d=document.documentElement,r=function(k){return JSON.parse(localStorage.getItem(k)||"null")},t=r("${UI_THEME_KEY}"),g=r("${UI_GUIDE_KEY}");d.dataset.uiTheme=t==="dark"||t==="light"?t:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");if(g==="full"||g==="mini")d.dataset.guide=g;}catch(e){}})();`;
+export const DEFAULT_UI_THEME: UiTheme = "desk";
+
+/** Działa przed pierwszym malowaniem strony, żeby wybrany wygląd nie mignął domyślnym. */
+export const UI_PREFS_SCRIPT = `(function(){var t;try{t=JSON.parse(localStorage.getItem("${UI_THEME_KEY}")||"null")}catch(e){}document.documentElement.dataset.uiTheme=t==="light"||t==="dark"?t:"${DEFAULT_UI_THEME}"})();`;

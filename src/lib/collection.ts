@@ -78,3 +78,9 @@ export function createCollection<T extends Doc>(key: string, normalize: (raw: Pa
     },
   };
 }
+
+/** Co nauczyciel powiedział o nowym materiale, zanim powstał. */
+export interface MaterialStart {
+  topic?: string;
+  level?: string;
+}

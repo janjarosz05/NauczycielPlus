@@ -95,6 +95,14 @@ describe("kolejność zadań w klasówce", () => {
     expect(ids(ops.keptItems(e))).toEqual(["own", "a", "d"]);
   });
 
+  it("zadanie przyjęte nie po kolei kładzie się na końcu, a leżące już na kartce nie zmieniają numerów", () => {
+    let e = ops.placeLast(ops.accept(sampleExam(), "c"), "c");
+    e = ops.placeLast(ops.accept(e, "a"), "a");
+    expect(ids(ops.keptItems(e))).toEqual(["own", "c", "a"]);
+    expect(ids(ops.pendingItems(e))).toEqual(["b", "d"]);
+    expect(ops.placeLast(e, "nie ma")).toBe(e);
+  });
+
   it("nie przesuwa poza początek ani koniec", () => {
     const e = ops.accept(sampleExam(), "a");
     expect(ops.move(e, "a", -1)).toBe(e);

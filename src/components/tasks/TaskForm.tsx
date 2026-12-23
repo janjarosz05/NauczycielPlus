@@ -46,10 +46,10 @@ export function TaskForm({ initial, allowTypeChange = false, lockPoints = false,
       }}
     >
       {allowTypeChange && (
-        <label className="block text-sm">
+        <label className="block">
           Typ zadania
           <select
-            className="input"
+            className="input mt-1"
             value={d.type}
             // Klucz jednego typu nic nie znaczy w innym („B” w zadaniu otwartym), więc zaczyna się od nowa.
             onChange={(e) => set({ type: e.target.value as TaskType, answer: "" })}
@@ -62,18 +62,18 @@ export function TaskForm({ initial, allowTypeChange = false, lockPoints = false,
           </select>
         </label>
       )}
-      <label className="block text-sm">
+      <label className="block">
         Treść zadania
-        <textarea className="input min-h-20" required value={d.content} onChange={(e) => set({ content: e.target.value })} />
+        <textarea className="input mt-1 min-h-28 field-sizing-content" required value={d.content} onChange={(e) => set({ content: e.target.value })} />
       </label>
       {d.type === "zamkniete" && <Options d={d} ready={ready} set={set} />}
       {d.type === "prawda-falsz" && <TrueFalse answer={d.answer} onChange={(answer) => set({ answer })} />}
       <div className="flex flex-wrap gap-3">
         {d.type !== "zamkniete" && d.type !== "prawda-falsz" && (
-          <label className="block min-w-48 flex-1 text-sm">
+          <label className="block min-w-48 flex-1">
             Odpowiedź / klucz
             <textarea
-              className="input field-sizing-content min-h-10"
+              className="input mt-1 field-sizing-content"
               rows={1}
               value={d.answer}
               placeholder={ANSWER_HINT[d.type]}
@@ -82,11 +82,11 @@ export function TaskForm({ initial, allowTypeChange = false, lockPoints = false,
           </label>
         )}
         {lockPoints ? (
-          <p className="self-end pb-2 text-sm text-muted">Punkty: {plPoints(d.points)} (jak w grupie A)</p>
+          <p className="self-end pb-2 text-muted">Punkty: {plPoints(d.points)} (jak w grupie A)</p>
         ) : (
-          <label className="block text-sm">
+          <label className="block">
             Punkty
-            <NumberField min={0} integer={false} className="input max-w-24" value={d.points} onChange={(n) => set({ points: n ?? 0 })} />
+            <NumberField min={0} integer={false} className="input mt-1 max-w-24" value={d.points} onChange={(n) => set({ points: n ?? 0 })} />
           </label>
         )}
       </div>
@@ -111,14 +111,14 @@ function Options({ d, ready, set }: { d: TaskDraft; ready: TaskDraft; set: (patc
   const printed = answerIndex(ready.answer);
   const note = afterAnswerLetter(d.answer);
   return (
-    <fieldset className="space-y-1.5 text-sm">
-      <legend className="mb-1">Odpowiedzi do wyboru. Zaznacz poprawną, puste pola zostaną pominięte.</legend>
+    <fieldset className="space-y-2">
+      <legend className="mb-1">Odpowiedzi. Zaznacz poprawną, puste pola znikną.</legend>
       {options.map((o, i) => (
         <div key={i} className="flex items-center gap-2">
-          <label className="flex min-h-8 cursor-pointer items-center gap-1.5">
+          <label className="flex min-h-11 cursor-pointer items-center gap-1.5">
             <input
               type="radio"
-              className="h-4 w-4 accent-[var(--ok)]"
+              className="h-5 w-5 accent-[var(--ok)]"
               name={name}
               aria-label={`Poprawna: ${LETTERS[i]}`}
               checked={marked === i}
@@ -148,15 +148,15 @@ function TrueFalse({ answer, onChange }: { answer: string; onChange: (answer: st
   const name = useId();
   const now = /^\s*p/i.test(answer) ? "Prawda" : /^\s*f/i.test(answer) ? "Fałsz" : "";
   return (
-    <fieldset className="text-sm">
+    <fieldset>
       <legend className="mb-1">Zdanie jest</legend>
       <div className="flex gap-4">
         {[
           ["Prawda", "prawdziwe"],
           ["Fałsz", "fałszywe"],
         ].map(([value, label]) => (
-          <label key={value} className="flex min-h-8 cursor-pointer items-center gap-1.5">
-            <input type="radio" className="h-4 w-4 accent-[var(--ok)]" name={name} checked={now === value} onChange={() => onChange(value)} />
+          <label key={value} className="flex min-h-11 cursor-pointer items-center gap-1.5">
+            <input type="radio" className="h-5 w-5 accent-[var(--ok)]" name={name} checked={now === value} onChange={() => onChange(value)} />
             {label}
           </label>
         ))}

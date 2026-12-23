@@ -1,0 +1,103 @@
+/* Prezentacja: konspekt na kartce, duży slajd i stół ze wszystkimi slajdami. */
+@layer components {
+  .outline-row {
+    @apply grid gap-x-2 py-2.5;
+    grid-template-columns: 2rem minmax(0, 1fr) auto;
+    border-top: 2px solid var(--line);
+  }
+  .outline-no {
+    @apply text-[1.1rem] leading-8 font-extrabold tabular-nums;
+  }
+  /* Pisze się wprost na kartce: linia pod spodem zamiast pudełka. */
+  .outline-input {
+    @apply block w-full rounded-md px-1.5 outline-none;
+    min-height: 2.25rem;
+    padding-block: 0.25rem;
+    resize: none;
+    field-sizing: content;
+    background: transparent;
+    border-bottom: 2px solid transparent;
+  }
+  .outline-input:hover,
+  .outline-input:placeholder-shown {
+    border-bottom-color: var(--line-firm);
+  }
+  .outline-input:focus {
+    border-bottom-color: var(--act);
+    background: var(--act-soft);
+  }
+  .outline-input:focus-visible {
+    outline: none;
+  }
+  .outline-tools {
+    @apply flex gap-1 self-start;
+  }
+  /* Na wąskim ekranie przyciski schodzą pod pola, żeby tytuł miał całą szerokość. */
+  @media (max-width: 40rem) {
+    .outline-tools {
+      grid-column: 2 / -1;
+      justify-content: flex-end;
+    }
+  }
+  /* Pole z fokusem przewija się nad przyklejony pasek, a nie pod niego. Na telefonie przewija się cała strona. */
+  .bench-stage:has(.outline-approve) {
+    scroll-padding-bottom: 7rem;
+  }
+  @media (max-width: 1023px) {
+    html:has(.bench[data-show="stage"] .outline-approve) {
+      scroll-padding-bottom: 13rem;
+    }
+  }
+  /* Zatwierdzenie jest pod ręką także przy długim konspekcie. */
+  .outline-approve {
+    @apply sticky z-10 mt-5 flex flex-wrap items-center gap-3 py-3;
+    /* Na telefonie nad stałym przyciskiem na dole ekranu, na komputerze przy samej krawędzi blatu. */
+    bottom: calc(4.25rem + env(safe-area-inset-bottom));
+    background: var(--panel);
+    border-top: 2px solid var(--line);
+  }
+  @media (min-width: 64rem) {
+    .outline-approve {
+      bottom: -2.5rem;
+    }
+  }
+
+  .slide-blank {
+    @apply flex aspect-video w-full items-center justify-center rounded-md border-2 border-dashed p-3 text-center;
+    border-color: var(--desk-firm);
+    color: var(--desk-soft);
+  }
+  .slide-open {
+    cursor: pointer;
+  }
+  .slide-open [data-part]:hover {
+    box-shadow: 0 0 0 2px #2d54a0;
+    border-radius: 3px;
+  }
+
+  .deck-table {
+    @apply grid gap-x-5 gap-y-4;
+    grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+    align-content: start;
+  }
+  .deck-table > li {
+    @apply relative;
+  }
+  /* Przycisk leży na całym slajdzie, więc nie trzeba zagnieżdżać slajdu w przycisku. */
+  .deck-open {
+    @apply absolute inset-0 cursor-pointer rounded-md;
+  }
+  .deck-open:hover {
+    box-shadow: 0 0 0 3px var(--desk-ink);
+  }
+  .deck-table > li:is([data-state="waiting"], [data-state="empty"], [data-state="busy"]) > :first-child {
+    opacity: 0.55;
+  }
+  .deck-note {
+    @apply mt-1.5 truncate text-sm font-semibold;
+    color: var(--desk-soft);
+  }
+  .deck-table > li[data-state="waiting"] .deck-note {
+    color: var(--desk-warn);
+  }
+}

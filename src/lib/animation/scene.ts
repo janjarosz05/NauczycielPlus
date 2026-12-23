@@ -200,7 +200,7 @@ export const COMMON_HELP: [string, string][] = [
   ["rodzaj: …", SCENE_KIND_LIST.map((k) => k.code).join(", ")],
   ["czas: 8", `czas sceny w sekundach (najwyżej ${LIMITS.maxDuration}); edytor powie, gdy treść potrzebuje więcej czasu albo tekstu jest za dużo do przeczytania`],
   ["napis: …", "napis na dole ekranu (opcjonalnie)"],
-  ["# …", "komentarz: silnik go pomija"],
+  ["# …", "notatka dla Ciebie, nie widać jej w filmiku"],
 ];
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));

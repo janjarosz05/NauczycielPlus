@@ -45,13 +45,13 @@ const BUDGET_CODES = /insufficient_quota|spend_limit|billing|credit/i;
 export function mapOpenAIError(status: number, err: OpenAIErrorBody, model: string): { error: AIError; retry: boolean } {
   const code = `${err.code ?? ""} ${err.type ?? ""}`;
   if (status === 401) {
-    return { error: new AIError("config", "Klucz OpenAI na serwerze nie działa. Właściciel strony musi go sprawdzić (zmienna OPENAI_API_KEY)."), retry: false };
+    return { error: new AIError("config", "AI na tej stronie przestało działać (klucz OpenAI). Daj znać osobie, która prowadzi stronę. Twoja praca jest zapisana."), retry: false };
   }
   if (status === 403) {
     return { error: new AIError("config", "OpenAI nie wpuszcza tego klucza do modelu albo z tego regionu. Właściciel strony musi to sprawdzić."), retry: false };
   }
   if (status === 404 || /model_not_found/.test(code)) {
-    return { error: new AIError("config", `Model „${model}” nie jest dostępny na koncie OpenAI. Właściciel strony musi zmienić OPENAI_MODEL.`), retry: false };
+    return { error: new AIError("config", `AI na tej stronie jest źle ustawione (model „${model}”). Daj znać osobie, która prowadzi stronę. Twoja praca jest zapisana.`), retry: false };
   }
   if (status === 429) {
     if (BUDGET_CODES.test(code)) {

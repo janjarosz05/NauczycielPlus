@@ -1,13 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { fillKey } from "./zadanie";
+import { fillKey, newExam, openOwnTaskForm } from "./zadanie";
 
 /** Strażnik liczy rachunki w kluczu klasówki na żywo, a zły klucz zostaje widoczny także po zapisaniu. */
 test("strażnik klucza w zadaniu zamkniętym", async ({ page }) => {
-  await page.goto("/klasowki");
-  await page.getByRole("button", { name: "+ Nowa klasówka" }).click();
-  await page.waitForURL(/\/klasowki\/.+/);
+  await newExam(page);
 
-  await page.getByRole("button", { name: "+ Dodaj własne zadanie" }).click();
+  await openOwnTaskForm(page);
   await page.getByLabel("Typ zadania").selectOption("zamkniete");
   await page.getByLabel("Treść zadania").fill("Ile to 3 · 4 + 2?");
   for (const [letter, text] of [["A", "12"], ["B", "14"], ["C", "20"], ["D", "18"]]) {
@@ -28,4 +26,7 @@ test("strażnik klucza w zadaniu zamkniętym", async ({ page }) => {
   await page.getByRole("button", { name: "Dodaj do klasówki" }).click();
   const item = page.getByTestId("exam-item");
   await expect(item.getByTestId("truth-box")).toContainText("Zaznaczona odpowiedź C (20) jest błędna");
+  // Uwagę widać też bez rozwijania zadania i na marginesie kartki.
+  await expect(item.locator(".item-head")).toContainText("kontrola ma uwagę");
+  await expect(page.getByTestId("sheet").locator(".sheet-flag")).toBeVisible();
 });

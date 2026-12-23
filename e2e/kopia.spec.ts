@@ -56,7 +56,7 @@ test("przypomnienie o kopii na stronie startowej: zapis do pliku albo „za tydz
   await page.addInitScript(() => localStorage.setItem("np.ui.welcomed", "true"));
   await page.goto("/");
   // Bez materiałów nie ma czego chronić.
-  await expect(page.getByTestId("start-cards")).toBeVisible();
+  await expect(page.getByRole("form", { name: "Nowy materiał" })).toBeVisible();
   await expect(page.getByTestId("backup-reminder")).toHaveCount(0);
 
   await page.goto("/klasowki");
@@ -81,7 +81,7 @@ test("przypomnienie o kopii na stronie startowej: zapis do pliku albo „za tydz
   await reminder.getByRole("button", { name: "Przypomnij za tydzień" }).click();
   await expect(reminder).toHaveCount(0);
   await page.reload();
-  await expect(page.getByTestId("start-cards")).toBeVisible();
+  await expect(page.getByRole("form", { name: "Nowy materiał" })).toBeVisible();
   await expect(reminder).toHaveCount(0);
 });
 

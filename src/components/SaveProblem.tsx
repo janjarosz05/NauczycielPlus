@@ -10,7 +10,7 @@ export function SaveProblem() {
     <div
       role="alert"
       data-testid="save-problem"
-      className="border-b border-red-300 bg-red-50 px-4 py-2 text-center text-sm text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100"
+      className="notice notice-danger"
     >
       <strong>Przeglądarka nie zapisała ostatnich zmian.</strong> Zabrakło miejsca albo zapis jest zablokowany (np. okno
       prywatne). Nie zamykaj tej karty i pobierz to, nad czym pracujesz, do PDF albo Worda.

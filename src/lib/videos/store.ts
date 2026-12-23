@@ -1,6 +1,6 @@
 "use client";
 
-import { createCollection, newId } from "../collection";
+import { createCollection, newId, type MaterialStart } from "../collection";
 import type { SceneProposal, StoryboardItem, TeacherProfile, Video } from "../types";
 
 /** Starsze sceny nie mają `forItem`: uzupełnia go z punktu scenariusza o tym samym id. */
@@ -35,14 +35,15 @@ export const copyVideo = videos.copy;
 /** Zapisuje gotowy filmik, np. złożony z prezentacji (fromPresentation.ts). */
 export const addVideo = videos.add;
 
-export function createVideo(profile: TeacherProfile): Video {
+/** `start`: to, co nauczyciel wpisał już na stronie startowej. Puste pola biorą wartości z profilu. */
+export function createVideo(profile: TeacherProfile, start: MaterialStart = {}): Video {
   const now = Date.now();
   return videos.add({
     id: newId(),
     title: "Nowy filmik",
     subject: profile.subject,
-    level: profile.level,
-    topic: "",
+    level: start.level?.trim() || profile.level,
+    topic: start.topic?.trim() ?? "",
     context: "",
     stage: "storyboard",
     storyboard: [],

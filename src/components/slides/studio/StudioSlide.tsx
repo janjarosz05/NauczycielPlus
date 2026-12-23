@@ -163,7 +163,8 @@ export function StudioSlide({ doc, theme, selected, onSelect, onDoc, onChange, o
     const move = { ArrowLeft: [-0.1, 0], ArrowRight: [0.1, 0], ArrowUp: [0, -0.1], ArrowDown: [0, 0.1] }[e.key];
     if (e.key === "Escape") {
       e.preventDefault();
-      target.blur();
+      // Fokus zostaje na slajdzie, więc Tab idzie dalej od początku jego elementów.
+      root.current?.focus({ preventScroll: true });
       onSelect(null);
     } else if (e.key === "Enter" && extra?.kind !== "strzalka") {
       e.preventDefault();
@@ -183,6 +184,7 @@ export function StudioSlide({ doc, theme, selected, onSelect, onDoc, onChange, o
   return (
     <div
       ref={root}
+      tabIndex={-1}
       className="studio-slide @container relative w-full select-none"
       data-testid="studio-slide"
       data-layout={doc.body.layout}

@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { openFold } from "./fold";
+import { newExam } from "./zadanie";
 
 /**
  * Prawdziwe AI bez wydawania pieniędzy: trasę /api/ai zastępuje tu udawany serwer,
@@ -39,7 +40,6 @@ test("kod dostępu w Profilu włącza prawdziwe AI", async ({ page }) => {
   const seen = await fakeServer(page, () => ({ ok: true, result: TASKS }));
   await page.goto("/");
   await expect(page.getByTestId("ai-mode")).toContainText("Prawdziwe AI czeka na kod dostępu.");
-  await expect(page.getByTestId("engine")).toHaveText("Silnik: prawdziwe AI czeka na kod dostępu");
 
   await page.getByTestId("ai-mode").getByRole("link", { name: "Profilu" }).click();
   await page.waitForURL(/\/profil/);
@@ -50,21 +50,19 @@ test("kod dostępu w Profilu włącza prawdziwe AI", async ({ page }) => {
 
   await panel.getByLabel("Nowy kod dostępu").fill(CODE);
   await panel.getByRole("button", { name: "Zapisz i sprawdź" }).click();
-  await expect(panel.getByTestId("ai-access-state")).toContainText("Działa. Propozycje pisze prawdziwe AI (OpenAI, model test-model).");
+  await expect(panel.getByTestId("ai-access-state")).toContainText("Działa. Propozycje pisze prawdziwe AI. Kod dostępu pasuje.");
   await expect(page.getByTestId("ai-mode")).toHaveText("Prawdziwe AI jest włączone. Każdą propozycję i tak sprawdzasz Ty.");
 
   // Imię z profilu zostaje w przeglądarce. Profil zapisuje się sam, bez przycisku.
   await page.getByRole("textbox", { name: "Jak się do Ciebie zwracać?" }).fill("Pani Anna");
   await expect(page.getByTestId("profile-saved")).toContainText("Zmiany zapisują się same");
 
-  await page.goto("/klasowki");
-  await page.getByRole("button", { name: "+ Nowa klasówka" }).click();
-  await page.waitForURL(/\/klasowki\/.+/);
-  await page.getByLabel("Temat", { exact: true }).fill("ułamki zwykłe");
+  await newExam(page);
+  await page.getByRole("textbox", { name: "Temat", exact: true }).fill("ułamki zwykłe");
   await page.getByLabel("Ile propozycji?").fill("2");
   await page.getByRole("button", { name: "Poproś AI o propozycje" }).click();
   await expect(page.getByTestId("inbox-summary")).toHaveText("Czeka na Twoją decyzję: 2");
-  await expect(page.getByText("Który ułamek jest największy?")).toBeVisible();
+  await expect(page.getByTestId("inbox-card").first().getByText("Który ułamek jest największy?")).toBeVisible();
 
   const tasks = seen.find((s) => s.op === "tasks");
   expect(tasks?.code).toBe(CODE);
@@ -80,15 +78,13 @@ test("przedmiot i klasa wpisane przy klasówce idą do AI zamiast tych z profilu
     localStorage.setItem("np.ui.welcomed", "true");
     localStorage.setItem("np.profile", JSON.stringify({ subject: "historia", level: "liceum, klasa 2" }));
   }, CODE);
-  await page.goto("/klasowki");
-  await page.getByRole("button", { name: "+ Nowa klasówka" }).click();
-  await page.waitForURL(/\/klasowki\/.+/);
+  await newExam(page);
   const more = await openFold(page, "exam-more");
   await more.getByRole("textbox", { name: "Przedmiot" }).fill("WOS");
   await more.getByRole("textbox", { name: "Klasa / poziom" }).fill("liceum, klasa 3");
-  await page.getByLabel("Temat", { exact: true }).fill("trójpodział władzy");
+  await page.getByRole("textbox", { name: "Temat", exact: true }).fill("trójpodział władzy");
   await page.getByRole("button", { name: "Poproś AI o propozycje" }).click();
-  await expect(page.getByText("Który ułamek jest największy?")).toBeVisible();
+  await expect(page.getByTestId("inbox-card").first().getByText("Który ułamek jest największy?")).toBeVisible();
 
   const tasks = seen.find((s) => s.op === "tasks");
   const profile = (JSON.parse(tasks?.body ?? "{}") as { input: { profile: { subject: string; level: string } } }).input.profile;
@@ -111,7 +107,7 @@ test("błąd prawdziwego AI: komunikat z serwera i „Spróbuj jeszcze raz”", 
   await expect(page.getByTestId("ai-mode")).toContainText("Prawdziwe AI jest włączone.");
   await page.getByRole("button", { name: "+ Nowa klasówka" }).click();
   await page.waitForURL(/\/klasowki\/.+/);
-  await page.getByLabel("Temat", { exact: true }).fill("ułamki zwykłe");
+  await page.getByRole("textbox", { name: "Temat", exact: true }).fill("ułamki zwykłe");
   await page.getByLabel("Ile propozycji?").fill("2");
   await page.getByRole("button", { name: "Poproś AI o propozycje" }).click();
   const alert = page.getByTestId("ai-error");
@@ -127,7 +123,7 @@ test("bez kodu AI nie podsuwa szablonów: komunikat z drogą do Profilu, żadnyc
   await expect(page.getByTestId("ai-mode")).toContainText("Do tego czasu AI nie przygotuje propozycji.");
   await page.getByRole("button", { name: "+ Nowa klasówka" }).click();
   await page.waitForURL(/\/klasowki\/.+/);
-  await page.getByLabel("Temat", { exact: true }).fill("unia lubelska");
+  await page.getByRole("textbox", { name: "Temat", exact: true }).fill("unia lubelska");
   await page.getByRole("button", { name: "Poproś AI o propozycje" }).click();
   await expect(page.getByTestId("ai-error")).toContainText("AI czeka na kod dostępu. Wpisz go w Profilu");
   await expect(page.getByTestId("inbox-card")).toHaveCount(0);
@@ -138,7 +134,7 @@ test("powitanie pyta o kod dostępu, gdy strona ma prawdziwe AI", async ({ page 
   await fakeServer(page, () => ({ ok: true, result: TASKS }));
   await page.goto("/");
   const welcome = page.getByTestId("welcome");
-  await expect(welcome.getByRole("heading")).toHaveText("Zanim zaczniesz: 4 krótkie pytania");
+  await expect(welcome.getByRole("heading")).toHaveText("Witaj w PoGodzinach. Cztery krótkie pytania na start.");
   await welcome.getByRole("textbox", { name: "Czego uczysz?" }).fill("historia");
   const code = welcome.getByLabel("Kod dostępu do AI");
   await code.fill("zly-kod");

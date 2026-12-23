@@ -38,7 +38,7 @@ const COMPUTABLE: TaskDraft[] = [
   closed("Ile to 25% z 80?", ["20", "25", "40", ""], "a)"),
 ];
 
-describe("grupa B: inne liczby i klucz policzony przez logikę", () => {
+describe("grupa B: inne liczby i klucz policzony przez aplikację", () => {
   it("zmienia liczby, liczy klucz i strażnik go potwierdza (każde zadanie, 25 losowań)", () => {
     for (const a of COMPUTABLE) {
       expect(confirmed(a), `klucz A: ${a.content}`).toBe(true);
@@ -178,7 +178,7 @@ describe("grupa B: inna kolejność odpowiedzi", () => {
   });
 });
 
-describe("grupa B: logika mówi, czego nie umie", () => {
+describe("grupa B: aplikacja mówi, czego nie umie", () => {
   const sameAs = (a: TaskDraft, note: string) => {
     const b = makeVariant(a, "n");
     expect(b.how).toBe("same");

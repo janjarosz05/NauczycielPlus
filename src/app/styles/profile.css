@@ -1,0 +1,399 @@
+/* Profil nauczyciela, wybór wyglądu materiałów oraz komunikaty kontroli i błędów AI. */
+
+@layer components {
+  /* ---------- Układ profilu: spis na blacie, obok biała kartka ---------- */
+
+  .profile {
+    @apply mx-auto grid w-full gap-x-10 px-4 pb-10 sm:px-8;
+    grid-template-columns: 13.5rem minmax(0, 48rem);
+    justify-content: center;
+    align-items: start;
+  }
+  .profile-side {
+    @apply sticky flex flex-col gap-4;
+    top: 1.25rem;
+  }
+  .profile-title {
+    @apply text-[1.9rem] leading-tight;
+  }
+  .profile-saved {
+    @apply text-sm;
+    color: var(--muted);
+  }
+  .profile-index ul {
+    @apply flex flex-col gap-1;
+  }
+  .profile-index a {
+    @apply flex items-center rounded-xl px-3.5 font-semibold whitespace-nowrap;
+    min-height: 2.75rem;
+    color: var(--desk-soft);
+  }
+  .profile-index a:hover {
+    color: var(--desk-ink);
+    background: var(--desk-raised);
+  }
+  .profile-index a[aria-current] {
+    color: var(--desk-ink);
+    background: var(--desk-deep);
+    box-shadow: inset 4px 0 0 var(--desk-ink);
+  }
+
+  .profile-sheet {
+    @apply min-w-0 px-5 sm:px-10;
+  }
+  .profile-part {
+    @apply space-y-4 py-8;
+    scroll-margin-top: 1rem;
+  }
+  .profile-part + .profile-part {
+    border-top: 2px solid var(--line);
+  }
+  .profile-part h2 {
+    @apply text-[1.35rem] leading-tight;
+  }
+  .profile-lead,
+  .looks-note {
+    max-width: 62ch;
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+  .profile-part h2 + .profile-lead {
+    margin-top: 0.35rem;
+  }
+  /* Część, której nagłówkiem jest sama zwijana sekcja. */
+  .profile-part-fold {
+    @apply py-4;
+  }
+  .profile-part-fold > .fold {
+    border-top: 0;
+  }
+  .profile-part-fold .fold-title {
+    @apply text-[1.35rem];
+    font-variation-settings: "CASL" 1;
+    font-weight: 800;
+  }
+
+  .profile-field {
+    @apply block space-y-1;
+  }
+  .profile-field > span,
+  .profile-group > legend,
+  .looks > legend {
+    @apply block text-base font-bold;
+  }
+  .profile-pair {
+    @apply grid gap-4 sm:grid-cols-2;
+  }
+  .profile-group {
+    @apply min-w-0 space-y-2;
+  }
+  .profile-group > legend {
+    margin-bottom: 0.5rem;
+  }
+  .profile-checks {
+    @apply flex flex-wrap gap-2;
+  }
+  .profile-check {
+    @apply flex cursor-pointer items-center gap-2.5 rounded-xl border-2 px-3.5 py-1.5;
+    min-height: 2.75rem;
+    border-color: var(--line);
+  }
+  .profile-check:has(input:checked) {
+    border-color: var(--act);
+    background: var(--act-soft);
+  }
+  .profile-check:has(input:disabled) {
+    cursor: default;
+  }
+  .profile-check input {
+    width: 1.15rem;
+    height: 1.15rem;
+    flex: none;
+    accent-color: var(--act);
+  }
+
+  .profile-more > summary {
+    @apply cursor-pointer font-semibold;
+    min-height: 2.75rem;
+    align-content: center;
+    color: var(--accent);
+  }
+
+  .grade-row {
+    @apply grid items-center gap-2;
+    grid-template-columns: minmax(0, 18rem) auto 5rem auto auto;
+    justify-content: start;
+  }
+  /* Na telefonie nazwa oceny dostaje cały wiersz, bo inaczej widać z niej tylko początek. */
+  @media (max-width: 599px) {
+    .grade-row {
+      grid-template-columns: auto 6rem auto 1fr;
+    }
+    .grade-row > :first-child {
+      grid-column: 1 / -1;
+      margin-top: 0.5rem;
+    }
+    .grade-row > button {
+      justify-self: end;
+    }
+  }
+  .grade-error {
+    @apply font-semibold;
+    color: var(--danger);
+  }
+  .grade-error::before {
+    content: "✗ " / "";
+  }
+
+  .ai-state {
+    @apply flex items-start gap-3;
+    max-width: 62ch;
+  }
+  .ai-mark {
+    @apply grid h-7 w-7 flex-none place-items-center rounded-full border-2 text-base font-extrabold;
+    border-color: currentColor;
+  }
+  .backup-status {
+    @apply rounded-xl px-4 py-3 font-medium;
+    background: var(--panel-sunk);
+  }
+
+  @media (max-width: 899px) {
+    .profile {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    /* Dzięki temu pasek spisu przykleja się na całej stronie, a nie tylko w obrębie swojej kolumny. */
+    .profile-side {
+      display: contents;
+    }
+    .profile-title {
+      @apply pb-1;
+    }
+    .profile-saved {
+      @apply pb-3;
+      order: 1;
+    }
+    .profile-index {
+      @apply sticky top-0 z-10 -mx-4 sm:-mx-8;
+      order: 2;
+      background: var(--desk);
+    }
+    .profile-index ul {
+      @apply relative flex-row overflow-x-auto px-4 py-2 sm:px-8;
+      scrollbar-width: none;
+    }
+    .profile-index a[aria-current] {
+      box-shadow: inset 0 -3px 0 var(--desk-ink);
+    }
+    .profile-sheet {
+      order: 3;
+    }
+    .profile-part {
+      scroll-margin-top: 4.25rem;
+    }
+  }
+
+  /* ---------- Wybór motywu i stylu wydruku: w profilu i w wąskim panelu warsztatu ---------- */
+
+  .looks {
+    @apply min-w-0 space-y-2.5;
+    container-type: inline-size;
+  }
+  .looks > legend {
+    margin-bottom: 0.5rem;
+  }
+  .looks-sub {
+    @apply pt-1 font-semibold;
+  }
+  .theme-grid,
+  .style-grid {
+    @apply grid gap-x-2 gap-y-3;
+  }
+  .theme-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .style-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  /* W panelu warsztatu trzy w rzędzie, żeby wybór motywu nie ciągnął się przez dwa ekrany. */
+  @container (min-width: 19rem) {
+    .theme-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @container (min-width: 34rem) {
+    .theme-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .style-grid {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+  }
+  .pick {
+    @apply relative block min-w-0 cursor-pointer text-center;
+  }
+  .pick-face {
+    @apply relative block rounded-xl p-1;
+    border: 3px solid var(--line);
+  }
+  .pick-page {
+    @apply flex justify-center py-2;
+    background: var(--panel-sunk);
+  }
+  .pick:hover .pick-face {
+    border-color: var(--line-firm);
+  }
+  .pick:has(input:checked) .pick-face {
+    border-color: var(--act);
+    background: var(--act-soft);
+  }
+  .pick:has(input:checked) .pick-face::after {
+    content: "✓" / "";
+    @apply absolute -top-2.5 -right-2.5 grid h-7 w-7 place-items-center rounded-full text-base font-extrabold;
+    background: var(--act);
+    color: var(--on-act);
+    box-shadow: 0 0 0 2px var(--panel);
+  }
+  .pick:has(input:focus-visible) .pick-face {
+    outline: 3px solid var(--act);
+    outline-offset: 3px;
+  }
+  .pick-name {
+    @apply mt-1 block text-[0.95rem] leading-tight;
+  }
+  .pick:has(input:checked) .pick-name {
+    font-weight: 800;
+  }
+  /* Miejsce na trzy wiersze, żeby wskazywanie myszą nie przesuwało tego, co niżej. */
+  .looks-hint {
+    max-width: 62ch;
+    min-height: 4.5em;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .looks-hint strong {
+    color: var(--foreground);
+  }
+  @container (min-width: 34rem) {
+    .looks-hint {
+      min-height: 3em;
+    }
+  }
+
+  .swatch {
+    @apply flex w-full overflow-hidden rounded-md;
+    aspect-ratio: 16 / 9;
+    container-type: inline-size;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
+    outline: 1px solid var(--line);
+  }
+  .swatch-letters {
+    @apply absolute leading-none font-bold;
+    left: 16%;
+    top: 16%;
+    font-size: 16cqw;
+  }
+
+  /* ---------- Edytor własnego motywu ---------- */
+
+  .own-editor {
+    @apply min-w-0 space-y-4 rounded-2xl p-4;
+    background: var(--panel-sunk);
+    container-type: inline-size;
+  }
+  .own-editor h3 {
+    @apply text-[1.15rem];
+  }
+  .own-editor-cols {
+    @apply flex flex-col-reverse gap-5;
+  }
+  .own-editor-fields,
+  .own-editor-preview {
+    @apply min-w-0;
+  }
+  .own-editor-fields {
+    @apply space-y-4;
+  }
+  .own-editor-preview {
+    @apply space-y-3;
+  }
+  @container (min-width: 36rem) {
+    .own-editor-cols {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+      align-items: start;
+    }
+    .own-editor-preview {
+      position: sticky;
+      top: 1rem;
+    }
+  }
+  .color-field {
+    @apply grid items-center gap-3;
+    grid-template-columns: 2.75rem minmax(0, 1fr) 6.75rem;
+  }
+  .color-field .input {
+    padding-inline: 0.5rem;
+  }
+  /* W wąskim panelu kod koloru schodzi pod opis, żeby opis nie łamał się po jednym słowie. */
+  @container (max-width: 23rem) {
+    .color-field {
+      grid-template-columns: 2.75rem minmax(0, 1fr);
+    }
+    .color-field .input {
+      grid-column: 2;
+      max-width: 8rem;
+    }
+  }
+  .color-well {
+    @apply cursor-pointer rounded-xl border-2 p-1;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-color: var(--line-firm);
+    background: var(--panel);
+  }
+  .own-problems {
+    @apply space-y-2 py-1 pl-3;
+    border-left: 4px solid var(--warn);
+  }
+
+  /* ---------- Kontrola aplikacji i błąd AI: pod propozycjami, bez ramki w ramce ---------- */
+
+  .truth {
+    @apply text-[0.95rem];
+    overflow-wrap: anywhere;
+  }
+  .truth summary {
+    @apply cursor-pointer;
+    min-height: 2.75rem;
+    align-content: center;
+    color: var(--muted);
+  }
+  .truth-open {
+    @apply space-y-1.5 py-0.5 pl-3;
+    border-left: 4px solid var(--warn);
+  }
+  .truth-bad {
+    border-left-color: var(--danger);
+  }
+  .truth-title {
+    @apply font-bold;
+  }
+  .truth-list {
+    @apply space-y-1;
+  }
+  .truth-note {
+    @apply mt-1 text-sm;
+    color: var(--muted);
+  }
+
+  .ai-error {
+    @apply flex flex-wrap items-center gap-3 rounded-xl p-3;
+    background: color-mix(in oklab, var(--panel-danger) 10%, var(--panel));
+    color: var(--panel-danger);
+  }
+  .ai-error > p {
+    @apply min-w-48 flex-1 font-semibold;
+  }
+}

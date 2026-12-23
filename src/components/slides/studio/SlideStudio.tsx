@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Strip, type StripItem } from "@/components/bench/Strip";
 import { Fold } from "@/components/Fold";
 import { useTheme } from "@/components/looks/ThemeContext";
 import { TruthBox } from "@/components/TruthBox";
@@ -14,50 +15,51 @@ import {
 } from "@/lib/presentations/parts";
 import { bodyArea, drawnText, drawSlide, takenAreas } from "@/lib/presentations/shapes";
 import type { SlideDraft, SlideExtra, SlideProposal } from "@/lib/types";
+import { nextWaiting, type SlideEntry } from "../deck";
 import { LayoutPicker } from "../LayoutPicker";
 import { SlideFields } from "../SlideFields";
-import { SlidePreview } from "../SlidePreview";
 import { focusText } from "./PartText";
 import { StudioSlide } from "./StudioSlide";
 import { Icon, StudioToolbar } from "./StudioToolbar";
 import { useSlideDoc } from "./useSlideDoc";
 
-/** Miejsce w prezentacji: punkt konspektu i jego slajd, o ile już jest. */
-export interface StudioItem {
-  id: string;
-  no: number;
-  title: string;
-  slide?: SlideProposal;
-}
-
 interface Props {
-  items: StudioItem[];
+  entries: SlideEntry[];
+  /** Ta sama taśma co w kroku 2. */
+  strip: StripItem[];
   openId: string;
   /** Element zaznaczony na wejściu, gdy nauczyciel kliknął go w podglądzie. */
   startPart: string | null;
   /** To, co nauczyciel wpisał o lekcji. Tam może być cytat ze źródła. */
   context: string;
   onOpen: (id: string) => void;
-  onClose: () => void;
+  /** Zamyka edytor i zostawia w kroku 2 wskazany slajd. */
+  onClose: (select: string) => void;
   /** Zapis w trakcie pracy, bez podejmowania decyzji. */
   onDraft: (slideId: string, draft: SlideDraft) => void;
   /** Nauczyciel przyjmuje slajd w tej postaci. */
   onAccept: (slideId: string, draft: SlideDraft) => void;
 }
 
-/** Edytor na cały ekran: z lewej wszystkie slajdy, w środku jeden duży, nad nim opcje zaznaczonego elementu. */
+/** Tryb poprawiania na cały ekran, ciąg dalszy warsztatu: panel z lewej, na blacie duży slajd i taśma. */
 export function SlideStudio(props: Props) {
   const ref = useRef<HTMLDialogElement>(null);
-  const item = props.items.find((i) => i.id === props.openId);
+  const entry = props.entries.find((e) => e.id === props.openId);
+  // Tryb deweloperski Reacta zamyka i otwiera dialog drugi raz, więc trzeba oddać kursor tam, gdzie stał.
+  const caret = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
-    return () => dialog?.close();
+    if (caret.current?.dataset.edit) focusText(caret.current);
+    return () => {
+      caret.current = dialog?.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+      dialog?.close();
+    };
   }, []);
-  if (!item?.slide) return null;
+  if (!entry?.slide) return null;
   return (
-    <dialog ref={ref} className="studio" aria-label={`Edycja slajdu ${item.no}`} data-testid="slide-studio" onCancel={(e) => e.preventDefault()}>
-      <Editor key={item.slide.id} {...props} item={item} slide={item.slide} />
+    <dialog ref={ref} className="studio" aria-label={`Edycja slajdu ${entry.no}`} data-testid="slide-studio" onCancel={(e) => e.preventDefault()}>
+      <Editor key={entry.slide.id} {...props} entry={entry} slide={entry.slide} />
     </dialog>
   );
 }
@@ -68,7 +70,7 @@ const ADD: { kind: SlideExtra["kind"]; label: string; icon: string }[] = [
   { kind: "strzalka", label: "Strzałka", icon: "M3 15 16 5M9.5 4.5H16.5V11" },
 ];
 
-function Editor({ items, item, slide, startPart, context, onOpen, onClose, onDraft, onAccept }: Props & { item: StudioItem; slide: SlideProposal }) {
+function Editor({ entries, strip, entry, slide, startPart, context, onOpen, onClose, onDraft, onAccept }: Props & { entry: SlideEntry; slide: SlideProposal }) {
   const theme = useTheme();
   const { doc, set, undo, redo, canUndo, canRedo } = useSlideDoc(() => openSlide(slide.draft));
   const [chosen, setChosen] = useState<string | null>(() => (startPart && hasPart(doc, startPart) ? startPart : null));
@@ -144,25 +146,66 @@ function Editor({ items, item, slide, startPart, context, onOpen, onClose, onDra
     else setNotice(`Na jednym slajdzie mieści się najwyżej ${MAX_EXTRAS} własnych elementów.`);
   };
 
+  // ---------- Fokus ----------
+
+  /** Element, z którego Alt+F10 przeszło do paska. */
+  const cameFrom = useRef<HTMLElement | null>(null);
+  const lastFocused = useRef<HTMLElement | null>(null);
+  // Po wejściu z taśmy na inny slajd fokus staje na tym slajdzie na taśmie.
+  useEffect(() => {
+    const dialog = root.current?.closest("dialog");
+    if (dialog?.contains(document.activeElement) && document.activeElement !== dialog) return;
+    root.current?.querySelector<HTMLElement>('.strip-item[aria-current="true"]')?.focus({ preventScroll: true });
+  }, []);
+  // Przycisk, który właśnie zniknął albo zgasł (Usuń, Cofnij, Wróć do wersji AI), oddaje fokus paskowi albo slajdowi.
+  useEffect(() => {
+    const el = lastFocused.current;
+    if (!el || (el.isConnected && !el.matches(":disabled"))) return;
+    const active = document.activeElement;
+    if (active && active !== el && active !== document.body && active.tagName !== "DIALOG") return;
+    lastFocused.current = null;
+    const target = root.current?.querySelector<HTMLElement>(".studio-toolbar button:not(:disabled)") ?? root.current?.querySelector<HTMLElement>(".studio-slide");
+    target?.focus({ preventScroll: true });
+  });
+
   // ---------- Przejścia ----------
 
+  /** Slajd tytułowy i puste punkty nie mają czego poprawiać, więc prowadzą z powrotem do kroku 2. */
+  const go = (to: string | null) => {
+    if (to && entries.some((e) => e.id === to && e.slide)) onOpen(to);
+    else onClose(to ?? entry.id);
+  };
   const leave = (to: string | null) => {
-    if (to === item.id) return;
+    if (to === entry.id) return;
     if (missing && doc !== saved && !leaving) return setLeaving({ to });
     save();
-    if (to) onOpen(to);
-    else onClose();
+    go(to);
   };
-  const waiting = [...items.filter((i) => i.no > item.no), ...items.filter((i) => i.no < item.no)].find((i) => i.slide?.decision === "pending");
+  const waiting = nextWaiting(entries, entry.id);
   const accept = () => {
     onAccept(slide.id, draft);
     setSaved(doc);
-    if (waiting) onOpen(waiting.id);
+    // Decyzja zapadła: wracamy do widoku decyzji, do następnego slajdu, który czeka.
+    onClose(waiting?.id ?? entry.id);
   };
 
   const keyDown = (e: KeyboardEvent) => {
     const key = e.key.toLowerCase();
-    if (e.ctrlKey || e.metaKey) {
+    const inBar = !!(e.target as HTMLElement).closest?.(".studio-toolbar");
+    if (e.altKey && e.key === "F10") {
+      const tool = selected && root.current?.querySelector<HTMLElement>(".studio-toolbar button:not(:disabled)");
+      if (!tool) return;
+      e.preventDefault();
+      if (!inBar) cameFrom.current = e.target as HTMLElement;
+      tool.focus();
+    } else if (e.key === "Escape" && inBar && selected) {
+      e.preventDefault();
+      const back = cameFrom.current;
+      if (back?.isConnected && back.closest(`[data-part="${CSS.escape(selected)}"]`)) {
+        if (back.dataset.edit) focusText(back);
+        else back.focus();
+      } else focusPart(selected);
+    } else if (e.ctrlKey || e.metaKey) {
       const text = selected ? drawnText(drawing, selected) : undefined;
       const act = key === "z" ? (e.shiftKey ? redo : undo) : key === "y" ? redo : null;
       const onSlide = !!(e.target as HTMLElement).closest?.("[data-part]");
@@ -194,50 +237,51 @@ function Editor({ items, item, slide, startPart, context, onOpen, onClose, onDra
 
   const status = missing ? `Jeszcze niezapisane. ${missing}` : unsaved ? "Zapisuję…" : canUndo ? "Zapisane" : "";
   return (
-    <div ref={root} className="flex h-full min-h-0 flex-col">
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-card px-3 py-2 sm:px-4">
-        <button type="button" className="btn" onClick={() => leave(null)}>
-          ← Wróć do prezentacji
+    <div ref={root} className="flex h-full min-h-0 flex-col" onFocus={(e) => (lastFocused.current = e.target as HTMLElement)}>
+      <header className="studio-top">
+        <button type="button" className="btn-desk max-lg:btn-icon" onClick={() => leave(null)}>
+          ← <span className="max-lg:sr-only">Wróć do prezentacji</span>
         </button>
-        <h2 className="text-sm font-semibold">
-          Slajd {item.no} <span className="font-normal text-muted">z {items.length + 1}</span>
+        <h2 className="text-lg whitespace-nowrap sm:text-xl">
+          Slajd {entry.no} <span className="font-normal text-muted max-sm:sr-only">z {entries.length + 1}</span>
         </h2>
-        <span className={kept ? "badge-kept" : "badge-wait"}>{kept ? "W prezentacji" : "Czeka na Twoją decyzję"}</span>
-        <p className="min-w-0 flex-1 basis-40 text-sm text-muted" role="status" data-testid="studio-status">
+        {/* Gdy jest ciasno, „czeka” mówi już sam przycisk akceptacji obok. */}
+        <span className={kept ? "badge-kept" : "badge-wait max-md:sr-only"}>{kept ? "W prezentacji" : "Czeka na Twoją decyzję"}</span>
+        <p className={`min-w-0 flex-1 text-muted ${notice || missing ? "max-lg:order-last max-lg:basis-full" : "basis-0 truncate max-sm:sr-only"}`} role="status" data-testid="studio-status">
           {notice || status}
         </p>
-        <div className="flex items-center gap-1">
-          <button type="button" className="tool" title="Cofnij (Ctrl+Z)" aria-label="Cofnij" disabled={!canUndo} onClick={undo}>
+        <div className="ml-auto flex items-center gap-1 sm:gap-2">
+          <button type="button" className="btn-desk btn-icon" title="Cofnij (Ctrl+Z)" aria-label="Cofnij" disabled={!canUndo} onClick={undo}>
             <Icon d="M7 4 3 8l4 4M3 8h9a5 5 0 0 1 0 10h-2" />
           </button>
-          <button type="button" className="tool" title="Ponów (Ctrl+Y)" aria-label="Ponów" disabled={!canRedo} onClick={redo}>
+          <button type="button" className="btn-desk btn-icon" title="Ponów (Ctrl+Y)" aria-label="Ponów" disabled={!canRedo} onClick={redo}>
             <Icon d="m13 4 4 4-4 4M17 8H8a5 5 0 0 0 0 10h2" />
           </button>
           {!kept && (
-            <button type="button" className="btn btn-accept ml-1" disabled={!!missing} onClick={accept}>
-              {changed ? "✓ Akceptuj moją wersję" : problems > 0 ? "✓ Akceptuj mimo uwag" : "✓ Akceptuj"}
+            <button type="button" className="btn-go whitespace-nowrap max-sm:px-3" disabled={!!missing} onClick={accept}>
+              ✓ Akceptuj
+              {(changed || problems > 0) && <span className="max-sm:sr-only">{changed ? " moją wersję" : " mimo uwag"}</span>}
             </button>
           )}
         </div>
       </header>
 
       {leaving && (
-        <div role="alertdialog" aria-label="Slajd jest niedokończony" className="flex flex-wrap items-center gap-2 border-b border-border bg-card px-4 py-2 text-sm">
+        <div role="alertdialog" aria-label="Slajd jest niedokończony" className="flex flex-wrap items-center gap-2 bg-card px-4 py-2">
           <p>
             <strong>Slajd jest niedokończony.</strong> {missing}
           </p>
           <button type="button" className="btn-primary" autoFocus onClick={() => setLeaving(null)}>
             Dokończę
           </button>
-          <button type="button" className="btn" onClick={() => (leaving.to ? onOpen(leaving.to) : onClose())}>
+          <button type="button" className="btn" onClick={() => go(leaving.to)}>
             Wyjdź bez ostatnich zmian
           </button>
         </div>
       )}
 
       <div className="studio-body">
-        <Strip items={items} current={item.id} onGo={leave} />
-        <main
+        <div
           className="studio-stage"
           onPointerDown={(e) => {
             if (e.target === e.currentTarget) setChosen(null);
@@ -256,15 +300,17 @@ function Editor({ items, item, slide, startPart, context, onOpen, onClose, onDra
               onNotice={setNotice}
             />
           </div>
-          <p className="hidden text-center text-xs text-muted lg:block">
-            Enter dodaje następny element, Esc kończy pisanie, Delete usuwa zaznaczony, Ctrl+Z cofa.
+          <p className="studio-keys">
+            Enter dodaje element, Esc kończy pisanie, Delete usuwa, Ctrl+Z cofa. Alt+F10 otwiera opcje elementu, Esc z nich wraca.
           </p>
-        </main>
-        <aside className="studio-panel" aria-label="Układ i dodatki">
-          <LayoutPicker value={doc.body.layout} onChange={(to) => change({ doc: setLayout(doc, to), select: null })} />
-          <div className="space-y-1.5">
-            <p className="text-sm">Dodaj na slajd</p>
-            <div className="flex flex-wrap gap-1.5">
+          <div className="min-w-0">
+            <Strip label="Slajdy" one="Slajd" items={strip} current={entry.id} onSelect={leave} />
+          </div>
+        </div>
+        <aside className="panel studio-panel" aria-label="Układ i dodatki">
+          <div className="space-y-2">
+            <p className="font-bold">Dodaj na slajd</p>
+            <div className="flex flex-wrap gap-2">
               {addLabel(doc.body) && (
                 <button
                   type="button"
@@ -284,26 +330,29 @@ function Editor({ items, item, slide, startPart, context, onOpen, onClose, onDra
                 </button>
               ))}
             </div>
-            {selected && extraOf(doc, selected) && <p className="text-xs text-muted">Przeciągnij element w dowolne miejsce. Niebieskie kropki zmieniają rozmiar.</p>}
+            {selected && extraOf(doc, selected) && <p className="text-sm text-muted">Przeciągnij element w dowolne miejsce. Niebieskie kropki zmieniają rozmiar.</p>}
           </div>
+          <LayoutPicker value={doc.body.layout} onChange={(to) => change({ doc: setLayout(doc, to), select: null })} />
           <TruthBox checks={checks} />
-          <Fold title="Treść w polach" hint="to samo co na slajdzie, w zwykłych polach" open={narrow} testId="studio-fields">
-            <label className="block text-sm">
-              Tytuł slajdu
-              <input className="input" value={doc.title} onChange={(e) => update({ ...doc, title: e.target.value }, "text:title")} />
-            </label>
-            <SlideFields body={doc.body} onChange={(body) => update(replaceBody(doc, body), "fields")} />
-          </Fold>
-          <label className="block text-sm">
-            Notatki dla Ciebie (nie widać ich na slajdzie)
-            <textarea className="input min-h-20" value={doc.notes} onChange={(e) => update({ ...doc, notes: e.target.value }, "notes")} />
+          <div>
+            <Fold title="Treść w polach" hint="to samo co na slajdzie" open={narrow} testId="studio-fields">
+              <label className="block">
+                Tytuł slajdu
+                <input className="input mt-1" value={doc.title} onChange={(e) => update({ ...doc, title: e.target.value }, "text:title")} />
+              </label>
+              <SlideFields body={doc.body} onChange={(body) => update(replaceBody(doc, body), "fields")} />
+            </Fold>
+          </div>
+          <label className="block">
+            <span className="font-bold">Notatki dla Ciebie</span> <span className="text-sm text-muted">(nie widać ich na slajdzie)</span>
+            <textarea className="input mt-1 min-h-20" value={doc.notes} onChange={(e) => update({ ...doc, notes: e.target.value }, "notes")} />
           </label>
           {changed && (
             <button type="button" className="btn" onClick={() => change({ doc: openSlide(slide.original), select: null })}>
               Wróć do wersji AI
             </button>
           )}
-          <p className="text-xs text-muted">Zmiany zapisują się same. {kept ? "Ten slajd jest już w prezentacji." : "Do prezentacji slajd trafi dopiero po Twojej akceptacji."}</p>
+          <p className="text-sm text-muted">Zmiany zapisują się same. {kept ? "Ten slajd jest już w prezentacji." : "Slajd trafi do prezentacji po Twojej akceptacji."}</p>
         </aside>
       </div>
     </div>
@@ -319,44 +368,4 @@ function placeCaret(root: HTMLElement | null, wanted: { current: string | null }
   if (text) focusText(text);
   else box?.focus();
   if (text || box) wanted.current = null;
-}
-
-/** Miniatury wszystkich slajdów. Slajd bez propozycji jest tylko podpisem. */
-function Strip({ items, current, onGo }: { items: StudioItem[]; current: string; onGo: (id: string) => void }) {
-  const ref = useRef<HTMLOListElement>(null);
-  useEffect(() => {
-    ref.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [current]);
-  return (
-    <nav className="studio-strip" aria-label="Slajdy">
-      <ol ref={ref}>
-        {items.map((i) => (
-          <li key={i.id} className="relative">
-            {i.slide ? (
-              <>
-                <div inert>
-                  <SlidePreview draft={i.slide.draft} />
-                </div>
-                <button
-                  type="button"
-                  className="studio-thumb"
-                  aria-current={i.id === current || undefined}
-                  aria-label={`Slajd ${i.no}: ${i.slide.draft.title}${isKeptSlide(i.slide) ? "" : ", czeka na decyzję"}`}
-                  onClick={() => onGo(i.id)}
-                />
-                <span className="studio-no" data-kept={isKeptSlide(i.slide) || undefined}>
-                  {isKeptSlide(i.slide) ? "✓ " : ""}
-                  {i.no}
-                </span>
-              </>
-            ) : (
-              <div className="flex aspect-video items-center justify-center rounded-md border border-dashed border-border p-1 text-center text-xs text-muted">
-                Slajd {i.no}: jeszcze bez propozycji
-              </div>
-            )}
-          </li>
-        ))}
-      </ol>
-    </nav>
-  );
 }

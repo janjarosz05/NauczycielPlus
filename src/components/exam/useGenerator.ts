@@ -6,6 +6,7 @@ import { aiErrorMessage } from "@/lib/ai/errors";
 import { profileForMaterial } from "@/lib/ai/protocol";
 import * as ops from "@/lib/exams/ops";
 import { newId } from "@/lib/exams/store";
+import { titleFromTopic } from "@/lib/title";
 import type { Exam, TaskType, TeacherProfile } from "@/lib/types";
 
 /** Zmiana klasówki: każda idzie przez czystą funkcję z lib/exams/ops.ts. */
@@ -26,14 +27,11 @@ export const askLabel = (withMaterial: boolean, more: boolean) =>
       ? "Poproś o kolejne propozycje"
       : "Poproś AI o propozycje";
 
-const isDefaultTitle = (title: string) => !title.trim() || title.trim() === "Nowa klasówka";
-const capitalize = (t: string) => t.charAt(0).toLocaleUpperCase("pl") + t.slice(1);
-
 /**
- * Prośba do AI o zadania. Stan jest tu, a nie w formularzu, bo widać go w dwóch miejscach:
- * przycisk u góry i postęp w kolumnie propozycji.
+ * Prośba do AI o zadania. Stan jest tu, a nie w formularzu, bo widać go w dwóch krokach: przycisk przy temacie
+ * i postęp przy zadaniach. `onAsk` otwiera krok z zadaniami, żeby od razu było widać, że coś się dzieje.
  */
-export function useGenerator(exam: Exam, profile: TeacherProfile, up: Up, inboxRef: React.RefObject<HTMLDivElement | null>) {
+export function useGenerator(exam: Exam, profile: TeacherProfile, up: Up, onAsk: () => void) {
   const [count, setCount] = useState(5);
   const [types, setTypes] = useState<TaskType[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -53,16 +51,6 @@ export function useGenerator(exam: Exam, profile: TeacherProfile, up: Up, inboxR
     return () => window.clearInterval(timer);
   }, [busy]);
 
-  /** Przewija do propozycji, gdy nie są widoczne: nauczyciel ma od razu zobaczyć, że coś się dzieje. */
-  function showInbox() {
-    const el = inboxRef.current;
-    if (!el) return;
-    const box = el.getBoundingClientRect();
-    if (box.top >= 0 && box.top < window.innerHeight * 0.6) return;
-    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    el.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
-  }
-
   /** `focus`: fragmenty tekstu lekcji bez zadań; AI układa wtedy po jednym zadaniu z każdego (najwyżej 8). */
   async function generate(focus?: string[]) {
     lastFocus.current = focus;
@@ -71,7 +59,7 @@ export function useGenerator(exam: Exam, profile: TeacherProfile, up: Up, inboxR
     setError("");
     setSeconds(0);
     setBusy(true);
-    requestAnimationFrame(showInbox);
+    onAsk();
     const topic = exam.topic.trim();
     const material = exam.material?.trim();
     try {
@@ -85,13 +73,9 @@ export function useGenerator(exam: Exam, profile: TeacherProfile, up: Up, inboxR
       });
       up((e) => ({
         ...ops.append(e, drafts.map((d) => ops.newProposal(newId(), d))),
-        // Klasówka bez własnego tytułu dostaje temat: na wydruku i na liście lepiej niż „Nowa klasówka”.
-        title: isDefaultTitle(e.title) && topic ? capitalize(topic) : e.title,
+        title: titleFromTopic(e.title, topic),
       }));
-      requestAnimationFrame(() => {
-        showInbox();
-        document.getElementById("proposals-heading")?.focus({ preventScroll: true });
-      });
+      requestAnimationFrame(() => document.getElementById("proposals-heading")?.focus({ preventScroll: true }));
     } catch (err) {
       setError(aiErrorMessage(err));
     } finally {

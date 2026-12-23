@@ -106,7 +106,16 @@ export function move(e: Exam, id: string, direction: -1 | 1): Exam {
   return { ...e, items };
 }
 
-/** Wstawia nowe elementy zaraz za wskazanym (np. zamiennik za odrzuconą propozycją). */
+/**
+ * Świeżo zaakceptowane zadanie idzie na koniec kartki. To, co już na niej leży, zostaje na miejscu,
+ * a podgląd „tak będzie wyglądać po akceptacji” pokazuje prawdę także wtedy, gdy nauczyciel decyduje nie po kolei.
+ */
+export function placeLast(e: Exam, id: string): Exam {
+  const item = e.items.find((p) => p.id === id);
+  return item ? { ...e, items: [...e.items.filter((p) => p !== item), item] } : e;
+}
+
+/** Wstawia nowe elementy zaraz za wskazanym (np. inne zadanie za odrzuconą propozycją). */
 export function insertAfter(e: Exam, id: string, added: Item[]): Exam {
   const i = e.items.findIndex((p) => p.id === id);
   if (i < 0) return { ...e, items: [...e.items, ...added] };

@@ -37,6 +37,7 @@ npm test        # testy logiki, silnika animacji i eksportu
 5. `src/lib/export/`: jeden model dokumentu, z którego powstają pliki.
    `sheet.ts` → `pdf.ts` (pdfmake) i `docx.ts` (docx): arkusz dla ucznia i klucz odpowiedzi.
    `deck.ts` → `pptx.ts` (pptxgenjs): prezentacja z notatkami dla nauczyciela.
+   `preview.ts` liczy podział tej samej klasówki na strony, więc kartka na ekranie kończy się tam, gdzie kartka z drukarki.
    Do plików trafia tylko to, o czym zdecydował nauczyciel.
    Układy slajdów (`src/lib/presentations/`): oprócz punktów slajd może być osią czasu, schematem
    przyczyna → skutek, porównaniem, cytatem ze źródła albo pytaniem do klasy. Treść to nadal zwykłe linie
@@ -71,12 +72,14 @@ npm test        # testy logiki, silnika animacji i eksportu
      odcienie w innej jasności; motyw zapisze się dopiero po poprawce. Rachunki na kolorach: `src/lib/color.ts`.
    - `src/lib/export/sheetStyle.ts`: 5 stylów wydruku klasówki (klasyczny, oszczędny, duży druk,
      w kratkę, z ramkami). Dotyczą arkusza ucznia, klucz zawsze wygląda tak samo.
-8. `src/components/`: karty propozycji, formularze, podgląd slajdu, edytor konspektu,
-   odtwarzacz scen, edytor kodu sceny z podglądem na żywo, edytor scenariusza,
-   wybór motywu i stylu wydruku, edytor własnego motywu (`looks/`).
-9. `src/app/*`: strony. `/klasowki/[id]`: po lewej propozycje AI, po prawej „Twoja klasówka”.
-   `/prezentacje/[id]`: najpierw konspekt, potem decyzja o każdym slajdzie.
-   `/filmiki/[id]`: najpierw scenariusz, potem decyzja o każdej scenie, na końcu zapis filmiku.
+8. `src/components/`: interfejs. Wspólny układ dla wszystkich materiałów jest w `bench/`: `Workbench` (panel z trzema
+   krokami i blat, na którym leży materiał), `Move` („Twój ruch”: akceptuj, popraw, odrzuć) i `Strip` (taśma slajdów
+   albo scen). Reszta według materiału: `exam/` i `tasks/`, `slides/`, `video/`, `looks/` (motywy i styl wydruku),
+   `materials/` i `start/` (biurko i listy), `profile/`, `shell/` (menu i wygląd aplikacji).
+   Zasady wyglądu, kolorów i słów: [docs/wyglad.md](docs/wyglad.md).
+9. `src/app/*`: strony. `/` to biurko: jedno zdanie, od którego zaczyna się nowy materiał, i to, co już na nim leży.
+   `/klasowki/[id]`: Temat, Zadania, Wydruk. `/prezentacje/[id]`: Temat, Slajdy, Pobranie.
+   `/filmiki/[id]`: Temat, Sceny, Pobranie. Style leżą w `src/app/globals.css` (kolory i przyciski) i `src/app/styles/`.
 
 ## Prawdziwe AI (OpenAI) na serwerze
 

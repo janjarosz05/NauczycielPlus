@@ -11,9 +11,9 @@ export default function KlasowkiPage() {
   return (
     <MaterialsPage
       kind="exam"
-      lead="AI proponuje zadania, Ty decydujesz, co trafi na kartkę."
+      lead="AI proponuje zadania, Ty decydujesz."
       createLabel="+ Nowa klasówka"
-      emptyText="Nie masz jeszcze żadnej klasówki. Zacznij od przycisku „Nowa klasówka”."
+      emptyText="Nie masz jeszcze żadnej klasówki. Tu położy się pierwsza."
       onCreate={() => router.push(`/klasowki/${createExam(profile).id}`)}
       onCopy={(m) => copyExam(m.id)}
       onDelete={(m) => deleteExam(m.id)}

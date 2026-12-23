@@ -1,13 +1,13 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
-import { fillKey } from "./zadanie";
+import { addOwnTask, goStep, newExam, type OwnTask } from "./zadanie";
 
 /**
  * Wydruk klasówki, klikany jak przez nauczyciela historii: zwykły arkusz, który algorytm „mniej kartek”
  * mieści na jednej stronie, i wersja dostosowana tej samej klasówki (większe pismo, ramki, polecenia).
- * Liczbę stron czytamy z pobranego pliku, bo liczy się kartka, a nie podgląd.
+ * Liczbę stron czytamy z pobranego pliku, bo liczy się kartka, i sprawdzamy, że podgląd na ekranie dzieli się tak samo.
  */
-const TASKS: { type: string; content: string; key: string; points: string; options?: string[] }[] = [
+const TASKS: OwnTask[] = [
   { type: "zamkniete", content: "W którym roku zawarto unię lubelską?", key: "B", points: "1", options: ["1385", "1569", "1573", "1791"] },
   { type: "prawda-falsz", content: "Artykuły henrykowskie jako pierwszy zaprzysiągł Henryk Walezy w 1573 roku.", key: "Prawda", points: "1" },
   { type: "uzupelnianie", content: "Pierwszą wolną elekcję przeprowadzono w roku ________, a królem wybrano ________________.", key: "1573, Henryk Walezy", points: "2" },
@@ -38,20 +38,11 @@ test("wydruk: zwykły arkusz mieści się na jednej kartce, wersja dostosowana m
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
 
-  await page.goto("/klasowki");
-  await page.getByRole("button", { name: "+ Nowa klasówka" }).click();
-  await page.waitForURL(/\/klasowki\/.+/);
+  await newExam(page);
   await page.getByLabel("Tytuł klasówki").fill("Rzeczpospolita w XVI wieku");
-  for (const t of TASKS) {
-    await page.getByRole("button", { name: "+ Dodaj własne zadanie" }).click();
-    await page.getByLabel("Typ zadania").selectOption(t.type);
-    await page.getByLabel("Treść zadania").fill(t.content);
-    for (const [i, text] of (t.options ?? []).entries()) await page.getByLabel(`Odpowiedź ${"ABCD"[i]}`).fill(text);
-    await fillKey(page, t.type, t.key);
-    await page.getByLabel("Punkty").fill(t.points);
-    await page.getByRole("button", { name: "Dodaj do klasówki" }).click();
-  }
+  for (const t of TASKS) await addOwnTask(page, t);
   await expect(page.getByTestId("exam-item")).toHaveCount(TASKS.length);
+  await goStep(page, "Wydruk");
   await expect(page.getByTestId("export-panel")).toContainText("W pliku: 6 zadań, razem 11 pkt.");
   await expect(page.getByTestId("adapted-hint")).toContainText("te same zadania i ten sam klucz");
 
@@ -59,11 +50,20 @@ test("wydruk: zwykły arkusz mieści się na jednej kartce, wersja dostosowana m
   const sheet = await download(page, "Arkusz dla ucznia (PDF)");
   expect(sheet.name).toBe("rzeczpospolita-w-xvi-wieku.pdf");
   expect(sheet.pages).toBe(1);
+  // Kartka na ekranie dzieli się na strony tak samo jak plik.
+  const pages = page.getByTestId("sheet").locator("[data-page]");
+  await expect(pages).toHaveCount(sheet.pages);
 
   // Wersja dostosowana: ten sam plik z innym układem; nie jest ściskana, więc zajmuje więcej kartek.
   const adapted = await download(page, "Arkusz dostosowany (PDF)");
   expect(adapted.name).toBe("rzeczpospolita-w-xvi-wieku-dostosowany.pdf");
   expect(adapted.pages).toBeGreaterThan(1);
+  await expect(page.getByTestId("sheet")).toContainText("Zakreśl literę przy jednej dobrej odpowiedzi.");
+  await expect(pages).toHaveCount(adapted.pages);
+
+  const key = await download(page, "Klucz odpowiedzi (PDF)");
+  await expect(page.getByTestId("sheet")).toContainText("Np. eksport zboża, tolerancja, renesans.");
+  await expect(pages).toHaveCount(key.pages);
 
   const word = page.waitForEvent("download");
   await page.getByTestId("export-panel").getByRole("button", { name: "Arkusz dostosowany (Word)" }).click();

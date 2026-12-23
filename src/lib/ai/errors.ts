@@ -13,7 +13,7 @@ const MESSAGES: Record<AIErrorKind, string> = {
   format: "AI odpowiedziało w złym formacie, więc tej odpowiedzi nie pokazuję. Spróbuj jeszcze raz.",
   unknown: "AI nie odpowiedziało. Twoja praca jest zapisana, spróbuj jeszcze raz.",
   access: "Kod dostępu do AI jest zły albo go brakuje. Wpisz go w Profilu.",
-  config: "Prawdziwe AI nie jest jeszcze ustawione na serwerze. Do tego czasu działa tryb próbny.",
+  config: "AI nie jest jeszcze włączone na tej stronie, więc działa tryb próbny.",
   budget: "Dzisiejszy limit wydatków na AI się wyczerpał. Twoja praca jest zapisana; AI wróci jutro.",
 };
 

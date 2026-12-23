@@ -56,7 +56,7 @@ export const getAiState = (): AiState => state;
 
 /** Komunikat, gdy serwer ma AI, ale ta przeglądarka nie ma dobrego kodu. */
 export const NEEDS_CODE_MESSAGE =
-  "AI czeka na kod dostępu. Wpisz go w Profilu, w części „Prawdziwe AI”, a potem spróbuj jeszcze raz.";
+  "AI czeka na kod dostępu. Wpisz go w Profilu, w części „AI”, a potem spróbuj jeszcze raz.";
 
 /** Komunikat, gdy nie udało się zapytać serwera, czy AI działa. */
 export const OFFLINE_MESSAGE =

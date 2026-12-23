@@ -1,21 +1,31 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useId } from "react";
+import { focusMovePair } from "@/components/bench/focus";
+import { useFormFocus } from "@/components/bench/useFormFocus";
+import { useKeepFocus } from "@/components/bench/useKeepFocus";
+import { shortType } from "@/components/exam/TopicStep";
 import { TruthBox } from "@/components/TruthBox";
 import { checkTask } from "@/lib/exams/guard";
 import { groundTask, type MaterialIndex } from "@/lib/exams/material";
 import { isOwn, isVariantStale, type Item } from "@/lib/exams/ops";
 import { plPoints } from "@/lib/pl";
-import { TASK_TYPE_LABELS, type TaskDraft, type TaskVariant } from "@/lib/types";
+import type { TaskDraft } from "@/lib/types";
 import { SourceLine } from "./SourceLine";
 import { TaskForm } from "./TaskForm";
 import { TaskView } from "./TaskView";
+import { VariantB, type VariantActions } from "./VariantB";
 
 interface Props {
   item: Item;
   no: number;
   isFirst: boolean;
   isLast: boolean;
+  /** Rozwinięte jest jedno zadanie naraz, to samo, które jest zaznaczone na kartce. */
+  open: boolean;
+  editing: boolean;
+  onToggle: () => void;
+  onEditing: (on: boolean) => void;
   onMove: (direction: -1 | 1) => void;
   onSaveEdit: (draft: TaskDraft) => void;
   onTakeOut: () => void;
@@ -26,153 +36,119 @@ interface Props {
   material?: MaterialIndex | null;
 }
 
-interface VariantActions {
-  onReroll: () => void;
-  onSaveEdit: (draft: TaskDraft) => void;
-  onReset: () => void;
-  onKeep: () => void;
+function originOf(item: Item): string {
+  if (isOwn(item)) return "Twoje zadanie";
+  const from = item.draft.sample || item.original?.sample ? "Z szablonu" : "Z AI";
+  return item.decision === "edited" ? `${from}, poprawione przez Ciebie` : `${from}, zaakceptowane`;
 }
 
-const HOW: Record<TaskVariant["how"], { label: string; cls: string }> = {
-  numbers: { label: "inne liczby, klucz policzony przez logikę", cls: "text-ok" },
-  options: { label: "inna kolejność odpowiedzi", cls: "text-ok" },
-  same: { label: "to samo zadanie co w grupie A", cls: "text-amber-700" },
-  own: { label: "Twoja wersja", cls: "text-ok" },
-};
-
-/** Wersja zadania dla grupy B: co zrobiła logika, z możliwością innego losowania i własnej wersji. */
-function VariantB({ item, variant, actions }: { item: Item; variant: TaskVariant; actions: VariantActions }) {
-  const [editing, setEditing] = useState(false);
-  const checks = checkTask(variant.draft);
-  const how = HOW[variant.how];
-  return (
-    <div className="space-y-2 rounded-md border border-border bg-background p-3 text-sm" data-testid="variant-b">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <strong className="text-sm">Grupa B</strong>
-        <span className={how.cls}>{how.label}</span>
-      </div>
-      {editing ? (
-        <TaskForm
-          initial={variant.draft}
-          lockPoints
-          saveLabel="Zapisz wersję B"
-          onSave={(d) => {
-            actions.onSaveEdit(d);
-            setEditing(false);
-          }}
-          onCancel={() => setEditing(false)}
-        />
-      ) : (
-        <>
-          {variant.how !== "same" && <TaskView draft={variant.draft} />}
-          <p className="text-muted">{variant.note}</p>
-          {isVariantStale(item) && (
-            <div className="space-y-2 rounded-md bg-card p-2 text-amber-700" data-testid="variant-stale">
-              <p>Zadanie w grupie A zmieniło się, odkąd powstała Twoja wersja B. Sprawdź, czy nadal do siebie pasują.</p>
-              <div className="flex flex-wrap gap-2">
-                <button className="btn" onClick={actions.onKeep}>
-                  Zostaw moją wersję B
-                </button>
-                <button className="btn" onClick={actions.onReset}>
-                  Policz wersję B od nowa
-                </button>
-              </div>
-            </div>
-          )}
-          {checks.some((c) => c.status === "problem") && <TruthBox checks={checks} />}
-          <div className="flex flex-wrap gap-2">
-            {(variant.how === "numbers" || variant.how === "options") && (
-              <button className="btn" onClick={actions.onReroll}>
-                {variant.how === "numbers" ? "Wylosuj inne liczby" : "Wylosuj inną kolejność"}
-              </button>
-            )}
-            <button className="btn" onClick={() => setEditing(true)}>
-              ✎ {variant.how === "same" ? "Wpisz własną wersję B" : "Popraw wersję B"}
-            </button>
-            {variant.how === "own" && (
-              <button className="btn" onClick={actions.onReset}>
-                Wróć do wersji logiki
-              </button>
-            )}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-/** Zadanie, które nauczyciel umieścił w klasówce. */
-export function ExamItemCard({ item, no, isFirst, isLast, onMove, onSaveEdit, onTakeOut, onRevertToAi, groupB, material }: Props) {
-  const [editing, setEditing] = useState(false);
+/** Zadanie, które leży na kartce: jeden wiersz, a po kliknięciu treść z kluczem i działania. */
+export function ExamItemCard(props: Props) {
+  const { item, no, isFirst, isLast, open, editing, onToggle, onEditing, onMove, onSaveEdit, onTakeOut, onRevertToAi, groupB, material } = props;
+  const bodyId = useId();
+  const { form, opener } = useFormFocus(open && editing);
+  const { ref: box, onFocus } = useKeepFocus<HTMLLIElement>(".item-head");
   const own = isOwn(item);
   const { draft } = item;
   const grounding = material ? groundTask(draft, material) : null;
   const checks = [...checkTask(draft), ...(grounding?.checks ?? [])];
-  const from = item.draft.sample || item.original?.sample ? "Z szablonu" : "Z AI";
-  const origin = own ? "Twoje zadanie" : item.decision === "edited" ? `${from}, poprawione przez Ciebie` : `${from}, zaakceptowane`;
+  const problem = checks.some((c) => c.status === "problem");
+  const variant = groupB ? item.variantB : undefined;
+
+  // Zadanie kliknięte na kartce może być w panelu poza widokiem.
+  useEffect(() => {
+    if (open) box.current?.scrollIntoView({ block: "nearest" });
+  }, [box, open, editing]);
+
+  const move = (dir: -1 | 1) => {
+    onMove(dir);
+    focusMovePair(() => box.current, dir);
+  };
 
   return (
-    <div className="kept space-y-2 rounded-lg border border-border bg-card p-4" data-testid="exam-item">
-      <div className="flex items-center justify-between gap-2 text-xs">
-        <span>
-          <strong className="text-sm">Zadanie {no}.</strong>{" "}
-          <span className="text-muted">
-            {TASK_TYPE_LABELS[draft.type]} · {plPoints(draft.points)} pkt
+    <li ref={box} onFocus={onFocus} className="item" data-open={open || undefined} data-testid="exam-item">
+      <button type="button" className="item-head" aria-expanded={open} aria-controls={bodyId} onClick={onToggle}>
+        <span className="item-no">{no}</span>
+        <span className="row-text">{draft.content || "bez treści"}</span>
+        {problem && (
+          <span className="item-flag" title="Kontrola aplikacji ma uwagę">
+            !<span className="sr-only"> kontrola ma uwagę</span>
           </span>
-        </span>
-        <span className="badge-kept">{origin}</span>
+        )}
+        {variant && (variant.how === "same" || isVariantStale(item)) && (
+          <span className="item-flag item-flag-soft" title="Sprawdź wersję dla grupy B">
+            B<span className="sr-only"> sprawdź wersję dla grupy B</span>
+          </span>
+        )}
+        <span className="flex-none text-sm text-muted">{plPoints(draft.points)} pkt</span>
+      </button>
+
+      <div ref={form} id={bodyId} className="item-body" hidden={!open}>
+        {editing ? (
+          <TaskForm
+            initial={draft}
+            allowTypeChange={own}
+            saveLabel="Zapisz"
+            onSave={(d) => {
+              onSaveEdit(d);
+              onEditing(false);
+            }}
+            onCancel={() => onEditing(false)}
+          />
+        ) : (
+          <>
+            <p className="text-sm text-muted">
+              {shortType(draft.type)} · {originOf(item)}
+            </p>
+            <TaskView draft={draft} />
+            <SourceLine grounding={grounding} draft={draft} />
+            {/* Na kartce kontrola odzywa się tylko wtedy, gdy coś się nie zgadza. */}
+            {problem && <TruthBox checks={checks} />}
+            <div className="flex flex-wrap gap-2">
+              <button ref={opener} type="button" className="btn" onClick={() => onEditing(true)}>
+                ✎ Popraw
+              </button>
+              <button
+                type="button"
+                className="btn btn-icon"
+                data-move="-1"
+                aria-label="Przesuń wyżej"
+                title="Przesuń wyżej"
+                disabled={isFirst}
+                onClick={() => move(-1)}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                className="btn btn-icon"
+                data-move="1"
+                aria-label="Przesuń niżej"
+                title="Przesuń niżej"
+                disabled={isLast}
+                onClick={() => move(1)}
+              >
+                ↓
+              </button>
+              <button type="button" className="btn" onClick={onTakeOut}>
+                Zdejmij z kartki
+              </button>
+            </div>
+            {!own && item.decision === "edited" && (
+              <details>
+                <summary className="cursor-pointer font-semibold text-muted">Pokaż wersję zaproponowaną przez AI</summary>
+                <div className="mt-2 space-y-2">
+                  <TaskView draft={item.original} muted />
+                  <button type="button" className="btn" onClick={onRevertToAi}>
+                    Wróć do wersji AI
+                  </button>
+                </div>
+              </details>
+            )}
+            {variant && groupB && <VariantB item={item} variant={variant} actions={groupB} />}
+          </>
+        )}
       </div>
-
-      {editing ? (
-        <TaskForm
-          initial={draft}
-          allowTypeChange={own}
-          saveLabel="Zapisz"
-          onSave={(d) => {
-            onSaveEdit(d);
-            setEditing(false);
-          }}
-          onCancel={() => setEditing(false)}
-        />
-      ) : (
-        <>
-          <TaskView draft={draft} />
-          <SourceLine grounding={grounding} draft={draft} />
-          {/* W klasówce strażnik odzywa się tylko wtedy, gdy coś się nie zgadza. */}
-          {checks.some((c) => c.status === "problem") && <TruthBox checks={checks} />}
-        </>
-      )}
-
-      {!own && item.decision === "edited" && !editing && (
-        <details className="rounded-md bg-background p-2 text-sm">
-          <summary className="cursor-pointer text-muted">Pokaż wersję zaproponowaną przez AI</summary>
-          <div className="mt-2 space-y-2">
-            <TaskView draft={item.original} muted />
-            <button className="btn" onClick={onRevertToAi}>
-              Wróć do wersji AI
-            </button>
-          </div>
-        </details>
-      )}
-
-      {!editing && (
-        <div className="flex flex-wrap gap-2">
-          <button className="btn" aria-label="Przesuń wyżej" disabled={isFirst} onClick={() => onMove(-1)}>
-            ↑
-          </button>
-          <button className="btn" aria-label="Przesuń niżej" disabled={isLast} onClick={() => onMove(1)}>
-            ↓
-          </button>
-          <button className="btn" onClick={() => setEditing(true)}>
-            ✎ Popraw
-          </button>
-          <button className="btn" onClick={onTakeOut}>
-            {own ? "Usuń" : "Wyjmij z klasówki"}
-          </button>
-        </div>
-      )}
-
-      {groupB && item.variantB && !editing && <VariantB item={item} variant={item.variantB} actions={groupB} />}
-    </div>
+    </li>
   );
 }

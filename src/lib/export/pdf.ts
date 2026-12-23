@@ -1,6 +1,7 @@
 import type { Content, TableCell, TDocumentDefinitions } from "pdfmake/interfaces";
 import {
   LETTERS,
+  dots,
   excerpt,
   gradeLines,
   gradeNote,
@@ -128,9 +129,6 @@ function taskBlock(t: SheetTask, st: SheetStyle): Content {
     margin: [0, 0, 0, st.taskGap],
   };
 }
-
-/** Kropki do wpisania odpowiedzi: przy większym piśmie jest ich mniej, żeby linia miała tę samą długość. */
-const dots = (count: number, fontSize: number) => ".".repeat(Math.round((count * 11) / fontSize));
 
 /** Pole na wynik w prawym górnym rogu: suma punktów i ocena, wpisywane przez nauczyciela. */
 function scoreBox(m: SheetModel, st: SheetStyle): Content {
