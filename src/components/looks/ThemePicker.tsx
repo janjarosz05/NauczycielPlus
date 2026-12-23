@@ -48,7 +48,6 @@ export function ThemePicker({ label, value, onChange, own = [], note }: Props) {
     <label
       key={t.id}
       className="pick"
-      title={t.hint}
       data-theme-option={t.id}
       onPointerEnter={() => setPointed(t)}
       onPointerLeave={() => setPointed(null)}

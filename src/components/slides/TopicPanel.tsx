@@ -33,11 +33,11 @@ export function TopicPanel({ p, up, outline }: { p: Presentation; up: Up; outlin
     <div className="space-y-4">
       <label className="block font-semibold">
         Temat lekcji
-        <input className="input mt-1 font-normal" placeholder="np. fotosynteza" value={p.topic} onChange={text("topic")} />
+        <input autoComplete="off" className="input mt-1 font-normal" placeholder="np. fotosynteza" value={p.topic} onChange={text("topic")} />
       </label>
       <label className="flex items-center justify-between gap-3 font-semibold">
         Ile slajdów z treścią?
-        <NumberField min={1} max={15} className="input max-w-20 text-center font-normal" value={count} onChange={(n) => setCount(n ?? count)} />
+        <NumberField min={1} max={15} step={1} className="font-normal" value={count} onChange={(n) => setCount(n ?? count)} />
       </label>
 
       <div ref={actions} tabIndex={-1}>
@@ -86,16 +86,16 @@ export function TopicPanel({ p, up, outline }: { p: Presentation; up: Up; outlin
         <div className="grid grid-cols-2 gap-3">
           <label className="block">
             Przedmiot
-            <input className="input mt-1" value={p.subject} onChange={text("subject")} />
+            <input autoComplete="off" className="input mt-1" value={p.subject} onChange={text("subject")} />
           </label>
           <label className="block">
             Klasa
-            <input className="input mt-1" value={p.level} onChange={text("level")} />
+            <input autoComplete="off" className="input mt-1" value={p.level} onChange={text("level")} />
           </label>
         </div>
         <label className="block">
           Kontekst dla AI (opcjonalnie)
-          <input className="input mt-1" placeholder="np. powtórka przed sprawdzianem" value={p.context} onChange={text("context")} />
+          <input autoComplete="off" className="input mt-1" placeholder="np. powtórka przed sprawdzianem" value={p.context} onChange={text("context")} />
         </label>
       </Fold>
     </div>

@@ -40,7 +40,7 @@ export function LayoutPicker({ value, onChange }: { value: SlideLayout; onChange
         {LAYOUTS.map((l) => (
           <label
             key={l.layout}
-            className="flex min-h-11 cursor-pointer items-center gap-2 rounded-md border border-border bg-card px-2 py-1.5 text-sm leading-tight has-checked:border-accent has-checked:bg-accent-soft has-checked:ring-1 has-checked:ring-accent has-focus-visible:ring-2 has-focus-visible:ring-accent"
+            className="choice text-sm leading-tight"
             data-layout-option={l.layout}
           >
             <input type="radio" className="sr-only" name={name} checked={value === l.layout} onChange={() => onChange(l.layout)} />

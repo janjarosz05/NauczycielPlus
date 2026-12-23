@@ -83,13 +83,14 @@ export function Workbench<Id extends string>(props: Props<Id>) {
     <div className="bench" data-area={area} data-show={show}>
       <h1 className="sr-only">{heading}</h1>
       <header className="bench-top">
-        <Link href={back.href} className="bench-back" aria-label={`Wróć: ${back.label}`} title={back.label}>
+        <Link href={back.href} className="bench-back" aria-label={`Wróć: ${back.label}`} data-tip={back.label}>
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path d="M19 12H5.5M11.5 5.5 5 12l6.5 6.5" />
           </svg>
         </Link>
         <div className="min-w-0 flex-1">
           <input
+            autoComplete="off"
             className="bench-title"
             aria-label={title.label}
             placeholder={title.label}

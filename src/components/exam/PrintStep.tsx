@@ -117,10 +117,9 @@ export function PrintStep({ exam, profile, up, model, onView, onTasksStep }: Pro
         </Fold>
 
         <Fold title="Skala ocen w kluczu" hint={withGrades ? "drukuje się pod kluczem" : "wyłączona"} testId="exam-grades">
-          <label className="flex min-h-10 cursor-pointer items-center gap-2.5">
+          <label className="check">
             <input
               type="checkbox"
-              className="h-5 w-5 accent-[var(--act)]"
               checked={withGrades}
               onChange={(e) => up((x) => ({ ...x, gradesInKey: e.target.checked }))}
             />

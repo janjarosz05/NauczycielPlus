@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { chooseOption } from "./lista";
 import { fillKey, newExam, openOwnTaskForm } from "./zadanie";
 
 /** Strażnik liczy rachunki w kluczu klasówki na żywo, a zły klucz zostaje widoczny także po zapisaniu. */
@@ -6,7 +7,7 @@ test("strażnik klucza w zadaniu zamkniętym", async ({ page }) => {
   await newExam(page);
 
   await openOwnTaskForm(page);
-  await page.getByLabel("Typ zadania").selectOption("zamkniete");
+  await chooseOption(page, "Typ zadania", "Zamknięte (ABCD)");
   await page.getByLabel("Treść zadania").fill("Ile to 3 · 4 + 2?");
   for (const [letter, text] of [["A", "12"], ["B", "14"], ["C", "20"], ["D", "18"]]) {
     await page.getByLabel(`Odpowiedź ${letter}`).fill(text);

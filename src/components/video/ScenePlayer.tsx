@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTheme } from "@/components/looks/ThemeContext";
 import { measureWith, paint } from "@/lib/animation/paint";
 import { renderFrame, W } from "@/lib/animation/render";
@@ -89,14 +89,15 @@ export function ScenePlayer({ scenes, label, fades = false, poster = "end", auto
         onClick={toggle}
         className="aspect-video h-auto w-full cursor-pointer rounded-md border border-border bg-background"
       />
-      <div className="flex items-center gap-2 text-xs">
+      <div className="flex items-center gap-3 text-sm">
         <button type="button" className="btn w-11 flex-none justify-center px-0" aria-label={playing ? "Pauza" : "Odtwórz"} onClick={toggle}>
           {playing ? "❚❚" : "▶"}
         </button>
         <input
           type="range"
           aria-label="Przewiń"
-          className="h-11 min-w-0 flex-1 accent-[var(--accent)]"
+          className="min-w-0 flex-1"
+          style={{ "--fill": `${total ? (100 * shown) / total : 0}%` } as CSSProperties}
           min={0}
           max={total}
           step={0.05}

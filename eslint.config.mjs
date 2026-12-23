@@ -12,6 +12,23 @@ const eslintConfig = defineConfig([
     languageOptions: { sourceType: "script" },
     rules: { "@typescript-eslint/no-unused-vars": "off" },
   },
+  {
+    // Kontrolki rysuje aplikacja, nie system (docs/wyglad.md). Reguła przypomina o tym przy pisaniu.
+    files: ["src/**/*.tsx"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: 'JSXOpeningElement[name.name="select"]', message: "Użyj listy aplikacji: components/controls/Select." },
+        { selector: 'JSXAttribute[name.name="type"][value.value="color"]', message: "Użyj components/controls/ColorPicker." },
+        { selector: 'JSXAttribute[name.name="type"][value.value="number"]', message: "Użyj components/NumberField." },
+        {
+          selector: 'JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name="title"]',
+          message: "Zamiast title (dymek systemu) użyj data-tip (dymek aplikacji, components/controls/Tips).",
+        },
+        { selector: 'JSXAttribute[name.name="required"]', message: "Zamiast dymka przeglądarki pokaż zdanie pod polem (klasa field-error)." },
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

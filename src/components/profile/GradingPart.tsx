@@ -13,9 +13,9 @@ export function GradingPart({ p, update }: { p: TeacherProfile; update: (patch: 
     <ProfilePart id="ocenianie" title="Jak oceniasz">
       <fieldset className="profile-group">
         <legend>Typy zadań, których używasz najczęściej</legend>
-        <div className="profile-checks">
+        <div className="choices">
           {(Object.keys(TASK_TYPE_LABELS) as TaskType[]).map((t) => (
-            <label key={t} className="profile-check">
+            <label key={t} className="choice">
               <input type="checkbox" checked={p.taskTypes.includes(t)} onChange={() => toggleType(t)} />
               {TASK_TYPE_LABELS[t]}
             </label>
@@ -49,6 +49,7 @@ function GradeScale({ scale, onChange }: { scale: GradeStep[]; onChange: (next: 
         {scale.map((g, i) => (
           <div key={i} className="grade-row" data-testid="grade-row">
             <input
+              autoComplete="off"
               className="input"
               aria-label={`Nazwa oceny ${i + 1}`}
               placeholder="nazwa oceny"
@@ -57,7 +58,7 @@ function GradeScale({ scale, onChange }: { scale: GradeStep[]; onChange: (next: 
             />
             <span className="text-muted">od</span>
             {i === 0 ? (
-              <span className="px-3.5 tabular-nums" title="Najniższa ocena zaczyna się od zera">
+              <span className="px-3.5 tabular-nums" data-tip="Najniższa ocena zaczyna się od zera">
                 0
               </span>
             ) : (

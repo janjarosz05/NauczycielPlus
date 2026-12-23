@@ -34,7 +34,7 @@ export function CoveragePanel({ exam, material, gen }: { exam: Exam; material: M
       </p>
       <div className="coverage-strip" aria-hidden>
         {material.passages.map((p) => (
-          <span key={p.index} data-state={state(p.index)} title={`Fragment ${p.index + 1}`} />
+          <span key={p.index} data-state={state(p.index)} data-tip={`Fragment ${p.index + 1}`} />
         ))}
       </div>
       {kept.uncovered.length > 0 && (

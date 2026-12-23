@@ -35,7 +35,7 @@ export function LookMenu() {
         type="button"
         className="btn-desk btn-icon"
         aria-label={`Wygląd aplikacji: ${current.label}`}
-        title="Wygląd aplikacji"
+        data-tip="Wygląd aplikacji"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >

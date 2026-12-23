@@ -43,6 +43,26 @@ Panel z zagłębieniem w środku: `bg-background` (lekko ciemniejszy od panelu).
 - `.btn-primary` główna rzecz w panelu, gdy żółty jest już gdzie indziej.
 - `.btn` wszystko inne w panelu. `.btn-desk` cichy przycisk na blacie. `.btn-icon` sam znak, zawsze z `aria-label`.
 
+## Kontrolki
+
+Wszystko, co przeglądarka albo system rysuje po swojemu, rysuje tu aplikacja. Dzięki temu ekran wygląda tak samo na każdym
+komputerze i telefonie. Style: `src/app/styles/controls.css`, komponenty: `src/components/controls/`.
+
+| Zamiast | Używamy |
+| --- | --- |
+| `<select>` | `Select` (strzałki, pierwsze litery, Enter, Esc, Tab; `hint` to krótki opis pozycji) |
+| `type="number"` | `NumberField`, a z `step` także przyciski − i + |
+| `type="color"` | `ColorPicker` (gotowe kolory i trzy suwaki) |
+| `type="password"` luzem | `PasswordField` z „Pokaż” |
+| `title="…"` | `data-tip="…"`, dymek rysuje `Tips`; nazwa dla czytnika i tak jest w tekście albo w `aria-label` |
+| `required` | komunikat pod polem: `.field-error` i `aria-invalid`, fokus wraca do pola |
+
+- Checkbox i radio zostają prawdziwymi `<input>`, zmienia się tylko rysunek: zaznaczone ma znak pióra. `.check` to wiersz
+  z podpisem, `.choice` kafelek do kliknięcia, `.letter` litera A B C D zamiast kółka.
+- Listy i panele kładziemy przez `useFloating`: leżą nad wszystkim i mieszczą się w oknie (`src/lib/place.ts`).
+- Nieaktywny `.btn-go` jest zgaszony. Zapala się na żółto dopiero wtedy, gdy można kliknąć.
+- ESLint nie przepuści systemowej listy, wyboru koloru, pola liczbowego, `title` ani `required`.
+
 ## Pismo
 
 Recursive. Nagłówki w odmianie swobodnej (h1–h3 albo `font-display`), tekst w prostej. Treść 16 px, dopiski najmniej 14 px,

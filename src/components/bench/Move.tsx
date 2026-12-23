@@ -76,6 +76,7 @@ export function Move({ testId, progress, children, problems, cannotAccept, onAcc
             <label className="block font-semibold">
               Co jest nie tak?
               <input
+                autoComplete="off"
                 className="input mt-1 font-normal"
                 aria-label="Powód odrzucenia"
                 autoFocus

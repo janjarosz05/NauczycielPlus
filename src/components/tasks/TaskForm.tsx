@@ -1,6 +1,7 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { Select } from "@/components/controls/Select";
 import { NumberField } from "@/components/NumberField";
 import { TruthBox } from "@/components/TruthBox";
 import { afterAnswerLetter, answerIndex, filledOptions, LETTERS, tidyTask } from "@/lib/exams/draft";
@@ -13,6 +14,8 @@ const ANSWER_HINT: Record<Exclude<TaskType, "zamkniete" | "prawda-falsz">, strin
   uzupelnianie: "słowa, które należy wpisać",
   obliczeniowe: "np. 24 cm²",
 };
+
+const TYPES = (Object.keys(TASK_TYPE_LABELS) as TaskType[]).map((value) => ({ value, label: TASK_TYPE_LABELS[value] }));
 
 /** Zadanie zamknięte ma w formularzu co najmniej cztery pola, a gdy AI dało więcej odpowiedzi, tyle ile trzeba. */
 const withFields = (d: TaskDraft, options = d.options ?? []): TaskDraft =>
@@ -32,6 +35,9 @@ interface Props {
 /** Formularz zadania: do poprawiania propozycji AI i do pisania własnych zadań. */
 export function TaskForm({ initial, allowTypeChange = false, lockPoints = false, saveLabel, onSave, onCancel }: Props) {
   const [d, setD] = useState<TaskDraft>(() => withFields(initial, filledOptions(initial)));
+  const [empty, setEmpty] = useState(false);
+  const content = useRef<HTMLTextAreaElement>(null);
+  const id = useId();
   const set = (patch: Partial<TaskDraft>) => setD((cur) => withFields({ ...cur, ...patch }));
   // Kontrola patrzy na zadanie tak, jak zostanie zapisane, a nie na puste pola w formularzu.
   const ready = tidyTask(d);
@@ -42,30 +48,44 @@ export function TaskForm({ initial, allowTypeChange = false, lockPoints = false,
       className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
-        onSave(ready);
+        if (d.content.trim()) return onSave(ready);
+        setEmpty(true);
+        content.current?.focus();
       }}
     >
       {allowTypeChange && (
-        <label className="block">
-          Typ zadania
-          <select
+        <div>
+          <label htmlFor={`${id}-type`}>Typ zadania</label>
+          <Select
+            id={`${id}-type`}
             className="input mt-1"
             value={d.type}
+            options={TYPES}
             // Klucz jednego typu nic nie znaczy w innym („B” w zadaniu otwartym), więc zaczyna się od nowa.
-            onChange={(e) => set({ type: e.target.value as TaskType, answer: "" })}
-          >
-            {(Object.keys(TASK_TYPE_LABELS) as TaskType[]).map((t) => (
-              <option key={t} value={t}>
-                {TASK_TYPE_LABELS[t]}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={(type) => set({ type, answer: "" })}
+          />
+        </div>
       )}
-      <label className="block">
-        Treść zadania
-        <textarea className="input mt-1 min-h-28 field-sizing-content" required value={d.content} onChange={(e) => set({ content: e.target.value })} />
-      </label>
+      <div>
+        <label htmlFor={`${id}-content`}>Treść zadania</label>
+        <textarea
+          ref={content}
+          id={`${id}-content`}
+          className="input mt-1 min-h-28"
+          aria-invalid={empty || undefined}
+          aria-describedby={empty ? `${id}-empty` : undefined}
+          value={d.content}
+          onChange={(e) => {
+            set({ content: e.target.value });
+            setEmpty(false);
+          }}
+        />
+        {empty && (
+          <p id={`${id}-empty`} className="field-error">
+            Wpisz treść zadania, bez niej nie ma czego zapisać.
+          </p>
+        )}
+      </div>
       {d.type === "zamkniete" && <Options d={d} ready={ready} set={set} />}
       {d.type === "prawda-falsz" && <TrueFalse answer={d.answer} onChange={(answer) => set({ answer })} />}
       <div className="flex flex-wrap gap-3">
@@ -73,7 +93,7 @@ export function TaskForm({ initial, allowTypeChange = false, lockPoints = false,
           <label className="block min-w-48 flex-1">
             Odpowiedź / klucz
             <textarea
-              className="input mt-1 field-sizing-content"
+              className="input mt-1"
               rows={1}
               value={d.answer}
               placeholder={ANSWER_HINT[d.type]}
@@ -86,7 +106,7 @@ export function TaskForm({ initial, allowTypeChange = false, lockPoints = false,
         ) : (
           <label className="block">
             Punkty
-            <NumberField min={0} integer={false} className="input mt-1 max-w-24" value={d.points} onChange={(n) => set({ points: n ?? 0 })} />
+            <NumberField min={0} integer={false} step={1} className="mt-1" value={d.points} onChange={(n) => set({ points: n ?? 0 })} />
           </label>
         )}
       </div>
@@ -112,21 +132,21 @@ function Options({ d, ready, set }: { d: TaskDraft; ready: TaskDraft; set: (patc
   const note = afterAnswerLetter(d.answer);
   return (
     <fieldset className="space-y-2">
-      <legend className="mb-1">Odpowiedzi. Zaznacz poprawną, puste pola znikną.</legend>
+      <legend className="mb-1">Odpowiedzi. Kliknij literę poprawnej, puste pola znikną.</legend>
       {options.map((o, i) => (
         <div key={i} className="flex items-center gap-2">
-          <label className="flex min-h-11 cursor-pointer items-center gap-1.5">
+          <label className="letter">
             <input
               type="radio"
-              className="h-5 w-5 accent-[var(--ok)]"
               name={name}
               aria-label={`Poprawna: ${LETTERS[i]}`}
               checked={marked === i}
               onChange={() => set({ answer: LETTERS[i] })}
             />
-            <span className={`w-4 ${marked === i ? "font-semibold text-ok" : "text-muted"}`}>{LETTERS[i]}.</span>
+            <span aria-hidden>{LETTERS[i]}</span>
           </label>
           <input
+            autoComplete="off"
             className="input"
             aria-label={`Odpowiedź ${LETTERS[i]}`}
             value={o}
@@ -150,13 +170,13 @@ function TrueFalse({ answer, onChange }: { answer: string; onChange: (answer: st
   return (
     <fieldset>
       <legend className="mb-1">Zdanie jest</legend>
-      <div className="flex gap-4">
+      <div className="choices">
         {[
           ["Prawda", "prawdziwe"],
           ["Fałsz", "fałszywe"],
         ].map(([value, label]) => (
-          <label key={value} className="flex min-h-11 cursor-pointer items-center gap-1.5">
-            <input type="radio" className="h-5 w-5 accent-[var(--ok)]" name={name} checked={now === value} onChange={() => onChange(value)} />
+          <label key={value} className="choice">
+            <input type="radio" name={name} checked={now === value} onChange={() => onChange(value)} />
             {label}
           </label>
         ))}

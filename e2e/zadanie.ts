@@ -1,4 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
+import { TASK_TYPE_LABELS, type TaskType } from "../src/lib/types";
+import { chooseOption } from "./lista";
 
 /**
  * Wpisuje klucz tak, jak robi to nauczyciel: w zadaniu zamkniętym zaznacza literę przy odpowiedzi,
@@ -28,7 +30,7 @@ export async function openOwnTaskForm(page: Page) {
 }
 
 export interface OwnTask {
-  type: string;
+  type: TaskType;
   content: string;
   key?: string;
   points?: string;
@@ -37,7 +39,7 @@ export interface OwnTask {
 
 export async function addOwnTask(page: Page, { type, content, key, points, options = [] }: OwnTask) {
   await openOwnTaskForm(page);
-  await page.getByLabel("Typ zadania").selectOption(type);
+  await chooseOption(page, "Typ zadania", TASK_TYPE_LABELS[type]);
   await page.getByLabel("Treść zadania").fill(content);
   for (const [i, text] of options.entries()) await page.getByLabel(`Odpowiedź ${"ABCD"[i]}`).fill(text);
   if (key !== undefined) await fillKey(page, type, key);

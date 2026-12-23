@@ -11,12 +11,12 @@ export function AutoFixNote({ report, what }: { report: AutoFixReport; what?: st
   const text = describeAutoFix(report, what);
   const warn = text.tone === "warn";
   return (
-    <div className={`space-y-1.5 rounded-md border p-2 ${warn ? "border-warn" : "border-border"}`} data-testid="auto-fix">
+    <div className={`space-y-1 border-l-4 py-0.5 pl-3 text-[0.95rem] ${warn ? "border-warn" : "border-border"}`} data-testid="auto-fix">
       <p className={warn ? "text-warn" : undefined}>
         <strong>{text.lead}</strong> {text.rest}
       </p>
       <details className="text-muted">
-        <summary className="cursor-pointer">Co kontrola odesłała do AI ({report.sent.length})</summary>
+        <summary className="cursor-pointer font-semibold">Co kontrola odesłała do AI ({report.sent.length})</summary>
         <ul className="mt-1 list-disc space-y-1 pl-5">
           {report.sent.map((message, i) => (
             <li key={i}>{message}</li>

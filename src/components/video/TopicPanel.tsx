@@ -37,7 +37,7 @@ export function TopicPanel({ v, up, ai }: { v: Video; up: Up; ai: StoryboardRequ
     >
       <label className="block font-bold">
         Temat filmiku
-        <input className="input mt-1 font-normal" placeholder="np. funkcja liniowa" value={v.topic} onChange={text("topic")} />
+        <input autoComplete="off" className="input mt-1 font-normal" placeholder="np. funkcja liniowa" value={v.topic} onChange={text("topic")} />
       </label>
       {approved ? (
         <p className="text-muted">Scenariusz jest zatwierdzony. Żeby ułożyć go od nowa, najpierw go zmień.</p>
@@ -48,7 +48,8 @@ export function TopicPanel({ v, up, ai }: { v: Video; up: Up; ai: StoryboardRequ
             <NumberField
               min={2}
               max={10}
-              className="input mt-1 max-w-20 font-normal"
+              step={1}
+              className="mt-1 font-normal"
               value={ai.count}
               onChange={(n) => ai.setCount(n ?? ai.count)}
             />
@@ -102,15 +103,16 @@ export function TopicPanel({ v, up, ai }: { v: Video; up: Up; ai: StoryboardRequ
       >
         <label className="block text-sm font-semibold">
           Przedmiot
-          <input className="input mt-1 font-normal" value={v.subject} onChange={text("subject")} />
+          <input autoComplete="off" className="input mt-1 font-normal" value={v.subject} onChange={text("subject")} />
         </label>
         <label className="block text-sm font-semibold">
           Klasa / poziom
-          <input className="input mt-1 font-normal" value={v.level} onChange={text("level")} />
+          <input autoComplete="off" className="input mt-1 font-normal" value={v.level} onChange={text("level")} />
         </label>
         <label className="block text-sm font-semibold">
           Kontekst dla AI (opcjonalnie)
           <input
+            autoComplete="off"
             className="input mt-1 font-normal"
             placeholder="np. do obejrzenia w domu przed lekcją"
             value={v.context}

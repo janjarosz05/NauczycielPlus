@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./styles/controls.css";
 @import "./styles/bench.css";
 @import "./styles/sheet.css";
 @import "./styles/start.css";
@@ -271,12 +272,14 @@ a {
   text-decoration-thickness: 1px;
 }
 
-summary {
-  padding-block: 0.6rem; /* Razem z wierszem tekstu ma 44 px: łatwo trafić palcem. */
-  text-underline-offset: 0.2em;
-}
-summary:hover {
-  text-decoration: underline;
+@layer base {
+  summary {
+    padding-block: 0.6rem; /* Razem z wierszem tekstu ma 44 px: łatwo trafić palcem. */
+    text-underline-offset: 0.2em;
+  }
+  summary:hover {
+    text-decoration: underline;
+  }
 }
 
 /* ---------- Kontrolki ---------- */
@@ -367,8 +370,12 @@ summary:hover {
     transform: translateY(3px);
     box-shadow: 0 0 0 rgb(0 0 0 / 0.28);
   }
+  /* Lampka jeszcze zgaszona: przycisk zapala się na żółto dopiero wtedy, gdy ruch należy do nauczyciela. */
   .btn-go:disabled {
-    box-shadow: none;
+    background: var(--card-sunk);
+    color: var(--muted);
+    opacity: 1;
+    box-shadow: inset 0 0 0 2px var(--border);
   }
   .btn.btn-danger {
     border-color: var(--danger);
@@ -446,11 +453,10 @@ summary:hover {
   .fold > summary {
     @apply grid cursor-pointer items-center gap-x-3 py-2.5;
     grid-template-columns: minmax(0, 1fr) auto;
-    list-style: none;
     min-height: 3rem;
   }
-  .fold > summary::-webkit-details-marker {
-    display: none;
+  .fold > summary::before {
+    content: none;
   }
   .fold > summary::after {
     content: "";

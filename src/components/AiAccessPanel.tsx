@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { PasswordField } from "@/components/controls/PasswordField";
 import { ProfilePart } from "@/components/profile/ProfilePart";
 import { aiCodeStore, refreshAiStatus, setAiCode, useAiState } from "@/lib/ai/status";
 import { useLocalStore } from "@/lib/store";
@@ -103,18 +104,16 @@ export function AiAccessPanel() {
             void save(draft);
           }}
         >
-          <label className="profile-field min-w-56 flex-1">
-            <span>{saved ? "Nowy kod dostępu" : "Kod dostępu"}</span>
-            <input
+          <div className="profile-field min-w-64 flex-1">
+            <label htmlFor="ai-code">{saved ? "Nowy kod dostępu" : "Kod dostępu"}</label>
+            <PasswordField
               ref={field}
-              className="input"
-              type="password"
-              autoComplete="off"
+              id="ai-code"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               placeholder={saved ? "wpisz nowy, żeby zmienić" : ""}
             />
-          </label>
+          </div>
           <button type="submit" className={waiting ? "btn-go" : "btn-primary"} disabled={!draft.trim() || mode === "checking"}>
             Zapisz i sprawdź
           </button>

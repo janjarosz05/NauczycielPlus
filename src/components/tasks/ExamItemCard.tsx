@@ -71,12 +71,12 @@ export function ExamItemCard(props: Props) {
         <span className="item-no">{no}</span>
         <span className="row-text">{draft.content || "bez treści"}</span>
         {problem && (
-          <span className="item-flag" title="Kontrola aplikacji ma uwagę">
+          <span className="item-flag" data-tip="Kontrola aplikacji ma uwagę">
             !<span className="sr-only"> kontrola ma uwagę</span>
           </span>
         )}
         {variant && (variant.how === "same" || isVariantStale(item)) && (
-          <span className="item-flag item-flag-soft" title="Sprawdź wersję dla grupy B">
+          <span className="item-flag item-flag-soft" data-tip="Sprawdź wersję dla grupy B">
             B<span className="sr-only"> sprawdź wersję dla grupy B</span>
           </span>
         )}
@@ -113,7 +113,7 @@ export function ExamItemCard(props: Props) {
                 className="btn btn-icon"
                 data-move="-1"
                 aria-label="Przesuń wyżej"
-                title="Przesuń wyżej"
+                data-tip="Przesuń wyżej"
                 disabled={isFirst}
                 onClick={() => move(-1)}
               >
@@ -124,7 +124,7 @@ export function ExamItemCard(props: Props) {
                 className="btn btn-icon"
                 data-move="1"
                 aria-label="Przesuń niżej"
-                title="Przesuń niżej"
+                data-tip="Przesuń niżej"
                 disabled={isLast}
                 onClick={() => move(1)}
               >

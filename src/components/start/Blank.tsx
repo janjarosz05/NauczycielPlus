@@ -1,4 +1,5 @@
 import type { KeyboardEvent } from "react";
+import { Select, type Option } from "@/components/controls/Select";
 
 /**
  * Puste miejsce w zdaniu: prawdziwa kontrolka z etykietą dla czytnika, która wygląda jak słowo
@@ -16,7 +17,7 @@ interface Props {
 export function Blank({ label, value, onChange, placeholder }: Props) {
   return (
     <span className="blank blank-line" data-value={value || placeholder}>
-      <input aria-label={label} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} size={1} />
+      <input aria-label={label} value={value} placeholder={placeholder} autoComplete="off" onChange={(e) => onChange(e.target.value)} size={1} />
     </span>
   );
 }
@@ -32,6 +33,7 @@ export function WrappingBlank({ label, value, onChange, placeholder }: Props) {
     <span className="blank blank-wrap" data-value={value || placeholder}>
       <textarea
         aria-label={label}
+        autoComplete="off"
         rows={1}
         value={value}
         placeholder={placeholder}
@@ -42,26 +44,7 @@ export function WrappingBlank({ label, value, onChange, placeholder }: Props) {
   );
 }
 
-export function PickBlank<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: { value: T; label: string }[];
-  onChange: (value: T) => void;
-}) {
-  return (
-    <span className="blank blank-pick" data-value={options.find((o) => o.value === value)?.label}>
-      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value as T)}>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </span>
-  );
+/** Słowo do wyboru z listy. */
+export function PickBlank<T extends string>(props: { label: string; value: T; options: readonly Option<T>[]; onChange: (value: T) => void }) {
+  return <Select {...props} className="blank blank-pick" />;
 }

@@ -76,7 +76,7 @@
   .profile-field {
     @apply block space-y-1;
   }
-  .profile-field > span,
+  .profile-field > :is(span, label):first-child,
   .profile-group > legend,
   .looks > legend {
     @apply block text-base font-bold;
@@ -90,28 +90,6 @@
   .profile-group > legend {
     margin-bottom: 0.5rem;
   }
-  .profile-checks {
-    @apply flex flex-wrap gap-2;
-  }
-  .profile-check {
-    @apply flex cursor-pointer items-center gap-2.5 rounded-xl border-2 px-3.5 py-1.5;
-    min-height: 2.75rem;
-    border-color: var(--line);
-  }
-  .profile-check:has(input:checked) {
-    border-color: var(--act);
-    background: var(--act-soft);
-  }
-  .profile-check:has(input:disabled) {
-    cursor: default;
-  }
-  .profile-check input {
-    width: 1.15rem;
-    height: 1.15rem;
-    flex: none;
-    accent-color: var(--act);
-  }
-
   .profile-more > summary {
     @apply cursor-pointer font-semibold;
     min-height: 2.75rem;
@@ -345,13 +323,6 @@
       grid-column: 2;
       max-width: 8rem;
     }
-  }
-  .color-well {
-    @apply cursor-pointer rounded-xl border-2 p-1;
-    width: 2.75rem;
-    height: 2.75rem;
-    border-color: var(--line-firm);
-    background: var(--panel);
   }
   .own-problems {
     @apply space-y-2 py-1 pl-3;
