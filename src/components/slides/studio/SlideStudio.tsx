@@ -251,10 +251,10 @@ function Editor({ entries, strip, entry, slide, startPart, context, onOpen, onCl
           {notice || status}
         </p>
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
-          <button type="button" className="btn-desk btn-icon" title="Cofnij (Ctrl+Z)" aria-label="Cofnij" disabled={!canUndo} onClick={undo}>
+          <button type="button" className="btn-desk btn-icon" data-tip="Cofnij (Ctrl+Z)" aria-label="Cofnij" disabled={!canUndo} onClick={undo}>
             <Icon d="M7 4 3 8l4 4M3 8h9a5 5 0 0 1 0 10h-2" />
           </button>
-          <button type="button" className="btn-desk btn-icon" title="Ponów (Ctrl+Y)" aria-label="Ponów" disabled={!canRedo} onClick={redo}>
+          <button type="button" className="btn-desk btn-icon" data-tip="Ponów (Ctrl+Y)" aria-label="Ponów" disabled={!canRedo} onClick={redo}>
             <Icon d="m13 4 4 4-4 4M17 8H8a5 5 0 0 0 0 10h2" />
           </button>
           {!kept && (
@@ -338,7 +338,7 @@ function Editor({ entries, strip, entry, slide, startPart, context, onOpen, onCl
             <Fold title="Treść w polach" hint="to samo co na slajdzie" open={narrow} testId="studio-fields">
               <label className="block">
                 Tytuł slajdu
-                <input className="input mt-1" value={doc.title} onChange={(e) => update({ ...doc, title: e.target.value }, "text:title")} />
+                <input autoComplete="off" className="input mt-1" value={doc.title} onChange={(e) => update({ ...doc, title: e.target.value }, "text:title")} />
               </label>
               <SlideFields body={doc.body} onChange={(body) => update(replaceBody(doc, body), "fields")} />
             </Fold>

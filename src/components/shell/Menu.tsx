@@ -27,7 +27,7 @@ export function Menu({ active }: { active?: string }) {
         <Icon className="h-6 w-6 md:hidden" />
         {label}
         {hydrated && count > 0 && (
-          <span className="tally" title={`Czeka na Twoją decyzję: ${count}`}>
+          <span className="tally" data-tip={`Czeka na Twoją decyzję: ${count}`}>
             {count}
             <span className="sr-only"> czeka na Twoją decyzję</span>
           </span>

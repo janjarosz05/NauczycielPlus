@@ -37,7 +37,7 @@ export function SlideStage({ p, entries, current, keys, onSelect, onEdit }: Prop
           // Skrót dla myszy: kliknięty element od razu jest otwarty do poprawienia. Z klawiatury prowadzi tam „Popraw”.
           <div
             className="slide-open"
-            title="Kliknij element, żeby go poprawić"
+            data-tip="Kliknij element, żeby go poprawić"
             onClick={(e) => onEdit(entry.id, (e.target as HTMLElement).closest<HTMLElement>("[data-part]")?.dataset.part)}
           >
             <SlidePreview draft={entry.slide.draft} />

@@ -59,7 +59,7 @@ export function StudioToolbar({ doc, theme, selected, onDoc, onChange }: Props) 
             <Tool name="Mniejsze" label="Mniejsze litery" disabled={!smaller} onClick={() => smaller && onDoc(smaller)}>
               <span className="text-sm font-bold">A−</span>
             </Tool>
-            <span className="w-7 text-center text-sm tabular-nums text-muted" title="Rozmiar liter w punktach, jak w PowerPoincie" data-testid="studio-size">
+            <span className="w-7 text-center text-sm tabular-nums text-muted" data-tip="Rozmiar liter w punktach, jak w PowerPoincie" data-testid="studio-size">
               {text.size}
             </span>
             <Tool name="Większe" label={bigger ? "Większe litery" : "Większe litery już się nie zmieszczą"} disabled={!bigger} onClick={() => bigger && onDoc(bigger)}>
@@ -153,7 +153,7 @@ const Group = ({ children }: { children: ReactNode }) => <div className="flex fl
 /** Znak i pod nim krótka nazwa, żeby nie trzeba było zgadywać. Pełną nazwę czyta czytnik ekranu i pokazuje podpowiedź. */
 function Tool({ name, label, pressed, disabled, onClick, children }: { name: string; label: string; pressed?: boolean; disabled?: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" className="tool" title={label} aria-label={label} aria-pressed={pressed} disabled={disabled} onMouseDown={hold} onClick={onClick}>
+    <button type="button" className="tool" data-tip={label} aria-label={label} aria-pressed={pressed} disabled={disabled} onMouseDown={hold} onClick={onClick}>
       <span className="tool-sign">{children}</span>
       <span className="tool-name" aria-hidden>
         {name}

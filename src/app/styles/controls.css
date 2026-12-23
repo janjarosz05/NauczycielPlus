@@ -1,0 +1,493 @@
+/*
+ * Kontrolki aplikacji: wszystko, co przeglądarka i system rysują po swojemu, rysujemy sami.
+ * Wspólny znak: to, co wybrane, jest zaznaczone pisakiem (ptaszek, pełne kółko), a nie samym kolorem.
+ * Kolory biorą się z powierzchni pod kontrolką (globals.css), więc działa to na blacie, na panelu i w nocy.
+ */
+
+@layer base {
+  /* ---------- Paski przewijania ---------- */
+
+  html {
+    scrollbar-color: var(--desk-firm) var(--desk);
+  }
+  :is(.panel, .menu, .bg-card, .input) {
+    scrollbar-color: var(--line-firm) transparent;
+  }
+  :is(.bench-scroll, .bench-stage, .strip, .options, .color-panel, .studio-toolbar, textarea) {
+    scrollbar-width: thin;
+  }
+  .bench-stage,
+  .strip {
+    scrollbar-color: var(--desk-firm) transparent;
+  }
+
+  /* ---------- Zaznaczanie: kwadrat (kilka naraz) i kółko (jedno z kilku) ---------- */
+
+  input:is([type="checkbox"], [type="radio"]) {
+    display: inline-grid;
+    flex: none;
+    place-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0;
+    appearance: none;
+    border: 2px solid var(--line-strong);
+    border-radius: 0.45rem;
+    background: var(--card);
+    color: var(--on-accent);
+    cursor: pointer;
+    transition:
+      background-color 0.12s,
+      border-color 0.12s;
+  }
+  input[type="radio"] {
+    border-radius: 50%;
+  }
+  input:is([type="checkbox"], [type="radio"])::before {
+    content: "";
+    background: currentColor;
+    transition: clip-path 0.18s ease-out;
+  }
+  /* Ptaszek rysuje się od lewej, jednym pociągnięciem, jak pisany ręką. */
+  input[type="checkbox"]::before {
+    width: 1.25rem;
+    height: 1.25rem;
+    clip-path: inset(0 100% 0 0);
+    mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 12.9c1.8 1.3 3.2 2.9 4.5 5C11.7 12.6 15 8.3 19.8 5"/></svg>')
+      center / contain no-repeat;
+  }
+  input[type="radio"]::before {
+    width: 0.7rem;
+    height: 0.7rem;
+    border-radius: 50%;
+    clip-path: circle(0);
+  }
+  input:is([type="checkbox"], [type="radio"]):checked {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+  input[type="checkbox"]:checked::before {
+    clip-path: inset(0);
+  }
+  input[type="radio"]:checked::before {
+    clip-path: circle(50%);
+  }
+  label:hover > input:is([type="checkbox"], [type="radio"]):not(:disabled) {
+    border-color: var(--accent);
+  }
+  input:is([type="checkbox"], [type="radio"]):disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  /* ---------- Suwak i pasek postępu ---------- */
+
+  input[type="range"] {
+    --track: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--border) var(--fill, 0%));
+    height: 2.75rem;
+    margin: 0;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 0.5rem;
+    border-radius: 1rem;
+    background: var(--track);
+  }
+  input[type="range"]::-moz-range-track {
+    height: 0.5rem;
+    border-radius: 1rem;
+    background: var(--track);
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    width: 1.35rem;
+    height: 1.35rem;
+    margin-top: -0.425rem;
+    appearance: none;
+    border: 3px solid var(--background);
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 1rem;
+    height: 1rem;
+    border: 3px solid var(--background);
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  input[type="range"]:focus-visible {
+    border-radius: 0.6rem;
+  }
+
+  progress {
+    height: 0.625rem;
+    appearance: none;
+    overflow: hidden;
+    border: 0;
+    border-radius: 1rem;
+    background: var(--border);
+  }
+  progress::-webkit-progress-bar {
+    background: var(--border);
+  }
+  progress::-webkit-progress-value {
+    border-radius: 1rem;
+    background: var(--accent);
+  }
+  progress::-moz-progress-bar {
+    border-radius: 1rem;
+    background: var(--accent);
+  }
+
+  /* ---------- Znak zwijania: ta sama strzałka co na liście, zamiast trójkąta przeglądarki ---------- */
+
+  summary {
+    list-style: none;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  summary::before {
+    content: "";
+    display: inline-block;
+    width: 0.5em;
+    height: 0.5em;
+    margin: 0 0.6em 0.12em 0.1em;
+    border-right: 0.15em solid;
+    border-bottom: 0.15em solid;
+    border-radius: 0.06em;
+    transform: rotate(-45deg);
+    transition: transform 0.15s;
+  }
+  details[open] > summary::before {
+    transform: rotate(45deg);
+  }
+
+  /* ---------- Pola tekstowe ---------- */
+
+  /* Przeglądarka maluje pole wypełnione z pamięci na niebiesko albo żółto. U nas żółty znaczy „Twój ruch”. */
+  input:is(:autofill, :-webkit-autofill) {
+    -webkit-text-fill-color: var(--foreground);
+    transition: background-color 99999s;
+  }
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none;
+  }
+  /* Pole na dłuższy tekst rośnie razem z tekstem, więc nie potrzebuje uchwytu w rogu. */
+  textarea.input {
+    max-height: 60dvh;
+    resize: none;
+    field-sizing: content;
+  }
+  @supports not (field-sizing: content) {
+    textarea.input {
+      resize: vertical;
+    }
+  }
+
+  /* Wysoki kontrast z ustawień systemu ma pierwszeństwo przed naszym rysunkiem. */
+  @media (forced-colors: active) {
+    input:is([type="checkbox"], [type="radio"], [type="range"]),
+    progress {
+      appearance: auto;
+    }
+    input:is([type="checkbox"], [type="radio"])::before {
+      content: none;
+    }
+  }
+}
+
+@layer components {
+  /* ---------- Lista rozwijana ---------- */
+
+  .select {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6em;
+    cursor: pointer;
+    text-align: left;
+  }
+  .select.input {
+    display: flex;
+  }
+  .select-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .select-empty {
+    color: var(--muted);
+  }
+  .select-arrow {
+    flex: none;
+    width: 1.15em;
+    height: 1.15em;
+    transition: transform 0.15s;
+  }
+  .select[aria-expanded="true"] .select-arrow {
+    transform: rotate(180deg);
+  }
+
+  /* Pismo ustawione od nowa: lista otwarta ze zdania na biurku nie dziedziczy jego wielkich liter. */
+  .options {
+    position: fixed;
+    inset: auto;
+    z-index: 60;
+    width: max-content;
+    max-width: min(26rem, calc(100vw - 1rem));
+    margin: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    color: var(--ink);
+    font: 500 1rem / 1.35 var(--font-sans);
+    font-variation-settings: "CASL" 0;
+    letter-spacing: 0;
+    white-space: normal;
+    animation: drop 0.13s ease-out;
+  }
+  .option {
+    position: relative;
+    display: grid;
+    align-content: center;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem 0.5rem 2.6rem;
+    border-radius: 0.75rem;
+    cursor: pointer;
+  }
+  .option[data-active] {
+    background: var(--act-soft);
+  }
+  .option[aria-selected="true"] .option-label {
+    font-weight: 800;
+  }
+  .option[aria-selected="true"]::before {
+    content: "";
+    position: absolute;
+    top: 0.75rem;
+    left: 0.75rem;
+    width: 1.2rem;
+    height: 1.2rem;
+    background: var(--act);
+    mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 12.9c1.8 1.3 3.2 2.9 4.5 5C11.7 12.6 15 8.3 19.8 5"/></svg>')
+      center / contain no-repeat;
+  }
+  .option-hint {
+    color: var(--ink-soft);
+    font-size: 0.9rem;
+  }
+
+  /* ---------- Zaznaczanie z podpisem ---------- */
+
+  /* Wiersz na liście. */
+  .check {
+    @apply -mx-2 flex cursor-pointer items-center gap-3 rounded-xl px-2 py-1.5;
+    min-height: 2.75rem;
+  }
+  .check:hover {
+    background: var(--card-sunk);
+  }
+  /* Kafelek, gdy kilka krótkich nazw stoi obok siebie. */
+  .choices {
+    @apply flex flex-wrap gap-2;
+  }
+  .choice {
+    @apply flex cursor-pointer items-center gap-2.5 rounded-xl border-2 px-3 py-1.5;
+    min-height: 2.75rem;
+    border-color: var(--line);
+    transition:
+      background-color 0.12s,
+      border-color 0.12s;
+  }
+  .choice:hover {
+    border-color: var(--line-firm);
+  }
+  .choice:has(input:checked) {
+    border-color: var(--act);
+    background: var(--act-soft);
+  }
+  .choice:has(input:disabled) {
+    cursor: default;
+  }
+
+  /* Litera odpowiedzi jest kółkiem do zaznaczenia: nauczyciel zakreśla poprawną tak jak na kartce. */
+  .letter {
+    @apply grid flex-none cursor-pointer place-items-center;
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .letter > * {
+    grid-area: 1 / 1;
+  }
+  .letter > input {
+    width: 2.4rem;
+    height: 2.4rem;
+  }
+  .letter > input::before {
+    content: none;
+  }
+  .letter > span {
+    @apply z-1 text-lg font-bold;
+    font-variation-settings: "CASL" 1;
+    pointer-events: none;
+  }
+  .letter:hover > input:not(:disabled),
+  .letter > input:checked {
+    border-color: var(--ok);
+  }
+  .letter > input:checked {
+    background: var(--ok);
+  }
+  .letter > input:checked + span {
+    color: var(--card);
+  }
+  .letter:has(:checked) + .input:not(:focus) {
+    border-color: var(--ok);
+  }
+
+  /* ---------- Pole z przyciskiem w środku: liczba z − i +, kod z „Pokaż” ---------- */
+
+  .input:is(.stepper, .field-with-button) {
+    display: flex;
+    padding: 0;
+    overflow: hidden;
+  }
+  .input.stepper {
+    width: fit-content;
+    flex: none;
+  }
+  .input:is(.stepper, .field-with-button):focus-within {
+    border-color: var(--act);
+    box-shadow: 0 0 0 3px var(--act-soft);
+  }
+  :is(.stepper, .field-with-button) > input {
+    min-width: 0;
+    background: transparent;
+    font-weight: inherit;
+    outline: none;
+  }
+  :is(.stepper, .field-with-button) > button {
+    flex: none;
+    min-width: 2.75rem;
+    font-weight: 700;
+  }
+  :is(.stepper, .field-with-button) > button:hover:not(:disabled) {
+    background: var(--act-soft);
+    color: var(--act);
+  }
+  .stepper > input {
+    width: 3.25rem;
+    border-inline: 2px solid var(--line);
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .stepper > button {
+    font-size: 1.35rem;
+    line-height: 1;
+    touch-action: manipulation;
+  }
+  .stepper > button:disabled {
+    color: var(--line-firm);
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  /* Na ekranie: − pole +. W kodzie pole jest pierwsze, bo do niego należy podpis. */
+  .stepper > button:nth-of-type(1) {
+    order: -1;
+  }
+  .field-with-button > input {
+    flex: 1;
+    padding-inline: 0.75rem;
+  }
+  .field-with-button > button {
+    padding-inline: 0.85rem;
+    border-left: 2px solid var(--line);
+    color: var(--act);
+    font-size: 0.95rem;
+  }
+  .field-with-button > button:focus-visible {
+    outline-offset: -4px;
+    border-radius: 0.7rem;
+  }
+
+  /* ---------- Wybór koloru ---------- */
+
+  .color-well {
+    @apply cursor-pointer rounded-xl;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 2px solid var(--line-firm);
+    box-shadow: inset 0 0 0 3px var(--panel);
+  }
+  .color-well:hover {
+    border-color: var(--act);
+  }
+  .menu.color-panel {
+    @apply space-y-1 p-4;
+    position: fixed;
+    inset: auto;
+    z-index: 60;
+    width: 19rem;
+    max-width: calc(100vw - 1rem);
+    margin: 0;
+    overflow-y: auto;
+    color: var(--ink);
+    animation: drop 0.13s ease-out;
+  }
+  .color-ready {
+    @apply mb-2 grid grid-cols-7 gap-1.5;
+  }
+  .color-ready > button {
+    aspect-ratio: 1;
+    border: 2px solid var(--line-firm);
+    border-radius: 0.6rem;
+  }
+  .color-ready > button[aria-pressed="true"] {
+    box-shadow:
+      0 0 0 2px var(--panel),
+      0 0 0 5px var(--act);
+  }
+  .menu .color-slide {
+    width: 100%;
+    height: 2.25rem;
+  }
+
+  /* ---------- Dymek ---------- */
+
+  .tip {
+    position: fixed;
+    inset: auto;
+    z-index: 70;
+    max-width: min(18rem, calc(100vw - 1rem));
+    margin: 0;
+    padding: 0.35rem 0.7rem;
+    border: 0;
+    border-radius: 0.6rem;
+    background: var(--ink);
+    color: var(--panel);
+    font: 600 0.875rem / 1.4 var(--font-sans);
+    box-shadow: 0 0 0 1px var(--panel);
+    pointer-events: none;
+  }
+
+  /* Pole z błędem: ramka i zdanie pod nim, zamiast dymka przeglądarki. */
+  .input[aria-invalid="true"] {
+    border-color: var(--danger);
+  }
+  .field-error {
+    @apply mt-1 font-semibold;
+    color: var(--danger);
+  }
+}
+
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}

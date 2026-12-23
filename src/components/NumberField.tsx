@@ -13,6 +13,10 @@ interface Props {
   integer?: boolean;
   /** Gdy true, puste pole oznacza null (pole opcjonalne). */
   allowEmpty?: boolean;
+  /** Pokazuje obok przyciski − i +, które zmieniają liczbę o tyle. O tyle samo zmieniają ją strzałki ↑ i ↓. */
+  step?: number;
+  /** Od tej liczby zaczyna „+” w pustym polu. */
+  start?: number;
   className?: string;
   id?: string;
   "aria-label"?: string;
@@ -30,6 +34,8 @@ export function NumberField({
   max,
   integer = true,
   allowEmpty = false,
+  step,
+  start,
   className,
   id,
   "aria-label": ariaLabel,
@@ -40,14 +46,41 @@ export function NumberField({
   const opts = { min, max, integer };
   const shown = draft ?? (value === null ? "" : formatNumberText(value));
 
-  return (
+  const nudge = (by: number) => {
+    const now = parseNumberText(shown, { integer }) ?? value;
+    // Puste pole zaczyna od typowej wartości, a zejście pod najmniejszą opróżnia pole opcjonalne.
+    const next =
+      now === null
+        ? commitNumberText(formatNumberText(start ?? min ?? 0), opts, 0)
+        : allowEmpty && min !== undefined && now + by <= min
+          ? null
+          : commitNumberText(formatNumberText(now + by), opts, now);
+    if (draft !== null) setDraft(next === null ? "" : formatNumberText(next));
+    if (next !== value) onChange(next);
+  };
+  const side = (by: number, sign: string) => (
+    <button
+      type="button"
+      // Pomoc dla myszy i palca. Z klawiatury to samo robią strzałki w polu, więc przyciski nie zatrzymują Tab.
+      tabIndex={-1}
+      aria-hidden
+      disabled={value === null ? by < 0 : by < 0 ? min !== undefined && value <= min : max !== undefined && value >= max}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => nudge(by)}
+    >
+      {sign}
+    </button>
+  );
+
+  const field = (
     <input
       id={id}
       type="text"
       inputMode={integer ? "numeric" : "decimal"}
       aria-label={ariaLabel}
       placeholder={placeholder}
-      className={className}
+      autoComplete="off"
+      className={step ? undefined : className}
       value={shown}
       onFocus={() => setDraft(shown)}
       onChange={(e) => {
@@ -69,7 +102,20 @@ export function NumberField({
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter") e.currentTarget.blur();
+        if (step && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+          e.preventDefault();
+          nudge(e.key === "ArrowUp" ? step : -step);
+        }
       }}
     />
+  );
+  if (!step) return field;
+  // Pole stoi w kodzie pierwsze, bo podpis (<label>) wskazuje pierwszą kontrolkę. Kolejność na ekranie ustawia CSS.
+  return (
+    <span className={`input stepper ${className ?? ""}`}>
+      {field}
+      {side(-step, "−")}
+      {side(step, "+")}
+    </span>
   );
 }

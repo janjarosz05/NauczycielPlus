@@ -347,7 +347,7 @@ button.row:hover,
   }
   /* Slajd, pasek nad nim i taśma mieszczą się na ekranie bez przewijania. */
   .stage-big {
-    max-width: min(62rem, calc((100dvh - 19rem) * 16 / 9));
+    max-width: min(62rem, calc((100dvh - 20.5rem) * 16 / 9));
   }
 }
 

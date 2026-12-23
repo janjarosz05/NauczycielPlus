@@ -3,6 +3,7 @@ import { Atkinson_Hyperlegible_Mono, Recursive } from "next/font/google";
 import { AiModeBanner } from "@/components/AiModeBanner";
 import { Nav } from "@/components/Nav";
 import { SaveProblem } from "@/components/SaveProblem";
+import { Tips } from "@/components/controls/Tips";
 import { UI_PREFS_SCRIPT } from "@/components/shell/uiPrefs";
 import "./globals.css";
 
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <AiModeBanner />
         <SaveProblem />
         <main className="w-full min-w-0 flex-1">{children}</main>
+        <Tips />
       </body>
     </html>
   );

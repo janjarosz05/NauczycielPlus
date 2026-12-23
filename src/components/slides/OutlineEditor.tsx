@@ -81,14 +81,14 @@ export function OutlineEditor({ outline, kept, onUpdate, onMove, onRemove, onAdd
             </p>
           </div>
           <div className="outline-tools">
-            <button type="button" className="btn btn-icon" aria-label="Przesuń wyżej" title="Przesuń wyżej" data-move="-1" disabled={i === 0} onClick={() => move(i, o.id, -1)}>
+            <button type="button" className="btn btn-icon" aria-label="Przesuń wyżej" data-tip="Przesuń wyżej" data-move="-1" disabled={i === 0} onClick={() => move(i, o.id, -1)}>
               ↑
             </button>
-            <button type="button" className="btn btn-icon" aria-label="Przesuń niżej" title="Przesuń niżej" data-move="1" disabled={i === outline.length - 1} onClick={() => move(i, o.id, 1)}>
+            <button type="button" className="btn btn-icon" aria-label="Przesuń niżej" data-tip="Przesuń niżej" data-move="1" disabled={i === outline.length - 1} onClick={() => move(i, o.id, 1)}>
               ↓
             </button>
             <button type="button" className="btn btn-icon" aria-label="Usuń punkt"
-              title="Usuń punkt"
+              data-tip="Usuń punkt"
               data-remove
               onClick={() => {
                 wanted.current = { row: i, selector: "[data-remove]" };

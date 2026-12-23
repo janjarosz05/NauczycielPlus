@@ -60,3 +60,29 @@ export function nudge(color: string, target: string, ok: (c: string) => boolean,
   }
   return null;
 }
+
+/** Kolor w trzech liczbach, które da się ustawić suwakami: odcień 0–360, nasycenie i jasność 0–100. */
+export interface Hsl {
+  h: number;
+  s: number;
+  l: number;
+}
+
+export function hexToHsl(hex: string): Hsl {
+  const [r, g, b] = channels(hex).map((v) => v / 255);
+  const max = Math.max(r, g, b);
+  const d = max - Math.min(r, g, b);
+  const l = max - d / 2;
+  const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  const h = d === 0 ? 0 : max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { h: Math.round(h * 60) % 360, s: Math.round(s * 100), l: Math.round(l * 100) };
+}
+
+export function hslToHex({ h, s, l }: Hsl): string {
+  const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+  const part = (n: number) => {
+    const k = (n + h / 30) % 12;
+    return 255 * (l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)));
+  };
+  return toHex([part(0), part(8), part(4)]);
+}

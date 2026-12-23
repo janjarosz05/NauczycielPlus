@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { PasswordField } from "@/components/controls/PasswordField";
 import { Blank, WrappingBlank } from "@/components/start/Blank";
 import { getAiState, setAiCode, useAiState } from "@/lib/ai/status";
 import { useProfile } from "@/lib/profile";
@@ -89,11 +90,8 @@ export function Welcome() {
             <label htmlFor="welcome-code" className="block font-semibold">
               Kod dostępu do AI
             </label>
-            <input
+            <PasswordField
               id="welcome-code"
-              className="input"
-              type="password"
-              autoComplete="off"
               value={code}
               onChange={(e) => {
                 setCode(e.target.value);

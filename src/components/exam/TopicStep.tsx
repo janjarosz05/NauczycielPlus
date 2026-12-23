@@ -36,6 +36,7 @@ export function TopicStep({ exam, up, gen, material, onOwn }: { exam: Exam; up: 
         <label className="block font-semibold">
           Temat
           <input
+            autoComplete="off"
             className="input mt-1 font-normal"
             placeholder="np. unia lubelska"
             value={exam.topic}
@@ -44,7 +45,7 @@ export function TopicStep({ exam, up, gen, material, onOwn }: { exam: Exam; up: 
         </label>
         <label className="flex items-center justify-between gap-3 font-semibold">
           Ile propozycji?
-          <NumberField min={1} max={20} className="input max-w-20 text-center font-normal" value={gen.count} onChange={(n) => gen.setCount(n ?? gen.count)} />
+          <NumberField min={1} max={20} step={1} className="font-normal" value={gen.count} onChange={(n) => gen.setCount(n ?? gen.count)} />
         </label>
         <button className={`${gen.hasItems ? "btn-primary" : "btn-go"} w-full`} disabled={gen.busy || !gen.ready || gen.activeTypes.length === 0}>
           {gen.busy ? "AI przygotowuje propozycje…" : askLabel(Boolean(material), gen.hasItems)}
@@ -60,16 +61,16 @@ export function TopicStep({ exam, up, gen, material, onOwn }: { exam: Exam; up: 
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
               Przedmiot
-              <input className="input mt-1" value={exam.subject} onChange={field("subject")} />
+              <input autoComplete="off" className="input mt-1" value={exam.subject} onChange={field("subject")} />
             </label>
             <label className="block">
               Klasa / poziom
-              <input className="input mt-1" value={exam.level} onChange={field("level")} />
+              <input autoComplete="off" className="input mt-1" value={exam.level} onChange={field("level")} />
             </label>
           </div>
           <label className="flex items-center justify-between gap-3">
             Czas na klasówkę (min)
-            <NumberField min={0} allowEmpty className="input max-w-24 text-center" value={exam.durationMin} onChange={(n) => up((x) => ({ ...x, durationMin: n }))} />
+            <NumberField min={0} max={600} step={5} start={45} allowEmpty value={exam.durationMin} onChange={(n) => up((x) => ({ ...x, durationMin: n }))} />
           </label>
           <label className="block">
             Polecenie dla uczniów (drukowane pod tytułem)
@@ -83,8 +84,8 @@ export function TopicStep({ exam, up, gen, material, onOwn }: { exam: Exam; up: 
           <fieldset>
             <legend className="mb-1">Typy zadań</legend>
             {(Object.keys(TASK_TYPE_LABELS) as TaskType[]).map((t) => (
-              <label key={t} className="flex min-h-10 cursor-pointer items-center gap-2.5">
-                <input type="checkbox" className="h-5 w-5 accent-[var(--act)]" checked={gen.activeTypes.includes(t)} onChange={() => toggle(t)} />
+              <label key={t} className="check">
+                <input type="checkbox" checked={gen.activeTypes.includes(t)} onChange={() => toggle(t)} />
                 {TASK_TYPE_LABELS[t]}
               </label>
             ))}

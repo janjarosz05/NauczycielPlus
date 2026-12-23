@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { chooseOption } from "./lista";
 import { addOwnTask, fillKey, newExam, openOwnTaskForm, openTask } from "./zadanie";
 
 /** Praca nad zadaniami, klikana jak przez nauczyciela: klucz, który nie gubi się po drodze, i decyzje, które można cofnąć. */
@@ -8,7 +9,7 @@ test("klucz idzie za zaznaczoną odpowiedzią, a zdjęte zadanie można przywró
   await newExam(page);
 
   await openOwnTaskForm(page);
-  await page.getByLabel("Typ zadania").selectOption("zamkniete");
+  await chooseOption(page, "Typ zadania", "Zamknięte (ABCD)");
   await page.getByLabel("Treść zadania").fill("Kto uchwalał podatki w Rzeczypospolitej?");
   // Pole B zostaje puste: na kartce „sejm” ma literę B, a nie C.
   for (const [letter, text] of [["A", "król"], ["C", "sejm"], ["D", "hetman"]]) await page.getByLabel(`Odpowiedź ${letter}`).fill(text);

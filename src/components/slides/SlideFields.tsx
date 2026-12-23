@@ -30,11 +30,11 @@ export function SlideFields({ body, onChange }: Props<SlideBody>) {
           <div className="grid grid-cols-2 gap-2">
             <label className="block text-sm">
               Lewa kolumna
-              <input className="input" placeholder="np. Szlachta" value={body.left} onChange={(e) => onChange({ ...body, left: e.target.value })} />
+              <input autoComplete="off" className="input" placeholder="np. Szlachta" value={body.left} onChange={(e) => onChange({ ...body, left: e.target.value })} />
             </label>
             <label className="block text-sm">
               Prawa kolumna
-              <input className="input" placeholder="np. Mieszczanie" value={body.right} onChange={(e) => onChange({ ...body, right: e.target.value })} />
+              <input autoComplete="off" className="input" placeholder="np. Mieszczanie" value={body.right} onChange={(e) => onChange({ ...body, right: e.target.value })} />
             </label>
           </div>
           <Rows
@@ -57,11 +57,11 @@ export function SlideFields({ body, onChange }: Props<SlideBody>) {
           </label>
           <label className="block text-sm">
             Skąd pochodzi
-            <input className="input" placeholder="np. Konstytucja 3 maja, art. V, 1791" value={body.source} onChange={(e) => onChange({ ...body, source: e.target.value })} />
+            <input autoComplete="off" className="input" placeholder="np. Konstytucja 3 maja, art. V, 1791" value={body.source} onChange={(e) => onChange({ ...body, source: e.target.value })} />
           </label>
           <label className="block text-sm">
             Pytanie do uczniów (opcjonalnie)
-            <input className="input" placeholder="np. Kogo autor uważa za naród?" value={body.question} onChange={(e) => onChange({ ...body, question: e.target.value })} />
+            <input autoComplete="off" className="input" placeholder="np. Kogo autor uważa za naród?" value={body.question} onChange={(e) => onChange({ ...body, question: e.target.value })} />
           </label>
         </div>
       );
@@ -101,10 +101,10 @@ function Rows(p: {
       {p.rows.map((r, i) => (
         <div key={i} className="flex items-center gap-1.5" data-testid="slide-row">
           <div className={p.narrow ? "w-20 shrink-0 sm:w-28" : "min-w-0 flex-1"}>
-            <input className="input" aria-label={`${p.names[0]}, ${i + 1}`} placeholder={p.placeholders[0]} value={r[0]} onChange={(e) => set(i, 0, e.target.value)} />
+            <input autoComplete="off" className="input" aria-label={`${p.names[0]}, ${i + 1}`} placeholder={p.placeholders[0]} value={r[0]} onChange={(e) => set(i, 0, e.target.value)} />
           </div>
           <div className="min-w-0 flex-1">
-            <input className="input" aria-label={`${p.names[1]}, ${i + 1}`} placeholder={p.placeholders[1]} value={r[1]} onChange={(e) => set(i, 1, e.target.value)} />
+            <input autoComplete="off" className="input" aria-label={`${p.names[1]}, ${i + 1}`} placeholder={p.placeholders[1]} value={r[1]} onChange={(e) => set(i, 1, e.target.value)} />
           </div>
           <button type="button" className="btn shrink-0" aria-label={`Usuń wiersz ${i + 1}`} onClick={() => p.onChange(p.rows.filter((_, j) => j !== i))}>
             ✗
@@ -132,22 +132,22 @@ function QuestionFields({ body, onChange }: Props<Extract<SlideBody, { layout: "
         <textarea className="input min-h-16" value={body.question} onChange={(e) => onChange({ ...body, question: e.target.value })} />
       </label>
       <fieldset className="space-y-1.5">
-        <legend className="text-sm">{options.length ? "Odpowiedzi (zaznacz poprawną)" : "Bez odpowiedzi to pytanie otwarte, do rozmowy"}</legend>
+        <legend className="text-sm">{options.length ? "Odpowiedzi (kliknij literę poprawnej)" : "Bez odpowiedzi to pytanie otwarte, do rozmowy"}</legend>
         {options.map((o, i) => (
           <div key={i} className="flex items-center gap-1.5" data-testid="slide-row">
-            <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-sm font-medium">
+            <label className="letter">
               <input
                 type="radio"
-                className="h-4 w-4 accent-[var(--accent)]"
                 name={name}
                 checked={answer === i}
                 onChange={() => onChange({ ...body, answer: i })}
                 aria-label={`Poprawna odpowiedź ${ANSWER_LETTERS[i] ?? i + 1}`}
               />
-              {ANSWER_LETTERS[i] ?? i + 1}
+              <span aria-hidden>{ANSWER_LETTERS[i] ?? i + 1}</span>
             </label>
             <div className="min-w-0 flex-1">
               <input
+                autoComplete="off"
                 className="input"
                 aria-label={`Odpowiedź ${ANSWER_LETTERS[i] ?? i + 1}`}
                 value={o}

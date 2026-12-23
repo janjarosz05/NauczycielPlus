@@ -111,8 +111,14 @@ test("filmiki są schowane, dopóki nauczyciel ich nie włączy albo nie ma już
   await page.goto("/");
   await page.getByRole("button", { name: "Pomiń, ustawię później" }).click();
   const menu = page.getByRole("navigation", { name: "Główne menu" });
-  const kinds = page.getByRole("combobox", { name: "Rodzaj materiału" }).getByRole("option");
-  await expect(kinds).toHaveText(["klasówkę", "prezentację"]);
+  /** Otwiera listę w zdaniu, sprawdza nazwy i zamyka ją bez zmiany. */
+  const expectKinds = async (names: string[]) => {
+    const kind = page.getByRole("combobox", { name: "Rodzaj materiału" });
+    await kind.click();
+    await expect(page.getByRole("option").locator(".option-label")).toHaveText(names);
+    await kind.press("Escape");
+  };
+  await expectKinds(["klasówkę", "prezentację"]);
   await expect(menu.getByRole("link", { name: "Prezentacje" })).toBeVisible();
   await expect(menu.getByRole("link", { name: "Filmiki" })).toHaveCount(0);
 
@@ -123,7 +129,7 @@ test("filmiki są schowane, dopóki nauczyciel ich nie włączy albo nie ma już
   await fold.getByRole("checkbox", { name: "Pokazuj filmiki w menu i na stronie startowej" }).check();
   await expect(fold.locator("summary")).toContainText("włączone");
   await page.goto("/");
-  await expect(kinds).toHaveText(["klasówkę", "prezentację", "filmik"]);
+  await expectKinds(["klasówkę", "prezentację", "filmik"]);
   await expect(menu.getByRole("link", { name: "Filmiki" })).toBeVisible();
 
   // Wyłączenie przy istniejącym filmiku nie chowa go: praca nie znika z menu.

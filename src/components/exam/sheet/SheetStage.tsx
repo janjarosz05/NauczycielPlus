@@ -86,23 +86,23 @@ export function SheetStage({ model, variant, items, proposal, selected, fresh, o
         <div key={id} className="sheet-task" data-task={id} data-on={on || undefined} data-fresh={id === fresh || undefined}>
           <button type="button" className="sheet-hit" aria-label={`Otwórz zadanie ${t.no}`} aria-pressed={on} onClick={() => onSelect(id)} />
           {problem && (
-            <span className="sheet-flag" title="Kontrola aplikacji ma uwagę do tego zadania" aria-hidden>
+            <span className="sheet-flag" data-tip="Kontrola aplikacji ma uwagę do tego zadania" aria-hidden>
               !
             </span>
           )}
           <SheetTaskView t={t} st={st} />
           {on && (
             <div className="sheet-tools" role="group" aria-label={`Zadanie ${t.no} na kartce`}>
-              <button type="button" aria-label="Wyżej na kartce" title="Wyżej" data-move="-1" disabled={i === 0} onClick={() => move(id, -1)}>
+              <button type="button" aria-label="Wyżej na kartce" data-tip="Wyżej" data-move="-1" disabled={i === 0} onClick={() => move(id, -1)}>
                 ↑
               </button>
-              <button type="button" aria-label="Niżej na kartce" title="Niżej" data-move="1" disabled={i === items.length - 1} onClick={() => move(id, 1)}>
+              <button type="button" aria-label="Niżej na kartce" data-tip="Niżej" data-move="1" disabled={i === items.length - 1} onClick={() => move(id, 1)}>
                 ↓
               </button>
-              <button type="button" aria-label="Popraw na kartce" title="Popraw" onClick={() => onEdit(id)}>
+              <button type="button" aria-label="Popraw na kartce" data-tip="Popraw" onClick={() => onEdit(id)}>
                 ✎
               </button>
-              <button type="button" aria-label="Zdejmij z kartki" title="Zdejmij z kartki" onClick={() => onTakeOut(id)}>
+              <button type="button" aria-label="Zdejmij z kartki" data-tip="Zdejmij z kartki" onClick={() => onTakeOut(id)}>
                 ✕
               </button>
             </div>

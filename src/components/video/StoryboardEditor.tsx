@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { SCENE_KIND_LIST, SCENE_KINDS, type SceneKind } from "@/lib/animation/scene";
+import { Select } from "@/components/controls/Select";
+import { SCENE_KIND_LIST } from "@/lib/animation/scene";
 import type { StoryboardDraft, StoryboardItem } from "@/lib/types";
 import { itemOrigin } from "@/lib/videos/ops";
 import { focusOn } from "@/components/bench/focus";
@@ -11,6 +12,8 @@ const ORIGIN = {
   edited: "z AI, poprawiona",
   teacher: "Twoja scena",
 } as const;
+
+const KINDS = SCENE_KIND_LIST.map((k) => ({ value: k.kind, label: k.label, hint: k.description }));
 
 interface Props {
   storyboard: StoryboardItem[];
@@ -59,19 +62,7 @@ export function StoryboardEditor({ storyboard, onUpdate, onMove, onRemove, onAdd
                   value={o.title}
                   onChange={(e) => onUpdate(o.id, { title: e.target.value.replace(/\n/g, " ") })}
                 />
-                <select
-                  className="film-kind"
-                  aria-label={`Rodzaj sceny ${i + 1}`}
-                  title={SCENE_KINDS[o.kind].description}
-                  value={o.kind}
-                  onChange={(e) => onUpdate(o.id, { kind: e.target.value as SceneKind })}
-                >
-                  {SCENE_KIND_LIST.map((k) => (
-                    <option key={k.kind} value={k.kind}>
-                      {k.label}
-                    </option>
-                  ))}
-                </select>
+                <Select className="film-kind" label={`Rodzaj sceny ${i + 1}`} value={o.kind} options={KINDS} onChange={(kind) => onUpdate(o.id, { kind })} />
               </div>
               <textarea
                 className="film-field field-sizing-content resize-none py-2"

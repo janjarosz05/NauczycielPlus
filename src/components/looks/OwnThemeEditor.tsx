@@ -1,6 +1,8 @@
 "use client";
 
 import { useId, useMemo, useState, type KeyboardEvent } from "react";
+import { ColorPicker } from "@/components/controls/ColorPicker";
+import { Select } from "@/components/controls/Select";
 import { ThemeProvider } from "@/components/looks/ThemeContext";
 import { CoverPreview, SlidePreview } from "@/components/slides/SlidePreview";
 import { ScenePlayer } from "@/components/video/ScenePlayer";
@@ -41,6 +43,11 @@ const SAMPLE_STEPS: SceneSpec[] = [
 ];
 const SAMPLE_QUESTION: SceneSpec[] = [{ kind: "pytanie", duration: 8, question: "Ile to jest 3 · 4?", options: ["7", "12", "34"], answer: 1 }];
 
+/** Pod każdym kolorem czekają te, których w tej samej roli używają gotowe motywy. */
+const READY = Object.fromEntries(
+  BASE_KEYS.map((k) => [k, [...new Set(THEMES.map((t) => baseOf(t)[k].toUpperCase()))].slice(0, 12)]),
+) as Record<BaseKey, string[]>;
+
 /** Pełny kod koloru (#RRGGBB albo RRGGBB). Krótkie zapisy (#abc) przyjmujemy dopiero po wyjściu z pola. */
 const fullHex = (v: string) => (/^#?[0-9a-f]{6}$/i.test(v.trim()) ? normalizeHex(v) : null);
 
@@ -51,17 +58,7 @@ function ColorField({ k, value, flagged, onChange }: { k: BaseKey; value: string
   const invalid = typed !== null && !normalizeHex(typed);
   return (
     <div className="color-field" data-color-field={k}>
-      <input
-        id={id}
-        type="color"
-        className="color-well"
-        value={value.toLowerCase()}
-        aria-describedby={`${id}-hint`}
-        onChange={(e) => {
-          const hex = normalizeHex(e.target.value);
-          if (hex) onChange(hex);
-        }}
-      />
+      <ColorPicker id={id} label={label} value={value} ready={READY[k]} aria-describedby={`${id}-hint`} onChange={onChange} />
       <div className="min-w-0">
         <label htmlFor={id} className="font-semibold">
           {label}
@@ -72,6 +69,7 @@ function ColorField({ k, value, flagged, onChange }: { k: BaseKey; value: string
         </p>
       </div>
       <input
+        autoComplete="off"
         className="input font-mono uppercase"
         aria-label={`${label}, kod koloru`}
         aria-invalid={invalid}
@@ -116,7 +114,6 @@ interface Props {
  */
 export function OwnThemeEditor({ initial, isNew, takenNames, usedBy = 0, onSave, onCancel }: Props) {
   const [draft, setDraft] = useState<OwnTheme>(initial);
-  const [startFrom, setStartFrom] = useState("");
   const [scenes, setScenes] = useState(false);
   const fontGroup = useId();
   const decoGroup = useId();
@@ -154,6 +151,7 @@ export function OwnThemeEditor({ initial, isNew, takenNames, usedBy = 0, onSave,
           <label className="profile-field">
             <span>Nazwa motywu</span>
             <input
+              autoComplete="off"
               className="input"
               value={draft.name}
               maxLength={MAX_THEME_NAME}
@@ -163,25 +161,19 @@ export function OwnThemeEditor({ initial, isNew, takenNames, usedBy = 0, onSave,
             />
           </label>
 
-          <label className="profile-field">
-            <span>Weź kolory z gotowego motywu</span>
-            <select
-              className="input"
-              value={startFrom}
-              onChange={(e) => {
-                const t = THEMES.find((x) => x.id === e.target.value);
-                setStartFrom("");
+          <div className="profile-field">
+            <label htmlFor={`${fontGroup}-from`}>Weź kolory z gotowego motywu</label>
+            <Select
+              id={`${fontGroup}-from`}
+              value={null}
+              placeholder="Wybierz motyw"
+              options={THEMES.map((t) => ({ value: t.id, label: t.name }))}
+              onChange={(from) => {
+                const t = THEMES.find((x) => x.id === from);
                 if (t) setDraft((d) => ({ ...d, base: baseOf(t), font: t.font, deco: t.deco }));
               }}
-            >
-              <option value="">wybierz…</option>
-              {THEMES.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          </label>
+            />
+          </div>
 
           <div className="space-y-3">
             {BASE_KEYS.map((k) => (
@@ -219,9 +211,9 @@ export function OwnThemeEditor({ initial, isNew, takenNames, usedBy = 0, onSave,
 
           <fieldset className="profile-group">
             <legend>Krój pisma slajdów</legend>
-            <div className="profile-checks">
+            <div className="choices">
               {THEME_FONTS.map((f) => (
-                <label key={f} className="profile-check">
+                <label key={f} className="choice">
                   <input type="radio" name={fontGroup} checked={draft.font === f} onChange={() => setDraft((d) => ({ ...d, font: f }))} />
                   <span className="text-lg leading-none" style={{ fontFamily: CSS_FONT[f] }} aria-hidden>
                     Aa
@@ -235,9 +227,9 @@ export function OwnThemeEditor({ initial, isNew, takenNames, usedBy = 0, onSave,
 
           <fieldset className="profile-group">
             <legend>Ozdoba slajdu z treścią</legend>
-            <div className="profile-checks">
+            <div className="choices">
               {SLIDE_DECOS.map((deco) => (
-                <label key={deco} className="profile-check">
+                <label key={deco} className="choice">
                   <input type="radio" name={decoGroup} checked={draft.deco === deco} onChange={() => setDraft((d) => ({ ...d, deco }))} />
                   {DECO_LABELS[deco]}
                 </label>

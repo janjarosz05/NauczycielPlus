@@ -256,7 +256,7 @@ const Dot = ({ x, y, part, grip, cursor = "move" }: { x: number; y: number; part
 
 /** Uchwyt do przesuwania, widoczny też wtedy, gdy w elemencie stoi kursor. */
 const MoveGrip = ({ x, y, part }: { x: number; y: number; part: string }) => (
-  <div className="studio-move" data-part={part} data-grip="move" title="Przeciągnij, żeby przesunąć" style={{ left: inch(x), top: inch(y) }}>
+  <div className="studio-move" data-part={part} data-grip="move" data-tip="Przeciągnij, żeby przesunąć" style={{ left: inch(x), top: inch(y) }}>
     <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M10 2v16M2 10h16M7.5 4.5 10 2l2.5 2.5M7.5 15.5 10 18l2.5-2.5M4.5 7.5 2 10l2.5 2.5M15.5 7.5 18 10l-2.5 2.5" />
     </svg>

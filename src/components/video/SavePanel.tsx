@@ -117,7 +117,7 @@ function Export({ v, film, onScenes }: Pick<Props, "v" | "film" | "onScenes">) {
         </button>
         {state.status === "running" && (
           <>
-            <progress className="h-2 w-40 accent-[var(--accent)]" max={1} value={state.progress} aria-label="Postęp tworzenia pliku" />
+            <progress className="w-40" max={1} value={state.progress} aria-label="Postęp tworzenia pliku" />
             <span className="tabular-nums text-muted">{Math.round(state.progress * 100)}%</span>
             <button
               type="button"

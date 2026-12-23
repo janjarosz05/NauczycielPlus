@@ -47,6 +47,7 @@ export function SceneCodeEditor({ draft, saveLabel, onChange, onSave, onCancel }
             <label key={f.field} className={`block font-bold ${f.box}`}>
               {f.label}
               <input
+                autoComplete="off"
                 className="input mt-1 font-normal"
                 inputMode={f.inputMode}
                 value={f.value ?? ""}

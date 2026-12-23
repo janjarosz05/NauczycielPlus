@@ -15,11 +15,11 @@ import { Blank, PickBlank, WrappingBlank } from "./Blank";
 
 const KINDS: Record<
   MaterialKind,
-  { word: string; blank: string; proposes: string; create: (p: TeacherProfile, start?: MaterialStart) => { id: string } }
+  { word: string; hint: string; blank: string; proposes: string; create: (p: TeacherProfile, start?: MaterialStart) => { id: string } }
 > = {
-  exam: { word: "klasówkę", blank: "Zacznij od pustej kartki", proposes: "zadania", create: createExam },
-  presentation: { word: "prezentację", blank: "Zacznij od pustej prezentacji", proposes: "slajdy", create: createPresentation },
-  video: { word: "filmik", blank: "Zacznij od pustego filmiku", proposes: "sceny", create: createVideo },
+  exam: { word: "klasówkę", hint: "zadania, klucz i kartka do druku", blank: "Zacznij od pustej kartki", proposes: "zadania", create: createExam },
+  presentation: { word: "prezentację", hint: "slajdy do PowerPointa", blank: "Zacznij od pustej prezentacji", proposes: "slajdy", create: createPresentation },
+  video: { word: "filmik", hint: "krótka animacja do pobrania", blank: "Zacznij od pustego filmiku", proposes: "sceny", create: createVideo },
 };
 
 /** Jedno zdanie do uzupełnienia, które jest formularzem nowego materiału. */
@@ -34,7 +34,7 @@ export function NewMaterial() {
   const ready = topic.trim() !== "";
   const options = (Object.keys(KINDS) as MaterialKind[])
     .filter((k) => k !== "video" || videosShown)
-    .map((k) => ({ value: k, label: KINDS[k].word }));
+    .map((k) => ({ value: k, label: KINDS[k].word, hint: KINDS[k].hint }));
 
   function open(start: MaterialStart, ask: boolean) {
     const made = KINDS[kind].create(profile, start);

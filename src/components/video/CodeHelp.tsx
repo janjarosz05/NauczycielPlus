@@ -5,7 +5,7 @@ export function CodeHelp({ kind }: { kind?: SceneKind }) {
   const info = kind ? SCENE_KINDS[kind] : undefined;
   const rows = [...(info?.help ?? []), ...COMMON_HELP];
   return (
-    <details className="rounded-md border border-border bg-background px-3 text-sm">
+    <details className="rounded-xl bg-background px-3 text-sm">
       <summary className="film-summary font-medium">
         Ściąga: jak pisać scenę{info ? ` (${info.label.toLowerCase()})` : ""}
       </summary>
