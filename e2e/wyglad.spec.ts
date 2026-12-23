@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import JSZip from "jszip";
 import { openFold } from "./fold";
+import { addOwnTask, goStep, newExam } from "./zadanie";
 
 /**
  * Style wyglądu, klikane jak przez nauczyciela: motyw prezentacji i filmiku oraz styl wydruku klasówki.
@@ -23,7 +24,7 @@ test("motyw prezentacji: domyślny z profilu, inny przy prezentacji i ten sam w 
 
   // Profil: nowe materiały mają być w motywie „Noc”.
   await page.goto("/profil");
-  const looks = await openFold(page, "looks");
+  const looks = page.getByTestId("looks");
   await expect(theme(looks, "szalwia").locator("input")).toBeChecked();
   await theme(looks, "noc").click();
   await expect(looks.getByTestId("theme-hint")).toContainText("Noc.");
@@ -39,25 +40,30 @@ test("motyw prezentacji: domyślny z profilu, inny przy prezentacji i ten sam w 
   await expect(page.getByTestId("outline-item")).toHaveCount(2);
   await page.getByRole("button", { name: "Zatwierdzam konspekt" }).click();
 
-  // Nowa prezentacja bierze motyw z profilu.
-  const cover = page.getByTestId("slide-preview").first();
-  const firstSlide = page.getByTestId("slide-card").first().getByTestId("slide-preview").first();
+  // Nowa prezentacja bierze motyw z profilu. W kroku pobrania na blacie leżą wszystkie slajdy, a obok jest wygląd.
+  await page.getByTestId("slide-card").getByRole("button", { name: /Akceptuj/ }).click();
+  const steps = page.getByRole("navigation", { name: "Etapy" });
+  await steps.getByRole("button", { name: "Pobranie" }).click();
+  const previews = page.getByTestId("deck-table").getByTestId("slide-preview");
+  const cover = previews.nth(0);
+  const firstSlide = previews.nth(1);
   await expect(firstSlide).toBeVisible();
-  await expect(theme(page, "noc").locator("input")).toBeChecked();
+  const look = await openFold(page, "settings-look");
+  await expect(theme(look, "noc").locator("input")).toBeChecked();
   await expect(cover).toHaveAttribute("data-theme", "noc");
   expect(await background(cover.locator("div").first())).toBe("rgb(14, 19, 26)");
 
   // Przy tej prezentacji nauczyciel wybiera „Kredki”: podgląd zmienia się od razu i zostaje po odświeżeniu.
-  await theme(await openFold(page, "settings-look"), "kredki").click();
+  await theme(look, "kredki").click();
   await expect(firstSlide).toHaveAttribute("data-theme", "kredki");
   expect(await background(cover.locator("div").first())).toBe("rgb(15, 76, 92)");
   expect(await background(firstSlide.locator("div").first())).toBe("rgb(255, 248, 236)");
   await page.reload();
-  await expect(theme(page, "kredki").locator("input")).toBeChecked();
+  await steps.getByRole("button", { name: "Pobranie" }).click();
+  await expect(theme(await openFold(page, "settings-look"), "kredki").locator("input")).toBeChecked();
   await expect(firstSlide).toHaveAttribute("data-theme", "kredki");
 
   // Plik PPTX jest w tym samym motywie: tło okładki, belka tytułu i krój pisma.
-  await page.getByTestId("slide-card").first().getByRole("button", { name: /Akceptuj/ }).click();
   const downloading = page.waitForEvent("download");
   await page.getByRole("button", { name: "Pobierz PowerPoint (PPTX)" }).click();
   const zip = await JSZip.loadAsync(await readFile(await (await downloading).path()));
@@ -103,24 +109,39 @@ test("motyw filmiku: sceny i zapisany plik MP4 są w kolorach motywu", async ({ 
   await page.getByRole("button", { name: "Zatwierdzam scenariusz" }).click();
 
   // Druga scena ma zwykłe tło (pierwsza to plansza tytułowa w kolorze okładki).
-  const cards = page.getByTestId("scene-card");
-  const canvas = cards.nth(1).locator("canvas");
+  const scenes = page.getByRole("list", { name: "Sceny" }).getByRole("button");
+  const steps = page.getByRole("navigation", { name: "Etapy" });
+  const canvas = page.getByTestId("scene-player").locator("canvas");
+  await scenes.nth(1).click();
   await expect(canvas).toBeVisible();
   await expect(canvas).toHaveAttribute("data-theme", "szalwia");
   expect(await corner(canvas)).toEqual([247, 245, 239]);
 
+  await steps.getByRole("button", { name: "Pobranie" }).click();
   await theme(await openFold(page, "settings-look"), "tablica").click();
+  await steps.getByRole("button", { name: "Sceny" }).click();
+  await scenes.nth(1).click();
   await expect(canvas).toHaveAttribute("data-theme", "tablica");
   await expect.poll(() => corner(canvas)).toEqual([30, 58, 50]);
-  expect(await corner(cards.nth(0).locator("canvas"))).toEqual([23, 48, 41]);
+  await scenes.nth(0).click();
+  await expect.poll(() => corner(canvas)).toEqual([23, 48, 41]);
   await page.reload();
-  await expect(theme(page, "tablica").locator("input")).toBeChecked();
+  await steps.getByRole("button", { name: "Pobranie" }).click();
+  await expect(theme(await openFold(page, "settings-look"), "tablica").locator("input")).toBeChecked();
+  await steps.getByRole("button", { name: "Sceny" }).click();
+  await scenes.nth(1).click();
   await expect.poll(() => corner(canvas)).toEqual([30, 58, 50]);
 
-  for (let i = 0; i < 2; i++) await cards.nth(i).getByRole("button", { name: /Akceptuj/ }).click();
-  await expect(page.getByTestId("export-panel")).toContainText("motyw „Tablica”");
+  const card = page.getByTestId("scene-card");
+  await scenes.nth(0).click();
+  for (let i = 0; i < 2; i++) {
+    await expect(card).toContainText(`scena ${i + 1} z 2`);
+    await card.getByRole("button", { name: /Akceptuj/ }).click();
+  }
+  await steps.getByRole("button", { name: "Pobranie" }).click();
+  await expect(page.getByTestId("settings-look").locator(":scope > summary")).toContainText("Tablica");
   const downloading = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Zapisz filmik (MP4)" }).click();
+  await page.getByRole("button", { name: "Pobierz filmik (MP4)" }).click();
   const bytes = await readFile(await (await downloading).path());
   await expect(page.getByTestId("export-done")).toBeVisible();
 
@@ -153,17 +174,17 @@ test("styl wydruku klasówki: wybór przy klasówce, domyślny z profilu i plik 
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
 
-  async function newExam(title: string) {
-    await page.goto("/klasowki");
-    await page.getByRole("button", { name: "+ Nowa klasówka" }).click();
-    await page.waitForURL(/\/klasowki\/.+/);
+  /** Nowa klasówka z jednym zadaniem, otwarta w kroku „Wydruk” z widocznym wyborem stylu. */
+  async function examToPrint(title: string) {
+    await newExam(page);
     await page.getByLabel("Tytuł klasówki").fill(title);
-    await page.getByRole("button", { name: "+ Dodaj własne zadanie" }).click();
-    await page.getByLabel("Typ zadania").selectOption("obliczeniowe");
-    await page.getByLabel("Treść zadania").fill("Rozwiąż równanie: 2x + 3 = 11.");
-    await page.getByLabel("Odpowiedź / klucz").fill("x = 4");
-    await page.getByRole("button", { name: "Dodaj do klasówki" }).click();
+    await addOwnTask(page, { type: "obliczeniowe", content: "Rozwiąż równanie: 2x + 3 = 11.", key: "x = 4" });
+    await toPrint();
     return page.url();
+  }
+  async function toPrint() {
+    await goStep(page, "Wydruk");
+    await openFold(page, "exam-style");
   }
   /** Pobiera arkusz ucznia jako PDF i zwraca jego wielkość w bajtach. */
   async function pdfSize() {
@@ -174,27 +195,30 @@ test("styl wydruku klasówki: wybór przy klasówce, domyślny z profilu i plik 
     return bytes.length;
   }
 
-  const first = await newExam("Równania w kratkę");
+  const first = await examToPrint("Równania w kratkę");
   const picker = page.getByTestId("sheet-style-picker");
   await expect(style(picker, "klasyczny").locator("input")).toBeChecked();
   const classicSize = await pdfSize();
 
   // „W kratkę” rysuje w pliku kilkadziesiąt linii kratki, więc plik jest wyraźnie inny niż klasyczny.
-  // Styl wydruku jest pod „Więcej opcji”, bo zmienia się go rzadko.
-  await openFold(page, "exam-options");
+  // Kartka obok pokazuje nowy styl od razu, zanim powstanie plik.
+  await expect(page.getByTestId("sheet").locator(".sheet-grid")).toHaveCount(0);
   await style(picker, "kratka").click();
   await expect(style(picker, "kratka").locator("input")).toBeChecked();
+  await expect(page.getByTestId("sheet").locator(".sheet-grid")).toHaveCount(1);
   expect(await pdfSize()).not.toBe(classicSize);
   await page.reload();
+  await toPrint();
   await expect(style(picker, "kratka").locator("input")).toBeChecked();
 
   // Profil: nowe klasówki mają być „Z ramkami”. Wcześniejsza klasówka zostaje przy swoim wyborze.
   await page.goto("/profil");
-  await style(await openFold(page, "looks"), "ramki").click();
+  await style(page.getByTestId("looks"), "ramki").click();
   await profileSaved(page);
-  await newExam("Równania w ramkach");
+  await examToPrint("Równania w ramkach");
   await expect(style(picker, "ramki").locator("input")).toBeChecked();
   await page.goto(first);
+  await toPrint();
   await expect(style(picker, "kratka").locator("input")).toBeChecked();
   expect(errors).toEqual([]);
 });

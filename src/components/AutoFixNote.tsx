@@ -11,8 +11,8 @@ export function AutoFixNote({ report, what }: { report: AutoFixReport; what?: st
   const text = describeAutoFix(report, what);
   const warn = text.tone === "warn";
   return (
-    <div className={`space-y-1.5 rounded-md border p-2 ${warn ? "border-amber-500" : "border-border"}`} data-testid="auto-fix">
-      <p className={warn ? "text-amber-700" : undefined}>
+    <div className={`space-y-1.5 rounded-md border p-2 ${warn ? "border-warn" : "border-border"}`} data-testid="auto-fix">
+      <p className={warn ? "text-warn" : undefined}>
         <strong>{text.lead}</strong> {text.rest}
       </p>
       <details className="text-muted">

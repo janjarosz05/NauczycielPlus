@@ -25,24 +25,24 @@ export function BackupReminder({ materials }: { materials: number }) {
   return (
     <section
       aria-labelledby="backup-reminder-heading"
-      className="flex max-w-3xl flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4"
+      className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl bg-card-sunk px-4 py-3"
       data-testid="backup-reminder"
     >
-      <div className="min-w-60 flex-1 space-y-1">
-        <h2 id="backup-reminder-heading" className="font-bold">
+      <div className="min-w-60 flex-1">
+        <h2 id="backup-reminder-heading" className="text-base font-bold">
           Zapisz kopię swoich materiałów
         </h2>
         <p className="text-sm text-muted">
           {materials} {plural(materials, "materiał jest", "materiały są", "materiałów jest")} tylko w tej przeglądarce.{" "}
-          {when ? `Ostatnia kopia: ${when}.` : "Nie ma jeszcze żadnej kopii."} Plik zachowaj np. na pendrivie albo w
-          poczcie; wczytasz go w Profilu, także na innym komputerze.
+          {when ? `Ostatnia kopia: ${when}.` : "Nie ma jeszcze żadnej kopii."} Plik wczytasz w Profilu, także na innym
+          komputerze.
         </p>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="btn-primary" onClick={() => saveBackupFile()}>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <button type="button" className="btn" onClick={() => saveBackupFile()}>
           Zapisz kopię do pliku
         </button>
-        <button type="button" className="text-sm text-muted underline" onClick={() => setSnoozed(new Date().toISOString())}>
+        <button type="button" className="min-h-11 text-sm text-muted underline" onClick={() => setSnoozed(new Date().toISOString())}>
           Przypomnij za tydzień
         </button>
       </div>

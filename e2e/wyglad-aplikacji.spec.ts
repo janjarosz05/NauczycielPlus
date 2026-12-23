@@ -1,16 +1,15 @@
 import { expect, test } from "@playwright/test";
 
-/** Wygląd samej aplikacji: menu „Utwórz”, siatka materiałów, usuwanie z menu „⋮” i motyw jasny/ciemny. */
+/** Wygląd samej aplikacji: zdanie na biurku, materiały na blacie, usuwanie z menu „⋮” i trzy wyglądy. */
 
-test("menu „Utwórz”, materiał na stronie startowej i usuwanie z menu ⋮", async ({ page }) => {
+test("pusta kartka z biurka, materiał na stronie startowej i usuwanie z menu ⋮", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("np.ui.welcomed", "true"));
   await page.goto("/");
-  await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: "Utwórz" }).click();
-  await page.getByRole("button", { name: /^Klasówka/ }).click();
-  await page.waitForURL(/\/klasowki\/.+/);
+  await page.getByRole("button", { name: "Zacznij od pustej kartki" }).click();
+  await page.waitForURL(/\/klasowki\/[^?]+$/);
 
-  await page.getByRole("link", { name: "PoGodzinach, strona startowa" }).click();
-  await page.waitForURL((url) => url.pathname === "/");
+  // W edytorze nie ma górnego paska, więc wracamy adresem.
+  await page.goto("/");
   const grid = page.getByTestId("material-grid");
   await expect(grid.getByRole("link", { name: "Nowa klasówka" })).toBeVisible();
   await expect(grid).toContainText("Klasówka · ");
@@ -30,21 +29,20 @@ test("menu „Utwórz”, materiał na stronie startowej i usuwanie z menu ⋮",
   await expect(page.getByText("Nie masz jeszcze żadnej klasówki.")).toBeVisible();
 });
 
-test("wygląd aplikacji: ciemny (grafit) zostaje po przeładowaniu, jasny wraca", async ({ page }) => {
-  await page.emulateMedia({ colorScheme: "light" });
+test("wygląd aplikacji: noc zostaje po przeładowaniu, jasne biurko wraca", async ({ page }) => {
   await page.goto("/");
   await page.waitForLoadState("networkidle");
   const html = page.locator("html");
-  await expect(html).toHaveAttribute("data-ui-theme", "light");
+  await expect(html).toHaveAttribute("data-ui-theme", "desk");
 
   await page.getByRole("button", { name: /^Wygląd aplikacji/ }).click();
-  await page.getByRole("radio", { name: /Ciemny: grafit/ }).click();
+  await page.getByRole("button", { name: /^Noc/ }).click();
   await expect(html).toHaveAttribute("data-ui-theme", "dark");
 
   await page.reload();
   await expect(html).toHaveAttribute("data-ui-theme", "dark");
 
   await page.getByRole("button", { name: /^Wygląd aplikacji/ }).click();
-  await page.getByRole("radio", { name: /^Jasny/ }).click();
+  await page.getByRole("button", { name: /^Jasne biurko/ }).click();
   await expect(html).toHaveAttribute("data-ui-theme", "light");
 });

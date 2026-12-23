@@ -2,18 +2,21 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useMemo, useRef } from "react";
-import { AddOwnTask } from "@/components/exam/AddOwnTask";
-import { CoveragePanel } from "@/components/exam/CoveragePanel";
-import { ExamTop } from "@/components/exam/ExamTop";
-import { ExportPanel } from "@/components/exam/ExportPanel";
-import { Inbox, Waiting } from "@/components/exam/Inbox";
-import { askLabel, useGenerator, type Up } from "@/components/exam/useGenerator";
-import { ExamItemCard } from "@/components/tasks/ExamItemCard";
-import { excerpt, indexMaterial } from "@/lib/exams/material";
+import { useMemo, useState } from "react";
+import { useAutoAsk } from "@/components/bench/useAutoAsk";
+import { Segments, Workbench } from "@/components/bench/Workbench";
+import { PrintStep } from "@/components/exam/PrintStep";
+import { SheetStage } from "@/components/exam/sheet/SheetStage";
+import { TasksStep } from "@/components/exam/TasksStep";
+import { TopicStep } from "@/components/exam/TopicStep";
+import { useDesk } from "@/components/exam/useDesk";
+import { useGenerator, type Up } from "@/components/exam/useGenerator";
+import { checkTask } from "@/lib/exams/guard";
+import { groundTask, indexMaterial } from "@/lib/exams/material";
 import * as ops from "@/lib/exams/ops";
-import { newId, updateExam, useExam } from "@/lib/exams/store";
-import { plPoints } from "@/lib/pl";
+import { updateExam, useExam } from "@/lib/exams/store";
+import { buildSheet, type Group, type SheetVariant } from "@/lib/export/sheet";
+import { plural } from "@/lib/pl";
 import { useProfile } from "@/lib/profile";
 import { useHydrated } from "@/lib/store";
 import type { Exam, TeacherProfile } from "@/lib/types";
@@ -24,12 +27,12 @@ export function ExamEditor() {
   const exam = useExam(id);
   const [profile] = useProfile();
 
-  if (!hydrated) return <p className="mx-auto max-w-6xl text-muted">Wczytywanie klasówki…</p>;
+  if (!hydrated) return <p className="px-6 py-10 text-muted">Wczytywanie klasówki…</p>;
   if (!exam) {
     return (
-      <div className="mx-auto max-w-3xl space-y-2">
+      <div className="space-y-3 px-6 py-10">
         <p>Nie znaleziono tej klasówki. Klasówki są zapisane tylko w przeglądarce, w której je utworzono.</p>
-        <Link href="/klasowki" className="text-accent underline">
+        <Link href="/klasowki" className="font-semibold underline">
           Wróć do listy klasówek
         </Link>
       </div>
@@ -38,113 +41,156 @@ export function ExamEditor() {
   return <Editor exam={exam} profile={profile} />;
 }
 
+type StepId = "topic" | "tasks" | "print";
+
+const VIEWS: { id: SheetVariant; label: string }[] = [
+  { id: "uczen", label: "Arkusz" },
+  { id: "klucz", label: "Klucz" },
+  { id: "dostosowany", label: "Dostosowany" },
+];
+
 function Editor({ exam, profile }: { exam: Exam; profile: TeacherProfile }) {
   // Po każdej zmianie logika pilnuje, żeby zadania w klasówce z dwiema grupami miały aktualną wersję B.
   const up: Up = (fn) => updateExam(exam.id, (e) => ops.syncGroupB(fn(e)));
+  const [step, setStep] = useState<StepId>(exam.items.length > 0 ? "tasks" : "topic");
+  const [view, setView] = useState<SheetVariant>("uczen");
+  const [shownGroup, setGroup] = useState<Group>("A");
+  const group = exam.groupB ? shownGroup : undefined;
+  /** Kliknięcie zadania na kartce, zdjęcie go i „Pobierz”: na telefonie każde wraca z kartki do panelu. */
+  const [picks, setPicks] = useState(0);
+
   const kept = ops.keptItems(exam);
   const pending = ops.pendingItems(exam);
-  const rejected = ops.rejectedItems(exam);
-  const s = ops.summary(exam);
-  const inboxRef = useRef<HTMLDivElement>(null);
-  const gen = useGenerator(exam, profile, up, inboxRef);
+  const desk = useDesk(pending.map((p) => p.id));
+  /** Klucz albo wersja dostosowana zostają na kartce tylko przy wydruku: decyzje zapadają na zwykłym arkuszu. */
+  const goStep = (id: StepId) => {
+    if (step === "print" && id !== "print") setView("uczen");
+    setStep(id);
+  };
+  const gen = useGenerator(exam, profile, up, () => goStep("tasks"));
+  useAutoAsk(() => void gen.generate());
+
   // Tekst lekcji dzielimy na fragmenty raz na zmianę tekstu, a nie przy każdej karcie zadania.
   const material = useMemo(() => indexMaterial(exam.material), [exam.material]);
-
-  return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <Link href="/klasowki" className="text-sm text-muted hover:text-foreground">
-        ← Wszystkie klasówki
-      </Link>
-
-      <ExamTop exam={exam} up={up} gen={gen} material={material} />
-
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <section className="space-y-4" aria-labelledby="proposals-heading">
-          <div ref={inboxRef} className="scroll-mt-20">
-            <h2 id="proposals-heading" className="text-lg font-semibold" tabIndex={-1}>
-              Propozycje AI
-            </h2>
-            <p className="text-sm text-muted">AI proponuje. Nic nie trafia do klasówki bez Twojej decyzji.</p>
-          </div>
-          {gen.busy && <Waiting count={gen.asked} seconds={gen.seconds} />}
-          {!gen.busy && pending.length === 0 && (
-            <div className="rounded-lg border border-dashed border-border p-4 text-sm text-muted" data-testid="inbox-empty">
-              {exam.items.some((p) => !ops.isOwn(p))
-                ? "Wszystkie propozycje mają już Twoją decyzję. Możesz poprosić o kolejne u góry."
-                : `Tu pojawią się propozycje AI. Wpisz temat u góry i kliknij „${askLabel(Boolean(material), false)}”.`}
-            </div>
-          )}
-          <Inbox exam={exam} profile={profile} up={up} pending={pending} material={material} />
-          <SetAside title="Odrzucone propozycje" items={rejected.filter((p) => !ops.isOwn(p))} up={up} />
-        </section>
-
-        <section className="space-y-4" aria-labelledby="exam-heading">
-          <div>
-            <h2 id="exam-heading" className="text-lg font-semibold">
-              Twoja klasówka
-            </h2>
-            <p className="text-sm text-muted" data-testid="exam-summary">
-              Zadania: {s.kept} · Razem: {plPoints(s.points)} pkt
-            </p>
-          </div>
-          {material && kept.length > 0 && <CoveragePanel exam={exam} material={material} gen={gen} />}
-          {kept.length === 0 && (
-            <div className="rounded-lg border border-dashed border-border p-4 text-sm text-muted">
-              Jeszcze nic tu nie ma. Zaakceptuj propozycje AI albo dodaj własne zadanie.
-            </div>
-          )}
-          {kept.map((p, i) => (
-            <ExamItemCard
-              key={p.id}
-              item={p}
-              no={i + 1}
-              isFirst={i === 0}
-              isLast={i === kept.length - 1}
-              onMove={(dir) => up((e) => ops.move(e, p.id, dir))}
-              onSaveEdit={(d) => up((e) => ops.saveEdit(e, p.id, d))}
-              onTakeOut={() => up((e) => ops.takeOut(e, p.id))}
-              onRevertToAi={() => up((e) => ops.revertToAi(e, p.id))}
-              material={material}
-              groupB={
-                exam.groupB
-                  ? {
-                      onReroll: () => up((e) => ops.rerollVariant(e, p.id)),
-                      onSaveEdit: (d) => up((e) => ops.saveVariantEdit(e, p.id, d)),
-                      onReset: () => up((e) => ops.resetVariant(e, p.id)),
-                      onKeep: () => up((e) => ops.keepVariant(e, p.id)),
-                    }
-                  : undefined
-              }
-            />
-          ))}
-          <SetAside title="Usunięte własne zadania" items={rejected.filter(ops.isOwn)} up={up} />
-          <AddOwnTask profile={profile} onAdd={(d) => up((e) => ops.append(e, [ops.newOwnTask(newId(), d)]))} />
-          <ExportPanel exam={exam} profile={profile} up={up} />
-        </section>
-      </div>
-    </div>
+  const sheet = useMemo(
+    () => buildSheet(exam, { group, gradeScale: profile.gradeScale, style: profile.sheetStyle }),
+    [exam, group, profile.gradeScale, profile.sheetStyle],
   );
-}
+  const flagged = (p: ops.Item) => {
+    const d = ops.draftFor(p, group ?? "A");
+    return [...checkTask(d), ...(material ? groundTask(d, material).checks : [])].some((c) => c.status === "problem");
+  };
+  const proposal = step === "tasks" ? (pending.find((p) => p.id === desk.proposal)?.draft ?? null) : null;
 
-/** Zadania odłożone na bok: odrzucone propozycje albo usunięte własne zadania. Każde można przywrócić. */
-function SetAside({ title, items, up }: { title: string; items: ops.Item[]; up: Up }) {
-  if (items.length === 0) return null;
+  const pick = (id: string, edit: boolean) => {
+    goStep("tasks");
+    if (edit) desk.edit(id);
+    else desk.select(id);
+    setPicks((n) => n + 1);
+  };
+
   return (
-    <details className="text-sm">
-      <summary className="cursor-pointer text-muted">
-        {title} ({items.length})
-      </summary>
-      <ul className="mt-2 space-y-2">
-        {items.map((p) => (
-          <li key={p.id} className="rounded-md border border-dashed border-border px-3 py-2 text-muted">
-            <span className="line-through">{p.draft.content}</span>
-            {p.rejectionReason && <span> · powód: {p.rejectionReason}</span>}
-            <button className="ml-2 underline" aria-label={`Przywróć: ${excerpt(p.draft.content, 60)}`} onClick={() => up((e) => ops.restore(e, p.id))}>
-              przywróć
-            </button>
-          </li>
-        ))}
-      </ul>
-    </details>
+    <Workbench<StepId>
+      area="exam"
+      back={{ href: "/klasowki", label: "Klasówki" }}
+      title={{ value: exam.title, label: "Tytuł klasówki", onChange: (title) => up((x) => ({ ...x, title })) }}
+      meta={["Klasówka", exam.subject, exam.level].filter(Boolean).join(" · ")}
+      tools={
+        <>
+          {exam.groupB && (
+            <Segments
+              label="Grupa na kartce"
+              options={[
+                { id: "A", label: "A" },
+                { id: "B", label: "B" },
+              ]}
+              value={shownGroup}
+              onChange={setGroup}
+            />
+          )}
+          <Segments label="Co widać na kartce" options={VIEWS} value={view} onChange={setView} />
+        </>
+      }
+      action={
+        kept.length > 0 && step !== "print" ? (
+          <button
+            type="button"
+            className="btn-desk"
+            onClick={() => {
+              goStep("print");
+              setPicks((n) => n + 1);
+            }}
+          >
+            ↓ Pobierz
+          </button>
+        ) : undefined
+      }
+      steps={[
+        { id: "topic", label: "Temat", done: exam.items.length > 0 },
+        { id: "tasks", label: "Zadania", done: kept.length > 0 && pending.length === 0, waiting: pending.length },
+        { id: "print", label: "Wydruk" },
+      ]}
+      step={step}
+      onStep={goStep}
+      stageName="kartkę"
+      stageNote={kept.length ? `${kept.length} ${plural(kept.length, "zadanie", "zadania", "zadań")}` : undefined}
+      panelKey={picks ? `${picks}` : null}
+      stage={
+        <SheetStage
+          model={sheet}
+          variant={view}
+          items={kept.map((p) => ({ id: p.id, problem: flagged(p) }))}
+          proposal={proposal}
+          selected={step === "tasks" ? desk.task : null}
+          fresh={desk.fresh}
+          onSelect={(id) => pick(id, false)}
+          onEdit={(id) => pick(id, true)}
+          onMove={(id, dir) => up((e) => ops.move(e, id, dir))}
+          onTakeOut={(id) => {
+            up((e) => ops.takeOut(e, id));
+            desk.takeOut(id);
+            setPicks((n) => n + 1);
+          }}
+        />
+      }
+    >
+      {step === "topic" && (
+        <TopicStep
+          exam={exam}
+          up={up}
+          gen={gen}
+          material={material}
+          onOwn={() => {
+            desk.setAdding(true);
+            goStep("tasks");
+          }}
+        />
+      )}
+      {step === "tasks" && (
+        <TasksStep
+          exam={exam}
+          profile={profile}
+          up={up}
+          gen={gen}
+          material={material}
+          desk={desk}
+          onTopicStep={() => goStep("topic")}
+          onPrintStep={() => goStep("print")}
+        />
+      )}
+      {step === "print" && (
+        <PrintStep
+          exam={exam}
+          profile={profile}
+          up={up}
+          model={sheet}
+          onView={(variant, g) => {
+            setView(variant);
+            if (g) setGroup(g);
+          }}
+          onTasksStep={() => goStep("tasks")}
+        />
+      )}
+    </Workbench>
   );
 }

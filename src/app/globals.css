@@ -1,77 +1,190 @@
 @import "tailwindcss";
+@import "./styles/bench.css";
+@import "./styles/sheet.css";
+@import "./styles/start.css";
+@import "./styles/slides.css";
+@import "./styles/studio.css";
+@import "./styles/film.css";
+@import "./styles/profile.css";
 
 /*
- * Wygląd aplikacji (nie materiałów: motywy prezentacji, filmików i wydruku są w lib/themes.ts i lib/export/sheetStyle.ts).
+ * Wygląd aplikacji: „biurko po godzinach”. Zasady opisuje docs/wyglad.md.
+ * (Motywy prezentacji, filmików i wydruku są osobno: lib/themes.ts, lib/export/sheetStyle.ts.)
  *
- * Kolory według koła barw: schemat dopełnień rozszczepionych (split-complementary) w przestrzeni OKLCH.
- * Barwa bazowa to granatowy atrament (h ≈ 262°). Jej dopełnienie leży naprzeciw (≈ 82°), a dwa akcenty
- * stoją po bokach dopełnienia: cynobrowy długopis nauczyciela (≈ 33°) i żółty zakreślacz (≈ 92°).
- * Morski „dobrze” (≈ 195°) jest barwą sąsiednią granatu, więc nie dokłada czwartego, obcego koloru.
+ * Trzy rzeczy, które widać:
+ *   blat    = tło całej strony, w kolorze rodzaju materiału (klasówka granat, prezentacja śliwka, filmik morski),
+ *   panel   = biała powierzchnia, na której się czyta, wpisuje i decyduje,
+ *   lampka  = żółty. Znaczy tylko jedno: „tu jest Twój następny ruch”.
  *
- * Proporcje 60-30-10: ~60% czysta, chłodna biel z odrobiną granatu, ~30% granat (tekst, przyciski, linki),
- * ~10% cynober (znak, „tu jesteś”, postęp). Żółty i morski tylko jako sygnały znaczeń:
- *   granat = to, co klikasz · cynober = gdzie jesteś i ile zrobione · żółty = czeka na Twoją decyzję
- *   morski = przyjęte, zgadza się · karmin = błąd, problem (zawsze razem z ✗ i słowem, nie sam kolor).
- * Neutralne tła i linie mają barwę bazową (h 262°) przy prawie zerowym nasyceniu, więc biel i grafit
- * „pasują” do granatu, a akcenty dalej odcinają się wyraźnie.
- * Jasności dobrane tak, że każdy tekst ma kontrast co najmniej 4,5:1 (WCAG AA), a obramowania pól 3:1.
- *
- * Jasny: czysta biel, bez faktury. Ciemny: grafit z nutą granatu (barwy akcentów te same, tylko jaśniejsze).
- * Motyw ustawia skrypt w layout.tsx na <html data-ui-theme="light|dark">.
+ * Kolory liczą się w OKLCH z dwóch liczb: odcień blatu (--area-h) ustawia rodzaj materiału, a jasność (--desk-l)
+ * wybrany wygląd. Dzięki temu trzy wyglądy i cztery kolory blatu nie potrzebują dwunastu osobnych palet.
+ * Każda para tekst–tło ma kontrast co najmniej 4,5:1 (WCAG AA), obramowania pól co najmniej 3:1.
  */
 
 @custom-variant dark (&:where([data-ui-theme="dark"], [data-ui-theme="dark"] *));
 
+/* ---------- Blat: rodzaj materiału daje odcień ----------
+ * Next trzyma poprzednią stronę ukrytą w drzewie (display: none w atrybucie), więc ukryte się nie liczą. */
+
 :root {
-  color-scheme: light;
-  /* Tło: chłodna biel (60%) */
-  --background: #f8f9fb; /* oklch(0.982 0.003 262) */
-  --card: #ffffff;
-  --card-sunk: #f1f2f6; /* oklch(0.962 0.005 262) */
-  /* Granat (30%) */
-  --foreground: #192334; /* oklch(0.255 0.035 262) */
-  --muted: #535b69; /* oklch(0.47 0.025 262) */
-  --border: #e0e3e8; /* oklch(0.915 0.007 262) */
-  --line-strong: #81868f; /* oklch(0.62 0.015 262): obramowania pól, 3,6:1 */
-  --accent: #2d54a0; /* oklch(0.46 0.13 262): przyciski, linki, fokus */
-  --on-accent: #ffffff;
-  --accent-soft: #e7effe; /* oklch(0.95 0.022 262) */
-  /* Cynobrowy długopis (10%) */
-  --pen: #c43e24; /* oklch(0.555 0.175 33) */
-  /* Zakreślacz: czeka na decyzję */
-  --highlight: #f7d566; /* oklch(0.88 0.135 92) */
-  --on-highlight: #192334;
-  /* Znaczenia */
-  --ok: #017272; /* oklch(0.50 0.085 195) */
-  --ok-soft: #def6f5; /* oklch(0.955 0.025 195) */
-  --warn: #915c08; /* oklch(0.52 0.11 70) */
-  --danger: #b72533; /* oklch(0.51 0.18 22) */
-  --shadow: 0 1px 2px rgb(25 35 52 / 0.05), 0 6px 18px -12px rgb(25 35 52 / 0.18);
-  --shadow-lift: 0 2px 4px rgb(25 35 52 / 0.06), 0 16px 32px -16px rgb(25 35 52 / 0.28);
+  --area-h: 268; /* odcień blatu */
+  --area-c: 0.018; /* nasycenie blatu: strona startowa i profil są grafitowe */
+  --act-h: 264; /* odcień przycisków i linków na panelach */
+}
+:root:has([data-area="exam"]:not([style*="display: none"], [style*="display: none"] *)) {
+  --area-h: 267;
+  --area-c: 0.092;
+}
+:root:has([data-area="presentation"]:not([style*="display: none"], [style*="display: none"] *)) {
+  --area-h: 350;
+  --area-c: 0.09;
+  --act-h: 350;
+}
+:root:has([data-area="video"]:not([style*="display: none"], [style*="display: none"] *)) {
+  --area-h: 222;
+  --area-c: 0.062;
+  --act-h: 228;
 }
 
+/* ---------- Trzy wyglądy ---------- */
+
+/* Ciemne biurko, białe kartki (domyślny). */
+:root {
+  color-scheme: light;
+  --desk: oklch(0.32 var(--area-c) var(--area-h));
+  --desk-deep: oklch(0.265 var(--area-c) var(--area-h));
+  --desk-raised: oklch(0.385 var(--area-c) var(--area-h));
+  --desk-ink: #ffffff;
+  --desk-soft: oklch(0.86 calc(var(--area-c) * 0.35) var(--area-h));
+  --desk-line: oklch(0.48 var(--area-c) var(--area-h));
+  --desk-firm: oklch(0.72 calc(var(--area-c) * 0.6) var(--area-h));
+  --desk-ok: #8fe0c4;
+  --desk-warn: #ffd873;
+  --desk-danger: #ffb3ab;
+
+  --panel: #ffffff;
+  --panel-sunk: oklch(0.968 0.008 var(--act-h));
+  --ink: oklch(0.225 0.04 268);
+  --ink-soft: oklch(0.46 0.03 268);
+  --line: oklch(0.905 0.012 var(--act-h));
+  --line-firm: oklch(0.6 0.03 268);
+  --act: oklch(0.4 0.13 var(--act-h));
+  --on-act: #ffffff;
+  --act-soft: oklch(0.945 0.03 var(--act-h));
+
+  --lamp: #ffcf4d;
+  --on-lamp: #1b1a2e;
+  /* Kreska pod pustym miejscem w zdaniu na biurku. Na jasnym blacie żółta byłaby niewidoczna. */
+  --blank: var(--lamp);
+  --lamp-soft: #fff3cf;
+
+  --panel-ok: #0b6a58;
+  --panel-ok-soft: #def3ec;
+  --panel-warn: #855200;
+  --panel-danger: #b01f2e;
+
+  --shadow: 0 1px 0 rgb(0 0 0 / 0.1), 0 14px 30px -18px rgb(0 0 0 / 0.55);
+  --shadow-lift: 0 2px 0 rgb(0 0 0 / 0.12), 0 26px 50px -20px rgb(0 0 0 / 0.65);
+}
+
+/* Jasne biurko, białe kartki. */
+:root[data-ui-theme="light"] {
+  --desk: oklch(0.885 calc(var(--area-c) * 0.44) var(--area-h));
+  --desk-deep: oklch(0.835 calc(var(--area-c) * 0.55) var(--area-h));
+  --desk-raised: oklch(0.945 calc(var(--area-c) * 0.25) var(--area-h));
+  --desk-ink: oklch(0.225 0.04 var(--area-h));
+  --desk-soft: oklch(0.41 calc(0.02 + var(--area-c) * 0.4) var(--area-h));
+  --desk-line: oklch(0.76 calc(var(--area-c) * 0.6) var(--area-h));
+  --desk-firm: oklch(0.53 calc(var(--area-c) * 0.6) var(--area-h));
+  --desk-ok: #085344;
+  --desk-warn: #6b4100;
+  --desk-danger: #96121f;
+  --blank: #8f5e00;
+  --shadow: 0 1px 0 rgb(0 0 0 / 0.05), 0 12px 26px -18px rgb(20 27 51 / 0.45);
+  --shadow-lift: 0 2px 0 rgb(0 0 0 / 0.06), 0 22px 42px -20px rgb(20 27 51 / 0.5);
+}
+
+/* Noc: ciemne są też panele. Kartka do druku zostaje biała, bo pokazuje wydruk. */
 :root[data-ui-theme="dark"] {
   color-scheme: dark;
-  /* Grafit: h 262°, nasycenie ~0,013 */
-  --background: #14171d; /* oklch(0.205 0.012 262) */
-  --card: #1d2128; /* oklch(0.248 0.014 262) */
-  --card-sunk: #191d23; /* oklch(0.228 0.013 262) */
-  --foreground: #e9ebef; /* oklch(0.94 0.006 262) */
-  --muted: #b2b8c1; /* oklch(0.78 0.015 262) */
-  --border: #353942; /* oklch(0.345 0.016 262) */
-  --line-strong: #717884; /* oklch(0.57 0.02 262) */
-  --accent: #97c6f6; /* oklch(0.81 0.085 250) */
-  --on-accent: #14171d;
-  --accent-soft: #28394f; /* oklch(0.34 0.045 255) */
-  --pen: #f5937a; /* oklch(0.76 0.125 35) */
-  --highlight: #eed36e; /* oklch(0.87 0.125 95) */
-  --on-highlight: #14171d;
-  --ok: #8bd9c9; /* oklch(0.83 0.08 180) */
-  --ok-soft: #1b3c38; /* oklch(0.33 0.04 185) */
-  --warn: #eed36e;
-  --danger: #fa8785; /* oklch(0.75 0.14 22) */
-  --shadow: 0 1px 0 rgb(0 0 0 / 0.25), 0 10px 26px -18px rgb(0 0 0 / 0.7);
-  --shadow-lift: 0 2px 0 rgb(0 0 0 / 0.3), 0 18px 36px -18px rgb(0 0 0 / 0.8);
+  --desk: oklch(0.19 calc(var(--area-c) * 0.5) var(--area-h));
+  --desk-deep: oklch(0.15 calc(var(--area-c) * 0.5) var(--area-h));
+  --desk-raised: oklch(0.3 calc(var(--area-c) * 0.5) var(--area-h));
+  --desk-ink: #eceef4;
+  --desk-soft: oklch(0.78 calc(var(--area-c) * 0.3) var(--area-h));
+  --desk-line: oklch(0.36 calc(var(--area-c) * 0.5) var(--area-h));
+  --desk-firm: oklch(0.6 calc(var(--area-c) * 0.5) var(--area-h));
+
+  --panel: oklch(0.265 0.016 268);
+  --panel-sunk: oklch(0.225 0.014 268);
+  --ink: #eceef4;
+  --ink-soft: oklch(0.79 0.015 268);
+  --line: oklch(0.38 0.018 268);
+  --line-firm: oklch(0.61 0.02 268);
+  --act: oklch(0.83 0.085 var(--act-h));
+  --on-act: oklch(0.2 0.03 268);
+  --act-soft: oklch(0.35 0.045 var(--act-h));
+
+  --lamp: #f2c955;
+  --lamp-soft: oklch(0.36 0.045 88);
+
+  --panel-ok: #8bdcc4;
+  --panel-ok-soft: oklch(0.35 0.045 178);
+  --panel-warn: #f0cd6d;
+  --panel-danger: #ff9d97;
+  --shadow: 0 1px 0 rgb(0 0 0 / 0.3), 0 14px 30px -18px rgb(0 0 0 / 0.8);
+  --shadow-lift: 0 2px 0 rgb(0 0 0 / 0.35), 0 26px 50px -20px rgb(0 0 0 / 0.9);
+}
+
+/*
+ * Nazwy używane w komponentach (text-foreground, text-muted, border-border, bg-background…) znaczą
+ * „atrament tej powierzchni, na której leżę”. Na blacie są jasne, a każdy panel przynosi własny komplet.
+ * Dlatego ten sam komponent jest czytelny i na blacie, i na białej karcie, w każdym wyglądzie.
+ */
+:root {
+  --background: var(--desk);
+  --foreground: var(--desk-ink);
+  --muted: var(--desk-soft);
+  --border: var(--desk-line);
+  --line-strong: var(--desk-firm);
+  --card: var(--panel);
+  --card-sunk: var(--desk-deep);
+  --accent: var(--desk-ink);
+  --on-accent: var(--desk);
+  --accent-soft: var(--desk-raised);
+  --pen: var(--desk-ink);
+  /* Obwódka fokusu leży obok przycisku, więc bierze kolor z powierzchni pod nim, a nie z samego przycisku. */
+  --focus: var(--desk-ink);
+  --highlight: var(--lamp);
+  --on-highlight: var(--on-lamp);
+  --ok: var(--desk-ok);
+  --ok-soft: var(--desk-raised);
+  --warn: var(--desk-warn);
+  --danger: var(--desk-danger);
+}
+
+@layer base {
+  :is(.panel, .bg-card, .input, .btn, .fold, .menu, .move) {
+    --background: var(--panel-sunk);
+    --foreground: var(--ink);
+    --muted: var(--ink-soft);
+    --border: var(--line);
+    --line-strong: var(--line-firm);
+    --card: var(--panel);
+    --card-sunk: var(--panel-sunk);
+    --accent: var(--act);
+    --on-accent: var(--on-act);
+    --accent-soft: var(--act-soft);
+    --pen: var(--act);
+    --ok: var(--panel-ok);
+    --ok-soft: var(--panel-ok-soft);
+    --warn: var(--panel-warn);
+    --danger: var(--panel-danger);
+    color: var(--foreground);
+  }
+  :is(.panel, .bg-card, .fold, .menu, .move) {
+    --focus: var(--act);
+  }
 }
 
 @theme inline {
@@ -87,21 +200,11 @@
   --color-pen: var(--pen);
   --color-ok-soft: var(--ok-soft);
   --color-highlight: var(--highlight);
+  --color-on-highlight: var(--on-highlight);
+  --color-lamp-soft: var(--lamp-soft);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
   --color-danger: var(--danger);
-  /* Dotychczasowe ostrzeżenia i błędy (text-amber-*, text-red-*) dostają kolory tego wyglądu, w obu motywach czytelne. */
-  --color-amber-50: color-mix(in oklab, var(--highlight) 32%, var(--card));
-  --color-amber-100: var(--highlight);
-  --color-amber-300: var(--highlight);
-  --color-amber-800: color-mix(in oklab, var(--highlight) 45%, transparent);
-  --color-amber-900: color-mix(in oklab, var(--warn) 70%, var(--foreground));
-  --color-amber-950: color-mix(in oklab, var(--highlight) 14%, var(--card));
-  --color-amber-600: var(--warn);
-  --color-amber-700: var(--warn);
-  --color-amber-500: var(--warn);
-  --color-red-600: var(--danger);
-  --color-red-300: color-mix(in oklab, var(--danger) 45%, transparent);
   --font-sans: var(--font-body), ui-sans-serif, sans-serif;
   --font-display: var(--font-body), ui-sans-serif, sans-serif;
   --font-mono: var(--font-code), ui-monospace, monospace;
@@ -109,21 +212,23 @@
 
 /* ---------- Podstawa ---------- */
 
-/* Recursive ma duże oczko liter, więc wystarcza zwykłe 16 px; najmniejsze napisy mają co najmniej 12 px. */
 html {
-  scrollbar-gutter: stable;
+  background: var(--desk);
 }
 
 body {
-  background-color: var(--background);
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  background: var(--desk);
   color: var(--foreground);
   font-family: var(--font-sans);
   font-size: 1rem;
-  line-height: 1.6;
+  line-height: 1.55;
 }
 
 /*
- * Jeden krój, dwa charaktery (Recursive): nagłówki w odmianie swobodnej, jak pisane markerem na tablicy
+ * Jeden krój, dwa charaktery (Recursive): nagłówki w odmianie swobodnej, jak pisane markerem
  * (oś CASL = 1), a tekst w odmianie prostej (CASL = 0), spokojnej do czytania.
  */
 h1,
@@ -136,20 +241,24 @@ h3,
 h1,
 h2,
 h3 {
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   text-wrap: balance;
 }
-h1 {
+h1,
+h2 {
+  font-weight: 800;
+}
+h3 {
   font-weight: 700;
 }
 
 ::selection {
-  background: var(--highlight);
-  color: var(--on-highlight);
+  background: var(--lamp);
+  color: var(--on-lamp);
 }
 
 :focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 .input:focus-visible,
@@ -162,156 +271,148 @@ a {
   text-decoration-thickness: 1px;
 }
 
-details > summary {
+summary {
+  padding-block: 0.6rem; /* Razem z wierszem tekstu ma 44 px: łatwo trafić palcem. */
   text-underline-offset: 0.2em;
 }
-details > summary:hover {
+summary:hover {
   text-decoration: underline;
 }
 
-/* ---------- Kontrolki (warstwa components: klasy narzędziowe przy elemencie mogą je nadpisać) ---------- */
+/* ---------- Kontrolki ---------- */
 
 @layer components {
+  .panel {
+    background: var(--panel);
+    border-radius: 1.25rem;
+    box-shadow: var(--shadow);
+  }
 
   .input {
-    @apply block w-full rounded-lg border bg-card px-3 py-2 text-[0.95rem] outline-none;
-    border-color: var(--line-strong);
-    min-height: 2.5rem;
+    @apply block w-full rounded-xl border-2 px-3 py-2 text-base outline-none;
+    border-color: var(--line-firm);
+    background: var(--panel);
+    min-height: 2.75rem;
     transition:
       border-color 0.15s,
       box-shadow 0.15s;
   }
   .input:focus {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-soft);
+    border-color: var(--act);
+    box-shadow: 0 0 0 3px var(--act-soft);
   }
   .input::placeholder {
-    color: var(--muted);
-    opacity: 0.85;
+    color: var(--ink-soft);
+    opacity: 1;
   }
 
+  /*
+   * Przyciski:
+   *   .btn-go      = żółty, „Twój następny ruch”. Najwyżej jeden na ekranie.
+   *   .btn-primary = główna rzecz w danym panelu.
+   *   .btn         = wszystko inne.
+   *   .btn-desk    = cichy przycisk leżący wprost na blacie.
+   */
   .btn,
-  .btn-primary {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-full px-4 text-sm font-semibold select-none disabled:cursor-not-allowed disabled:opacity-45;
-    min-height: 2.25rem;
+  .btn-primary,
+  .btn-go,
+  .btn-desk {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 text-[0.95rem] font-semibold select-none disabled:cursor-not-allowed disabled:opacity-45;
+    min-height: 2.75rem;
     transition:
       background-color 0.15s,
       border-color 0.15s,
       color 0.15s,
-      transform 0.1s;
+      transform 0.1s,
+      box-shadow 0.1s;
   }
   .btn {
-    border: 1px solid var(--border);
-    background: var(--card);
-    color: var(--foreground);
-    box-shadow: 0 1px 0 rgb(23 25 46 / 0.06);
+    border: 2px solid var(--line);
+    background: var(--panel);
   }
   .btn:hover:not(:disabled) {
-    border-color: var(--line-strong);
-    background: var(--card-sunk);
+    border-color: var(--line-firm);
+    background: var(--panel-sunk);
   }
   .btn-primary {
-    border: 1px solid var(--accent);
-    background: var(--accent);
-    color: var(--on-accent);
-    box-shadow: 0 1px 0 rgb(23 25 46 / 0.12);
+    background: var(--act);
+    color: var(--on-act);
   }
   .btn-primary:hover:not(:disabled) {
-    background: color-mix(in oklab, var(--accent) 86%, var(--foreground));
+    background: color-mix(in oklab, var(--act) 86%, var(--ink));
+  }
+  .btn-go {
+    background: var(--lamp);
+    color: var(--on-lamp);
+    font-weight: 800;
+    padding-inline: 1.25rem;
+    box-shadow: 0 3px 0 rgb(0 0 0 / 0.28);
+  }
+  .btn-go:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--lamp) 82%, white);
+  }
+  .btn-desk {
+    background: var(--desk-deep);
+    color: var(--desk-ink);
+  }
+  .btn-desk:hover:not(:disabled) {
+    background: var(--desk-raised);
   }
   .btn:active:not(:disabled),
-  .btn-primary:active:not(:disabled) {
+  .btn-primary:active:not(:disabled),
+  .btn-desk:active:not(:disabled) {
     transform: translateY(1px);
   }
-
+  .btn-go:active:not(:disabled) {
+    transform: translateY(3px);
+    box-shadow: 0 0 0 rgb(0 0 0 / 0.28);
+  }
+  .btn-go:disabled {
+    box-shadow: none;
+  }
   .btn.btn-danger {
     border-color: var(--danger);
     color: var(--danger);
   }
   .btn.btn-danger:hover:not(:disabled) {
-    background: color-mix(in oklab, var(--danger) 9%, var(--card));
+    background: color-mix(in oklab, var(--danger) 9%, var(--panel));
+  }
+  /* Kwadratowy przycisk z samym znakiem (zawsze z aria-label). */
+  .btn-icon {
+    @apply px-0;
+    width: 2.75rem;
   }
 
-  /*
-   * Decyzja nauczyciela przy propozycji AI: trzy równorzędne przyciski. Żaden nie jest „główny”,
-   * żeby wygląd nie popychał do akceptowania. 44 px wysokości i 8 px odstępu (WCAG 2.5.8, raport UX).
-   */
-  .decide {
-    @apply flex flex-wrap gap-2;
+  /* Wysuwane menu. */
+  .menu {
+    @apply rounded-2xl p-2;
+    background: var(--panel);
+    box-shadow: var(--shadow-lift);
+    border: 1px solid var(--line);
   }
-  .decide > .btn,
-  .decide > .btn-primary {
-    min-height: 2.75rem;
-    padding-inline: 1.1rem;
+  .menu-row {
+    @apply flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-left;
   }
-  .decide > .btn-accept:hover:not(:disabled) {
-    border-color: var(--ok);
-    color: var(--ok);
-    background: color-mix(in oklab, var(--ok) 10%, var(--card));
-  }
-  .decide > .btn-edit:hover:not(:disabled) {
-    border-color: var(--accent);
-    color: var(--accent);
-    background: var(--accent-soft);
-  }
-  .decide > .btn-reject:hover:not(:disabled) {
-    border-color: var(--danger);
-    color: var(--danger);
-    background: color-mix(in oklab, var(--danger) 9%, var(--card));
+  .menu-row:hover,
+  .menu-row[aria-pressed="true"] {
+    background: var(--panel-sunk);
   }
 
-  /* Chipy filtrów (jak nad listą filmów), wybrany = wypełniony atramentem. */
-  .chip {
-    @apply inline-flex items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold whitespace-nowrap;
-    min-height: 2.25rem;
-    border: 1px solid var(--border);
-    background: var(--card);
-    color: var(--foreground);
-    transition:
-      background-color 0.15s,
-      color 0.15s;
-  }
-  .chip:hover {
-    background: var(--card-sunk);
-  }
-  .chip[aria-pressed="true"] {
-    background: var(--foreground);
-    border-color: var(--foreground);
-    color: var(--background);
-  }
-
-  /* Licznik „czeka na decyzję”: zakreślacz. */
+  /* Licznik „czeka na Ciebie”. */
   .tally {
-    @apply inline-flex items-center justify-center rounded-full px-1.5 text-[0.72rem] leading-5 font-bold tabular-nums;
-    min-width: 1.25rem;
-    background: var(--highlight);
-    color: var(--on-highlight);
+    @apply inline-flex items-center justify-center rounded-md px-1.5 text-[0.8rem] leading-5 font-extrabold tabular-nums;
+    min-width: 1.35rem;
+    background: var(--lamp);
+    color: var(--on-lamp);
   }
 
-  /* ---------- Karty propozycji ---------- */
-
-  /* Szkic AI: przerywana ramka i etykieta „Propozycja AI”. Dopóki nauczyciel nie zdecyduje, to tylko szkic. */
-  .proposal {
-    position: relative;
-    border: 1.5px dashed color-mix(in oklab, var(--muted) 70%, transparent) !important;
-  }
-  /* Przyjęte przez nauczyciela (w klasówce, prezentacji, filmiku): pasek po lewej w kolorze „dobrze”. */
-  .kept {
-    position: relative;
-  }
-
-  .badge-ai,
   .badge-wait,
   .badge-kept {
-    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[0.8rem] font-semibold;
-  }
-  .badge-ai {
-    color: var(--muted);
-    border: 1px dashed var(--muted);
+    @apply inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[0.85rem] font-semibold;
   }
   .badge-wait {
-    background: var(--highlight);
-    color: var(--on-highlight);
+    background: var(--lamp);
+    color: var(--on-lamp);
   }
   .badge-kept {
     color: var(--ok);
@@ -322,292 +423,69 @@ details > summary:hover {
   }
 
   /*
-   * „Skąd”: zdanie z tekstu lekcji, z którego jest zadanie. Cienka linia po lewej jak przy cytacie
-   * w podręczniku; bez kursywy, bo kursywa gorzej się czyta (dysleksja).
+   * „Skąd”: zdanie z tekstu lekcji, z którego jest zadanie. Bez kursywy, bo gorzej się ją czyta (dysleksja).
    */
   .source-line {
-    @apply space-y-0.5 text-sm;
+    @apply space-y-0.5 text-[0.95rem];
     border-left: 3px solid var(--line-strong);
     padding: 0.125rem 0 0.125rem 0.75rem;
   }
   .source-line .source-tag {
-    @apply block text-xs font-semibold;
+    @apply block text-sm font-semibold;
     color: var(--muted);
   }
 
   /*
-   * Pokrycie tekstu lekcji: jeden odcinek na fragment. Zielonkawy (ok) = jest zadanie w klasówce,
-   * zakreślacz = czeka propozycja, pusty = fragment bez zadania. Liczby obok mówią to samo słowami.
-   */
-  .coverage-strip {
-    @apply flex gap-1;
-  }
-  .coverage-strip > span {
-    @apply h-2.5 flex-1 rounded-full;
-    background: var(--card-sunk);
-    box-shadow: inset 0 0 0 1px var(--border);
-  }
-  .coverage-strip > span[data-state="kept"] {
-    background: var(--ok);
-    box-shadow: none;
-  }
-  .coverage-strip > span[data-state="pending"] {
-    background: var(--highlight);
-    box-shadow: none;
-  }
-
-  /*
-   * Zwijana sekcja (components/Fold.tsx): rzadsze ustawienia pod jednym wierszem.
-   * Wiersz ma 44 px wysokości (cel dotyku), strzałka obraca się przy rozwinięciu.
+   * Zwijana sekcja (components/Fold.tsx): rzadsze ustawienia pod jednym wierszem. Bez ramki, tylko linia
+   * nad wierszem, żeby panel nie zamieniał się w stos pudełek. Wiersz ma 48 px wysokości.
    */
   .fold {
-    @apply rounded-xl border bg-card;
-    border-color: var(--border);
+    background: var(--panel);
+    border-top: 2px solid var(--line);
   }
   .fold > summary {
-    @apply flex cursor-pointer flex-wrap items-baseline gap-x-3 gap-y-0.5 rounded-xl px-4 py-2.5 font-semibold;
+    @apply grid cursor-pointer items-center gap-x-3 py-2.5;
+    grid-template-columns: minmax(0, 1fr) auto;
     list-style: none;
-    min-height: 2.75rem;
+    min-height: 3rem;
   }
   .fold > summary::-webkit-details-marker {
     display: none;
   }
-  .fold > summary::before {
+  .fold > summary::after {
     content: "";
-    flex: none;
-    align-self: center;
-    width: 0.5rem;
-    height: 0.5rem;
-    border-right: 2px solid var(--muted);
-    border-bottom: 2px solid var(--muted);
-    transform: rotate(-45deg);
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    width: 0.6rem;
+    height: 0.6rem;
+    margin-right: 0.35rem;
+    border-right: 2.5px solid var(--act);
+    border-bottom: 2.5px solid var(--act);
+    transform: rotate(45deg) translate(-2px, -2px);
     transition: transform 0.15s;
   }
-  .fold[open] > summary::before {
-    transform: rotate(45deg);
+  .fold[open] > summary::after {
+    transform: rotate(-135deg) translate(-2px, -2px);
   }
   .fold > summary:hover {
     text-decoration: none;
-    background: var(--card-sunk);
+  }
+  .fold > summary:hover .fold-title {
+    text-decoration: underline;
+  }
+  .fold-title {
+    @apply font-bold;
   }
   .fold-hint {
-    @apply text-sm font-normal;
+    @apply text-sm;
+    grid-column: 1;
     color: var(--muted);
   }
   .fold-body {
-    @apply space-y-4 px-4 pt-1 pb-4;
+    @apply space-y-4 pt-1 pb-5;
   }
 
-  /* ---------- Edytor slajdu na cały ekran ---------- */
-
-  .studio {
-    @apply fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden p-0;
-    border: 0;
-    background: var(--background);
-    color: var(--foreground);
-  }
-  .studio-body {
-    @apply flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 sm:p-4;
-  }
-  .studio-stage {
-    @apply flex min-w-0 flex-col gap-3;
-  }
-  .studio-paper {
-    @apply mx-auto w-full;
-  }
-  .studio-panel {
-    @apply space-y-4;
-  }
-  .studio-strip > ol {
-    @apply flex gap-2 overflow-x-auto p-1;
-  }
-  .studio-strip li {
-    @apply w-28 shrink-0;
-  }
-  @media (min-width: 64rem) {
-    .studio-body {
-      display: grid;
-      grid-template-columns: 9.5rem minmax(0, 1fr) 20rem;
-      gap: 0;
-      overflow: hidden;
-      padding: 0;
-    }
-    .studio-strip,
-    .studio-panel {
-      @apply min-h-0 overflow-y-auto p-3;
-      background: var(--card);
-    }
-    .studio-strip {
-      border-right: 1px solid var(--border);
-    }
-    .studio-panel {
-      border-left: 1px solid var(--border);
-    }
-    .studio-strip > ol {
-      @apply flex-col overflow-visible;
-    }
-    .studio-strip li {
-      @apply w-full;
-    }
-    .studio-stage {
-      @apply min-h-0 overflow-y-auto px-6 py-4;
-    }
-    /* Cały slajd mieści się na ekranie: nad nim jest nagłówek i pasek opcji, pod nim jedna linia podpowiedzi. */
-    .studio-paper {
-      max-width: calc((100dvh - 14rem) * 16 / 9);
-    }
-  }
-  /* Pasek ma stałą wysokość, żeby slajd nie skakał, gdy opcje się pojawiają. */
-  .studio-toolbar {
-    @apply sticky top-0 z-20 flex items-center gap-1.5 overflow-x-auto rounded-xl border border-border bg-card p-1.5;
-    min-height: 3.25rem;
-    box-shadow: var(--shadow);
-  }
-  .studio-toolbar > * {
-    flex-shrink: 0;
-  }
-  @media (min-width: 64rem) {
-    .studio-toolbar {
-      @apply flex-wrap;
-    }
-  }
-  .tool {
-    @apply inline-flex items-center justify-center rounded-lg disabled:cursor-not-allowed disabled:opacity-40;
-    min-width: 2.25rem;
-    min-height: 2.25rem;
-    border: 1px solid transparent;
-    color: var(--foreground);
-  }
-  .tool:hover:not(:disabled, [aria-pressed="true"]) {
-    background: var(--card-sunk);
-    border-color: var(--border);
-  }
-  .tool[aria-pressed="true"] {
-    background: var(--accent-soft);
-    border-color: var(--accent);
-  }
-  /* Podgląd slajdu na karcie: kliknięcie otwiera edytor na klikniętym elemencie. */
-  .slide-open {
-    cursor: pointer;
-  }
-  .slide-open:hover [data-part]:hover {
-    box-shadow: 0 0 0 2px #2d54a0;
-    border-radius: 3px;
-  }
-  .studio-thumb {
-    @apply absolute inset-0 cursor-pointer rounded-md;
-  }
-  .studio-thumb:hover {
-    box-shadow: 0 0 0 2px var(--line-strong);
-  }
-  .studio-thumb[aria-current="true"] {
-    box-shadow: 0 0 0 3px var(--accent);
-  }
-  .studio-no {
-    @apply pointer-events-none absolute bottom-1 left-1 rounded px-1.5 text-[0.7rem] leading-4 font-bold;
-    background: var(--highlight);
-    color: var(--on-highlight);
-  }
-  .studio-no[data-kept] {
-    background: var(--ok);
-    color: var(--background);
-  }
-
-  /* Podwójna obwódka (kolor i jasny pasek) jest widoczna na jasnym i na ciemnym slajdzie. */
-  .studio-slide {
-    --ring: #2d54a0;
-    --halo: #ffffff;
-  }
-  .studio-slide [data-part] {
-    cursor: text;
-    border-radius: 3px;
-    outline: none;
-  }
-  .studio-slide [data-part]:not([data-inner]):hover {
-    box-shadow:
-      0 0 0 1.5px var(--ring),
-      0 0 0 3px var(--halo);
-  }
-  .studio-slide [data-selected],
-  .studio-slide [data-selected]:hover {
-    box-shadow:
-      0 0 0 2px var(--ring),
-      0 0 0 4px var(--halo);
-  }
-  /* Komórki tabeli stykają się ze sobą, więc obwódka idzie do środka. */
-  .studio-slide td[data-part]:hover,
-  .studio-slide th[data-part]:hover,
-  .studio-slide td[data-selected],
-  .studio-slide th[data-selected] {
-    box-shadow:
-      inset 0 0 0 2px var(--ring),
-      inset 0 0 0 4px var(--halo);
-  }
-  .studio-slide [data-part^="extra:"],
-  .studio-slide [data-grip] {
-    cursor: move;
-    touch-action: none;
-  }
-  .studio-slide [data-selected] .part-text {
-    cursor: text;
-  }
-  .part-text {
-    @apply block select-text;
-    min-height: 1.2em;
-    white-space: pre-wrap;
-  }
-  .part-text:empty::before {
-    content: attr(data-hint);
-    opacity: 0.62;
-    font-style: italic;
-    font-weight: 400;
-  }
-  .part-text[data-quote]:not(:empty)::before {
-    content: "„";
-  }
-  .part-text[data-quote]:not(:empty)::after {
-    content: "”";
-  }
-  .studio-arrow {
-    @apply absolute rounded-md;
-    transform-origin: 0 0;
-  }
-  .studio-slide .studio-dot,
-  .studio-slide .studio-move {
-    @apply absolute z-10 -translate-x-1/2 -translate-y-1/2;
-    background: var(--ring);
-    border: 2px solid var(--halo);
-    border-radius: 50%;
-    box-shadow: 0 0 0 1px var(--ring);
-  }
-  .studio-dot {
-    width: 0.9rem;
-    height: 0.9rem;
-  }
-  /* Większe pole do trafienia palcem niż sama kropka. */
-  .studio-dot::after {
-    content: "";
-    position: absolute;
-    inset: -0.7rem;
-  }
-  .studio-move {
-    @apply flex items-center justify-center;
-    width: 1.75rem;
-    height: 1.75rem;
-    color: #ffffff;
-  }
-  /* Klucz do pytania widzi tylko nauczyciel w edytorze. */
-  .studio-answer {
-    @apply pointer-events-none absolute z-10 -translate-x-full -translate-y-1/2 rounded-full px-2 text-xs leading-5 font-bold whitespace-nowrap;
-    background: var(--ok);
-    color: var(--background);
-  }
-  .studio-guide {
-    @apply pointer-events-none absolute z-10;
-    background: #d6336c;
-  }
-
-  /* Miejsce, w którym zaraz pojawią się propozycje AI: szare paski zamiast pustki. */
+  /* Miejsce, w którym zaraz pojawią się propozycje AI: paski zamiast pustki. */
   .skeleton-line {
     @apply block h-3 rounded-full;
     background: linear-gradient(90deg, var(--card-sunk) 0%, var(--border) 50%, var(--card-sunk) 100%);
@@ -624,311 +502,104 @@ details > summary:hover {
     background-position: -200% 0;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .skeleton-line {
-    animation: none;
-  }
-}
 
-/* ---------- Karty i powierzchnie ---------- */
+/* ---------- Ruch: kartki kładą się na biurku, jedna po drugiej ---------- */
 
-/* Wszystko, co wygląda jak karta (rounded-lg + bg-card), leży na papierze jak kartka: lekki cień. Pasek „przyjęte” w .kept. */
-main .rounded-lg.bg-card {
-  box-shadow: var(--shadow);
-}
-main .rounded-lg.bg-card.kept {
-  box-shadow:
-    inset 4px 0 0 var(--ok),
-    var(--shadow);
-}
-
-/* ---------- Ruch: jedno wejście strony, kolejne części wjeżdżają po sobie ---------- */
-
-@keyframes rise {
+@keyframes land {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(18px) rotate(0.6deg);
   }
   to {
     opacity: 1;
     transform: none;
   }
 }
-@keyframes draw {
-  from {
-    stroke-dashoffset: var(--len, 400);
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-.stagger > * {
-  animation: rise 0.48s cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-.stagger > *:nth-child(1) {
-  animation-delay: 0.02s;
-}
-.stagger > *:nth-child(2) {
-  animation-delay: 0.08s;
-}
-.stagger > *:nth-child(3) {
-  animation-delay: 0.14s;
-}
-.stagger > *:nth-child(4) {
-  animation-delay: 0.2s;
-}
-.stagger > *:nth-child(5) {
-  animation-delay: 0.26s;
-}
-.stagger > *:nth-child(n + 6) {
-  animation-delay: 0.32s;
-}
-
-.pen-stroke path {
-  stroke-dasharray: var(--len, 400);
-  animation: draw 0.9s 0.35s cubic-bezier(0.6, 0, 0.2, 1) both;
-}
 
 @media (prefers-reduced-motion: reduce) {
-  .stagger > *,
-  .pen-stroke path {
-    animation: none;
-  }
   *,
   *::before,
   *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }
 
-/* ---------- Układ: górny pasek, przewodnik z lewej (na telefonie pasek na dole) ---------- */
+/* ---------- Pasek strony ---------- */
 
-.shell-top {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  height: 3.5rem;
-  background: color-mix(in oklab, var(--background) 88%, transparent);
-  backdrop-filter: blur(10px) saturate(1.2);
-  border-bottom: 1px solid var(--border);
+.top {
+  @apply flex items-center gap-2 px-4 sm:px-6 lg:gap-4 lg:px-14;
+  min-height: 4.75rem;
 }
-
-.guide {
-  position: fixed;
-  z-index: 30;
-  top: 3.5rem;
-  bottom: 0;
-  left: 0;
-  width: 15rem;
-  overflow-y: auto;
-  padding: 0.75rem 0.75rem 1.5rem;
-  background: color-mix(in oklab, var(--background) 92%, transparent);
-  border-right: 1px solid var(--border);
-}
-.guide-link {
-  @apply flex items-center gap-4 rounded-xl px-3 text-[0.95rem] font-medium;
+.top-link {
+  @apply inline-flex items-center gap-2 rounded-xl px-2.5 font-semibold lg:px-3.5;
   min-height: 2.75rem;
-  color: var(--foreground);
-  transition: background-color 0.12s;
+  color: var(--desk-soft);
 }
-.guide-link:hover {
-  background: var(--card-sunk);
+.top-link:hover {
+  color: var(--desk-ink);
+  background: var(--desk-raised);
 }
-.guide-link[aria-current="page"] {
-  background: var(--card);
-  font-weight: 700;
-  box-shadow:
-    inset 3px 0 0 var(--pen),
-    0 1px 0 rgb(23 25 46 / 0.05);
-}
-.guide-link[aria-current="page"] svg {
-  color: var(--pen);
-}
-.guide-label {
-  @apply flex-1 truncate;
-}
-.guide-heading {
-  @apply px-3 pt-4 pb-1 text-sm font-semibold;
-  color: var(--muted);
-}
-.guide-sep {
-  margin: 0.75rem 0.5rem;
-  border-top: 1px solid var(--border);
+.top-link[aria-current="page"] {
+  background: var(--desk-deep);
+  color: var(--desk-ink);
 }
 
-.shell-main {
-  padding-left: 15rem;
-  min-height: calc(100vh - 3.5rem);
-  transition: padding-left 0.2s;
-}
-
-/* Mini przewodnik: same ikony z podpisem pod spodem. Wybór nauczyciela (☰) albo średni ekran. */
-html[data-guide="mini"] .guide {
-  width: 5rem;
-  padding-inline: 0.25rem;
-}
-html[data-guide="mini"] .shell-main {
-  padding-left: 5rem;
-}
-html[data-guide="mini"] .guide-link {
-  position: relative;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.6rem 0.1rem;
-  font-size: 0.75rem;
-  text-align: center;
-}
-html[data-guide="mini"] .guide-label {
-  flex: none;
-  max-width: 100%;
-}
-html[data-guide="mini"] .guide-heading,
-html[data-guide="mini"] .guide-sep {
-  display: none;
-}
-html[data-guide="mini"] .guide-link .tally {
-  position: absolute;
-  top: 0.3rem;
-  left: calc(50% + 0.4rem);
-}
-
-@media (min-width: 768px) and (max-width: 1279px) {
-  html:not([data-guide="full"]) .guide {
-    width: 5rem;
-    padding-inline: 0.25rem;
-  }
-  html:not([data-guide="full"]) .shell-main {
-    padding-left: 5rem;
-  }
-  html:not([data-guide="full"]) .guide-link {
-    position: relative;
-    flex-direction: column;
-    gap: 0.25rem;
-    padding: 0.6rem 0.1rem;
-    font-size: 0.75rem;
-    text-align: center;
-  }
-  html:not([data-guide="full"]) .guide-label {
-    flex: none;
-    max-width: 100%;
-  }
-  html:not([data-guide="full"]) .guide-heading,
-  html:not([data-guide="full"]) .guide-sep {
-    display: none;
-  }
-  html:not([data-guide="full"]) .guide-link .tally {
-    position: absolute;
-    top: 0.3rem;
-    left: calc(50% + 0.4rem);
-  }
-}
-
-/*
- * Telefon: przewodnik zamienia się w pasek na dole ekranu, zawsze pod kciukiem.
- * Selektory z html[data-guide] wygrywają z ustawieniem ☰ z komputera.
- */
+/* Telefon: to samo menu na dole ekranu, pod kciukiem. */
 @media (max-width: 767px) {
-  html .guide,
-  html[data-guide] .guide {
-    top: auto;
-    width: auto;
-    right: 0;
-    height: calc(4rem + env(safe-area-inset-bottom));
-    padding: 0.25rem 0.25rem env(safe-area-inset-bottom);
-    border-right: 0;
-    border-top: 1px solid var(--border);
-    background: color-mix(in oklab, var(--background) 94%, transparent);
-    backdrop-filter: blur(10px);
-    overflow: visible;
+  .top-nav {
+    position: fixed;
+    z-index: 30;
+    inset: auto 0 0;
+    padding: 0.35rem 0.35rem calc(0.35rem + env(safe-area-inset-bottom));
+    background: var(--desk-deep);
   }
-  .guide ul {
+  .top-nav ul {
     display: flex;
-    justify-content: space-around;
   }
-  .guide li {
+  .top-nav li {
     flex: 1;
   }
-  html .guide-link,
-  html[data-guide] .guide-link {
+  .top-link {
     position: relative;
+    width: 100%;
     flex-direction: column;
-    gap: 0.15rem;
-    padding: 0.45rem 0.1rem;
-    font-size: 0.75rem;
-    text-align: center;
-    border-radius: 0.75rem;
+    justify-content: center;
+    gap: 0.1rem;
+    padding-inline: 0.1rem;
+    font-size: 0.8rem;
   }
-  html .guide-link[aria-current="page"],
-  html[data-guide] .guide-link[aria-current="page"] {
-    box-shadow: inset 0 -3px 0 var(--pen);
+  .top-link[aria-current="page"] {
+    background: var(--desk-raised);
   }
-  html .guide-label,
-  html[data-guide] .guide-label {
-    flex: none;
-    max-width: 100%;
-  }
-  html .guide-heading,
-  html .guide-sep {
-    display: none;
-  }
-  html .guide-link .tally,
-  html[data-guide] .guide-link .tally {
+  .top-link .tally {
     position: absolute;
-    top: 0.2rem;
-    left: calc(50% + 0.5rem);
+    top: 0;
+    left: calc(50% + 0.55rem);
   }
-  html .shell-main,
-  html[data-guide] .shell-main {
-    padding-left: 0;
-    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  body:not(:has(.bench)) {
+    padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
   }
 }
 
-/* ---------- Miniatury materiałów ---------- */
-
-.thumb {
-  position: relative;
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
-  border-radius: 0.9rem;
-  background: var(--card-sunk);
-  box-shadow: var(--shadow);
-  transition:
-    transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1),
-    box-shadow 0.2s;
-}
-.tile:hover .thumb,
-.tile:focus-within .thumb {
-  transform: translateY(-3px) rotate(-0.4deg);
-  box-shadow: var(--shadow-lift);
-}
-.thumb-badge {
-  @apply absolute right-2 bottom-2.5 rounded-md px-1.5 py-0.5 text-[0.75rem] font-bold tabular-nums;
-  background: rgb(14 16 30 / 0.82);
-  color: #fff;
-}
-.thumb-wait {
-  @apply absolute top-2 left-2 rounded-md px-1.5 py-0.5 text-[0.72rem] font-bold;
-  background: var(--highlight);
-  color: var(--on-highlight);
-}
-.thumb-progress {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 4px;
-  background: rgb(14 16 30 / 0.25);
-}
-.thumb-progress > span {
-  display: block;
-  height: 100%;
-  background: var(--pen);
+/* Przy otwartym materiale zostaje sam materiał: zamiast menu jest strzałka powrotu w jego pasku. */
+body:has(.bench) .top {
+  display: none;
 }
 
-/* Pod otwartym edytorem slajdu strona się nie przewija. */
-html:has(dialog.studio[open]) {
-  overflow: hidden;
-  scrollbar-gutter: auto;
+/* Komunikat nad stroną: tryb próbny, brak kodu, brak zapisu. */
+.notice {
+  @apply px-4 py-2 text-center text-[0.95rem];
+  background: var(--desk-deep);
+  color: var(--desk-ink);
+}
+.notice-lamp {
+  background: var(--lamp);
+  color: var(--on-lamp);
+}
+.notice-danger {
+  background: #8f1420;
+  color: #ffffff;
 }

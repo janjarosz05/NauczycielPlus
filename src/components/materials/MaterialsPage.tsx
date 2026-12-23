@@ -1,11 +1,11 @@
 "use client";
 
-import { MaterialGrid, KIND_ICON } from "@/components/materials/MaterialGrid";
+import { MaterialGrid } from "@/components/materials/MaterialGrid";
 import { useMaterials } from "@/components/materials/useMaterials";
 import { KIND_LABELS, type Material, type MaterialKind } from "@/lib/materials";
 import { useHydrated } from "@/lib/store";
 
-/** Lista jednego rodzaju materiałów: nagłówek, przycisk „+ Nowa…”, siatka miniatur albo pusty stan. */
+/** Lista jednego rodzaju materiałów na blacie w jego kolorze: nagłówek, przycisk „+ Nowa…”, materiały. */
 export function MaterialsPage({
   kind,
   lead,
@@ -25,31 +25,23 @@ export function MaterialsPage({
 }) {
   const hydrated = useHydrated();
   const items = useMaterials(kind);
-  const Icon = KIND_ICON[kind];
+  const empty = hydrated && items.length === 0;
 
   return (
-    <div className="mx-auto max-w-[96rem]">
-      <div className="stagger space-y-8">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="max-w-3xl">
-            <p className="flex items-center gap-2 font-semibold text-muted">
-              <Icon className="h-5 w-5" />
-              Twoje materiały
-            </p>
-            <h1 className="mt-1 text-[clamp(2rem,4vw,3rem)] leading-tight">{KIND_LABELS[kind].many}</h1>
-            <p className="mt-1 text-lg text-muted">{lead}</p>
-          </div>
-          <button className="btn-primary h-11 px-5 text-[0.95rem]" onClick={onCreate}>
-            {createLabel}
-          </button>
-        </div>
-
-        {hydrated && items.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-line-strong bg-card p-8 text-center text-muted">{emptyText}</div>
-        )}
-
-        {items.length > 0 && <MaterialGrid items={items} actions={{ onCopy, onDelete }} showKind={false} />}
+    <div data-area={kind} className="desk-page">
+      <h1 tabIndex={-1} className="outline-none text-[clamp(2.25rem,5vw,3.5rem)] leading-tight">{KIND_LABELS[kind].many}</h1>
+      <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <button type="button" className="btn-go min-h-14 px-7 text-lg" onClick={onCreate}>
+          {createLabel}
+        </button>
+        <p className="max-w-[46ch] text-muted">{empty ? emptyText : lead}</p>
       </div>
+      {items.length > 0 && (
+        <div className="mt-12">
+          <h2 className="sr-only">Na biurku</h2>
+          <MaterialGrid items={items} actions={{ onCopy, onDelete }} showKind={false} />
+        </div>
+      )}
     </div>
   );
 }

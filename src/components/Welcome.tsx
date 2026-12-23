@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Blank, WrappingBlank } from "@/components/start/Blank";
 import { getAiState, setAiCode, useAiState } from "@/lib/ai/status";
 import { useProfile } from "@/lib/profile";
 import { createLocalStore, useLocalStore } from "@/lib/store";
@@ -13,7 +14,7 @@ export function useWelcomed() {
 }
 
 /**
- * Pierwsze uruchomienie: kilka krótkich pytań zamiast długiego profilu. Reszta ustawień ma rozsądne
+ * Pierwsze uruchomienie: kilka krótkich pytań w formie zdań do uzupełnienia zamiast długiego profilu. Reszta ustawień ma rozsądne
  * wartości na start i czeka w profilu. Odpowiedzi trafiają do profilu, więc nowe materiały
  * od razu mają przedmiot i klasy.
  *
@@ -61,42 +62,35 @@ export function Welcome() {
   }
 
   return (
-    <section
-      aria-labelledby="welcome-heading"
-      className="max-w-3xl space-y-4 rounded-2xl border border-accent bg-card p-5 shadow-[var(--shadow)]"
-      data-testid="welcome"
-    >
-      <div>
-        <h2 id="welcome-heading" className="text-xl font-bold">
-          Zanim zaczniesz: {askCode ? 4 : 3} krótkie pytania
-        </h2>
-        <p className="text-muted">AI dopasuje propozycje do Twojego przedmiotu i klas. Wszystko zmienisz potem w profilu.</p>
-      </div>
+    <section aria-labelledby="welcome-heading" data-testid="welcome">
+      <h2 id="welcome-heading" className="text-lg font-semibold text-muted">
+        Witaj w PoGodzinach. {askCode ? "Cztery" : "Trzy"} krótkie pytania na start.
+      </h2>
       <form
-        className="space-y-4"
+        className="mt-2"
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
         }}
       >
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label className="block space-y-1">
-            <span className="text-sm font-medium">Jak się do Ciebie zwracać?</span>
-            <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="np. Pani Anna" />
-          </label>
-          <label className="block space-y-1">
-            <span className="text-sm font-medium">Czego uczysz?</span>
-            <input className="input" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="np. matematyka" />
-          </label>
-          <label className="block space-y-1">
-            <span className="text-sm font-medium">Których klas?</span>
-            <input className="input" value={level} onChange={(e) => setLevel(e.target.value)} placeholder="np. klasy 4–6" />
-          </label>
+        <div className="sentence">
+          <div>
+            Zwracaj się do mnie: <Blank label="Jak się do Ciebie zwracać?" value={name} onChange={setName} placeholder="np. Pani Anna" />
+          </div>
+          <div>
+            Uczę: <WrappingBlank label="Czego uczysz?" value={subject} onChange={setSubject} placeholder="np. historia" />
+          </div>
+          <div>
+            Klasy: <Blank label="Których klas?" value={level} onChange={setLevel} placeholder="np. 2 LO" />
+          </div>
         </div>
         {askCode && (
-          <label className="block max-w-sm space-y-1">
-            <span className="text-sm font-medium">Kod dostępu do AI</span>
+          <div className="mt-6 max-w-sm space-y-1">
+            <label htmlFor="welcome-code" className="block font-semibold">
+              Kod dostępu do AI
+            </label>
             <input
+              id="welcome-code"
               className="input"
               type="password"
               autoComplete="off"
@@ -108,23 +102,24 @@ export function Welcome() {
               placeholder="z kartki z instrukcją"
               aria-describedby="welcome-code-help"
             />
-            <span id="welcome-code-help" className="block text-xs text-muted">
+            <p id="welcome-code-help" className="text-sm text-muted">
               Bez kodu AI nie przygotuje propozycji. Kod zostaje tylko w tej przeglądarce.
-            </span>
-          </label>
+            </p>
+          </div>
         )}
         {codeError && (
-          <p role="alert" className="text-sm text-red-600" data-testid="welcome-code-error">
+          <p role="alert" className="mt-3 max-w-[60ch] font-semibold text-danger" data-testid="welcome-code-error">
             {codeError}
           </p>
         )}
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" className="btn-primary" disabled={!subject.trim() || busy}>
+        <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
+          <button type="submit" className="btn-go min-h-14 px-8 text-lg" disabled={!subject.trim() || busy}>
             {busy ? "Sprawdzam kod…" : "Gotowe, zaczynamy"}
           </button>
-          <button type="button" className="text-sm text-muted underline" onClick={() => setWelcomed(true)}>
+          <button type="button" className="btn-desk min-h-14" onClick={() => setWelcomed(true)}>
             Pomiń, ustawię później
           </button>
+          <p className="text-muted">{subject.trim() ? "Wszystko zmienisz potem w profilu." : "Wpisz, czego uczysz, żeby zapisać."}</p>
         </div>
       </form>
     </section>

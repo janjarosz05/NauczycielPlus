@@ -23,7 +23,7 @@ export function ReadingTempo({ scene, showOk = false }: { scene: SceneSpec; show
       ? `Daj tej scenie co najmniej ${codeNumber(t.minSeconds)} s (linia „czas:”) albo skróć tekst.`
       : `Nawet ${LIMITS.maxDuration} s to za mało: skróć tekst albo podziel go na dwie sceny.`;
   return (
-    <p className="rounded-md bg-background p-2 text-amber-700" data-testid="reading-tempo">
+    <p className="rounded-md bg-background p-2 text-warn" data-testid="reading-tempo">
       <strong>Za szybko do czytania:</strong> {counted}, czyli {tempoText(t.perSecond)}. Uczniowie wygodnie czytają
       najwyżej {codeNumber(READING.max)} słowa na sekundę. {fix}
     </p>

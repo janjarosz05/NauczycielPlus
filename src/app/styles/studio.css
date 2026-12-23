@@ -1,0 +1,218 @@
+/* Edytor slajdu: elementy klikane na slajdzie, pasek opcji nad nim, panel obok. */
+@layer components {
+  /* Edytor to ten sam warsztat, tylko w dialogu, więc jego tłem jest blat. */
+  .studio {
+    @apply fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden p-0;
+    border: 0;
+    background: var(--desk);
+    color: var(--desk-ink);
+  }
+  .studio-top {
+    @apply flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:px-5;
+  }
+  .studio-body {
+    @apply flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto;
+  }
+  .studio-stage {
+    @apply flex min-w-0 flex-none flex-col gap-3 px-3 sm:px-6;
+  }
+  .studio-paper {
+    @apply mx-auto w-full;
+  }
+  /* Skróty klawiszowe nie mają sensu przy samym dotyku. */
+  .studio-keys {
+    @apply mx-auto text-center text-sm;
+    color: var(--desk-soft);
+  }
+  @media (pointer: coarse) {
+    .studio-keys {
+      display: none;
+    }
+  }
+  /* Dwie klasy, bo .panel z globals.css ma własne zaokrąglenie i cień. */
+  .studio .studio-panel {
+    @apply flex-none space-y-5 p-4 sm:p-6;
+    border-radius: 1.5rem 1.5rem 0 0;
+    box-shadow: none;
+  }
+  /* Panel i taśma stoją tam, gdzie w kroku „Slajdy”. */
+  @media (min-width: 64rem) {
+    .studio-body {
+      display: grid;
+      grid-template-columns: clamp(23.5rem, 34vw, 31rem) minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+      gap: 0;
+      overflow: hidden;
+    }
+    .studio .studio-panel {
+      grid-area: 1 / 1;
+      min-height: 0;
+      overflow-y: auto;
+      border-radius: 0 1.75rem 0 0;
+    }
+    .studio-stage {
+      grid-area: 1 / 2;
+      @apply min-h-0 overflow-y-auto pb-4;
+    }
+    /* Cały slajd, pasek opcji nad nim i taśma mieszczą się bez przewijania. */
+    .studio-paper {
+      max-width: calc((100dvh - 22.5rem) * 16 / 9);
+    }
+  }
+  /* Pasek ma stałą wysokość, żeby slajd nie skakał, gdy opcje się pojawiają. */
+  .studio-toolbar {
+    @apply sticky top-0 z-20 flex flex-wrap items-center justify-center gap-0.5 rounded-2xl p-1.5;
+    min-height: 4.25rem;
+    box-shadow: var(--shadow);
+  }
+  /* Na telefonie pasek to jeden rząd przewijany w bok, żeby nad klawiaturą było widać slajd. */
+  @media (max-width: 39.99rem) {
+    .studio-toolbar {
+      flex-wrap: nowrap;
+      justify-content: safe center;
+      overflow-x: auto;
+    }
+    .studio-toolbar > * {
+      flex: none;
+    }
+    .studio-toolbar > p {
+      @apply flex-1;
+    }
+    /* Nazwa elementu w dwóch krótkich wierszach, żeby opcje nie uciekały za ekran. */
+    .studio-toolbar > [data-testid="studio-part"] {
+      @apply line-clamp-2 w-24 text-sm leading-tight whitespace-normal;
+    }
+    .studio-toolbar > * > * {
+      flex: none;
+    }
+    .studio-top {
+      @apply gap-x-1 px-2;
+    }
+    /* Pole z kursorem przewija się pod przyklejony pasek, nie za niego. */
+    .studio-body {
+      scroll-padding-top: 5rem;
+    }
+  }
+  .tool {
+    @apply inline-flex flex-col items-center justify-center gap-0.5 rounded-lg px-1 disabled:cursor-not-allowed disabled:opacity-40;
+    min-width: 2.5rem;
+    min-height: 3.25rem;
+    border: 1px solid transparent;
+    color: var(--foreground);
+  }
+  .tool:hover:not(:disabled, [aria-pressed="true"]) {
+    background: var(--card-sunk);
+    border-color: var(--border);
+  }
+  .tool[aria-pressed="true"] {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  .tool-sign {
+    @apply flex h-6 items-center justify-center;
+  }
+  .tool-name {
+    @apply text-[0.8125rem] leading-4 whitespace-nowrap;
+  }
+
+  /* Podwójna obwódka (kolor i jasny pasek) jest widoczna na jasnym i na ciemnym slajdzie. */
+  .studio-slide {
+    --ring: #2d54a0;
+    --halo: #ffffff;
+  }
+  .studio-slide [data-part] {
+    cursor: text;
+    border-radius: 3px;
+    outline: none;
+  }
+  .studio-slide [data-part]:not([data-inner]):hover {
+    box-shadow:
+      0 0 0 1.5px var(--ring),
+      0 0 0 3px var(--halo);
+  }
+  .studio-slide [data-selected],
+  .studio-slide [data-selected]:hover {
+    box-shadow:
+      0 0 0 2px var(--ring),
+      0 0 0 4px var(--halo);
+  }
+  /* Komórki tabeli stykają się ze sobą, więc obwódka idzie do środka. */
+  .studio-slide td[data-part]:hover,
+  .studio-slide th[data-part]:hover,
+  .studio-slide td[data-selected],
+  .studio-slide th[data-selected] {
+    box-shadow:
+      inset 0 0 0 2px var(--ring),
+      inset 0 0 0 4px var(--halo);
+  }
+  .studio-slide [data-part^="extra:"],
+  .studio-slide [data-grip] {
+    cursor: move;
+    touch-action: none;
+  }
+  .studio-slide [data-selected] .part-text {
+    cursor: text;
+  }
+  .part-text {
+    @apply block select-text;
+    min-height: 1.2em;
+    white-space: pre-wrap;
+  }
+  .part-text:empty::before {
+    content: attr(data-hint);
+    opacity: 0.62;
+    font-style: italic;
+    font-weight: 400;
+  }
+  .part-text[data-quote]:not(:empty)::before {
+    content: "„";
+  }
+  .part-text[data-quote]:not(:empty)::after {
+    content: "”";
+  }
+  .studio-arrow {
+    @apply absolute rounded-md;
+    transform-origin: 0 0;
+  }
+  .studio-slide .studio-dot,
+  .studio-slide .studio-move {
+    @apply absolute z-10 -translate-x-1/2 -translate-y-1/2;
+    background: var(--ring);
+    border: 2px solid var(--halo);
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px var(--ring);
+  }
+  .studio-dot {
+    width: 0.9rem;
+    height: 0.9rem;
+  }
+  /* Większe pole do trafienia palcem niż sama kropka. */
+  .studio-dot::after {
+    content: "";
+    position: absolute;
+    inset: -0.7rem;
+  }
+  .studio-move {
+    @apply flex items-center justify-center;
+    width: 1.75rem;
+    height: 1.75rem;
+    color: #ffffff;
+  }
+  /* Klucz do pytania widzi tylko nauczyciel w edytorze. */
+  .studio-answer {
+    @apply pointer-events-none absolute z-10 -translate-x-full -translate-y-1/2 rounded-full px-2 text-[0.8125rem] leading-5 font-bold whitespace-nowrap;
+    background: var(--ok);
+    color: var(--background);
+  }
+  .studio-guide {
+    @apply pointer-events-none absolute z-10;
+    background: #d6336c;
+  }
+
+}
+
+/* Pod otwartym edytorem slajdu strona się nie przewija. */
+html:has(dialog.studio[open]) {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}

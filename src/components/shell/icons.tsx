@@ -13,11 +13,20 @@ const base = {
   "aria-hidden": true,
 };
 
-/** Szkoła z flagą. */
-export const IconStart = ({ className }: P) => (
+/** Biurko z lampką. */
+export const IconDesk = ({ className }: P) => (
   <svg {...base} className={className}>
-    <path d="M3.5 20.5h17M5 20.5V10.8L12 6l7 4.8v9.7" />
-    <path d="M10 20.5v-5h4v5M12 6V2.8l3 1.1-3 1.1" />
+    <path d="M2.5 14.5h19M5 14.5v6M19 14.5v6" />
+    <path d="M8 14.5V8.2l4.2-3.7M10.6 2.9l4.4 3.6-3.2 2z" />
+  </svg>
+);
+
+/** Lampka. */
+export const IconLamp = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M5 20.5h8M9 20.5v-5L5.5 11 11 5.5" />
+    <path d="M9.6 3.8 17.4 9l-6.2 3.2z" />
+    <path d="M17 13.5l1.4 1.6M20 10.8l2 .5" />
   </svg>
 );
 
@@ -54,18 +63,6 @@ export const IconProfile = ({ className }: P) => (
   </svg>
 );
 
-export const IconMenu = ({ className }: P) => (
-  <svg {...base} className={className}>
-    <path d="M4 7h16M4 12h16M4 17h16" />
-  </svg>
-);
-
-export const IconPlus = ({ className }: P) => (
-  <svg {...base} className={className}>
-    <path d="M12 5v14M5 12h14" />
-  </svg>
-);
-
 export const IconSun = ({ className }: P) => (
   <svg {...base} className={className}>
     <circle cx="12" cy="12" r="4" />
@@ -76,13 +73,6 @@ export const IconSun = ({ className }: P) => (
 export const IconMoon = ({ className }: P) => (
   <svg {...base} className={className}>
     <path d="M19.5 14.6A7.8 7.8 0 0 1 9.4 4.5a7.8 7.8 0 1 0 10.1 10.1z" />
-  </svg>
-);
-
-export const IconDevice = ({ className }: P) => (
-  <svg {...base} className={className}>
-    <rect x="3" y="4.5" width="18" height="12" rx="1.5" />
-    <path d="M8.5 20h7M12 16.5V20" />
   </svg>
 );
 

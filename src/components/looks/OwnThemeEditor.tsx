@@ -50,11 +50,11 @@ function ColorField({ k, value, flagged, onChange }: { k: BaseKey; value: string
   const { label, hint } = BASE_LABELS[k];
   const invalid = typed !== null && !normalizeHex(typed);
   return (
-    <div className="flex items-center gap-3" data-color-field={k}>
+    <div className="color-field" data-color-field={k}>
       <input
         id={id}
         type="color"
-        className="h-10 w-12 shrink-0 cursor-pointer rounded border border-border bg-card p-0.5"
+        className="color-well"
         value={value.toLowerCase()}
         aria-describedby={`${id}-hint`}
         onChange={(e) => {
@@ -62,17 +62,17 @@ function ColorField({ k, value, flagged, onChange }: { k: BaseKey; value: string
           if (hex) onChange(hex);
         }}
       />
-      <div className="min-w-0 flex-1">
-        <label htmlFor={id} className="text-sm font-medium">
+      <div className="min-w-0">
+        <label htmlFor={id} className="font-semibold">
           {label}
         </label>
-        {flagged && <span className="ml-2 text-xs font-medium text-amber-700">do poprawy</span>}
-        <p id={`${id}-hint`} className="text-xs text-muted">
+        {flagged && <span className="ml-2 text-sm font-semibold text-warn">do poprawy</span>}
+        <p id={`${id}-hint`} className="text-sm text-muted">
           {hint}
         </p>
       </div>
       <input
-        className="input max-w-28 font-mono uppercase"
+        className="input font-mono uppercase"
         aria-label={`${label}, kod koloru`}
         aria-invalid={invalid}
         maxLength={7}
@@ -117,6 +117,7 @@ interface Props {
 export function OwnThemeEditor({ initial, isNew, takenNames, usedBy = 0, onSave, onCancel }: Props) {
   const [draft, setDraft] = useState<OwnTheme>(initial);
   const [startFrom, setStartFrom] = useState("");
+  const [scenes, setScenes] = useState(false);
   const fontGroup = useId();
   const decoGroup = useId();
 
@@ -141,23 +142,17 @@ export function OwnThemeEditor({ initial, isNew, takenNames, usedBy = 0, onSave,
 
   return (
     <section
-      className="space-y-4 rounded-lg border-2 border-accent/40 bg-background p-4"
+      className="own-editor"
       aria-label={isNew ? "Nowy własny motyw" : `Zmiana motywu ${initial.name}`}
       data-testid="own-theme-editor"
       onKeyDown={stopEnter}
     >
-      <div>
-        <h3 className="font-medium">{isNew ? "Nowy własny motyw" : `Zmiana motywu „${initial.name}”`}</h3>
-        <p className="text-sm text-muted">
-          Wybierasz pięć kolorów, krój pisma i ozdobę slajdu. Resztę (tła kart, podpisy, kolor poprawnej odpowiedzi,
-          napisy na kolorach) dobiera aplikacja i sprawdza czytelność tak samo jak w gotowych motywach.
-        </p>
-      </div>
+      <h3>{isNew ? "Nowy własny motyw" : `Zmiana motywu „${initial.name}”`}</h3>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <div className="space-y-4">
-          <label className="block space-y-1">
-            <span className="text-sm font-medium">Nazwa motywu</span>
+      <div className="own-editor-cols">
+        <div className="own-editor-fields">
+          <label className="profile-field">
+            <span>Nazwa motywu</span>
             <input
               className="input"
               value={draft.name}
@@ -168,8 +163,8 @@ export function OwnThemeEditor({ initial, isNew, takenNames, usedBy = 0, onSave,
             />
           </label>
 
-          <label className="block space-y-1">
-            <span className="text-sm font-medium">Weź kolory z gotowego motywu</span>
+          <label className="profile-field">
+            <span>Weź kolory z gotowego motywu</span>
             <select
               className="input"
               value={startFrom}
@@ -179,7 +174,7 @@ export function OwnThemeEditor({ initial, isNew, takenNames, usedBy = 0, onSave,
                 if (t) setDraft((d) => ({ ...d, base: baseOf(t), font: t.font, deco: t.deco }));
               }}
             >
-              <option value="">wybierz, żeby zacząć od jego kolorów…</option>
+              <option value="">wybierz…</option>
               {THEMES.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
@@ -192,23 +187,42 @@ export function OwnThemeEditor({ initial, isNew, takenNames, usedBy = 0, onSave,
             {BASE_KEYS.map((k) => (
               <ColorField key={k} k={k} value={draft.base[k]} flagged={flagged.has(k)} onChange={(hex) => setBase(k, hex)} />
             ))}
+            <p className="looks-note">Pozostałe kolory dobiera aplikacja i sprawdza, czy wszystko da się przeczytać.</p>
           </div>
 
-          <fieldset className="space-y-1.5">
-            <legend className="text-sm font-medium">Krój pisma slajdów</legend>
-            <div className="flex flex-wrap gap-2">
+          {problems.length > 0 && (
+            <div className="own-problems" role="status" data-testid="own-theme-problems">
+              <p className="font-semibold text-warn">! Te kolory byłyby słabo czytelne, więc motywu nie da się jeszcze zapisać.</p>
+              <ul className="list-disc space-y-1 pl-5">
+                {problems.map((p) => (
+                  <li key={p.key}>{p.text}</li>
+                ))}
+              </ul>
+              {fix && (
+                <div className="space-y-2" data-testid="own-theme-fix">
+                  <p className="font-semibold">Propozycja: te same odcienie, tylko inna jasność.</p>
+                  <ul className="space-y-1">
+                    {BASE_KEYS.filter((k) => fix[k] !== draft.base[k]).map((k) => (
+                      <li key={k} className="text-sm">
+                        {BASE_LABELS[k].label}: <Chip color={draft.base[k]} /> <span className="font-mono">{draft.base[k]}</span> →{" "}
+                        <Chip color={fix[k]} /> <span className="font-mono">{fix[k]}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <button type="button" className="btn" onClick={() => setDraft((d) => ({ ...d, base: fix }))}>
+                    Użyj propozycji
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          <fieldset className="profile-group">
+            <legend>Krój pisma slajdów</legend>
+            <div className="profile-checks">
               {THEME_FONTS.map((f) => (
-                <label
-                  key={f}
-                  className="flex cursor-pointer items-center gap-2 rounded-md border border-border bg-card px-2.5 py-1.5 text-sm has-checked:border-accent has-checked:font-medium has-focus-visible:ring-2 has-focus-visible:ring-accent"
-                >
-                  <input
-                    type="radio"
-                    className="sr-only"
-                    name={fontGroup}
-                    checked={draft.font === f}
-                    onChange={() => setDraft((d) => ({ ...d, font: f }))}
-                  />
+                <label key={f} className="profile-check">
+                  <input type="radio" name={fontGroup} checked={draft.font === f} onChange={() => setDraft((d) => ({ ...d, font: f }))} />
                   <span className="text-lg leading-none" style={{ fontFamily: CSS_FONT[f] }} aria-hidden>
                     Aa
                   </span>
@@ -216,24 +230,15 @@ export function OwnThemeEditor({ initial, isNew, takenNames, usedBy = 0, onSave,
                 </label>
               ))}
             </div>
-            <p className="text-xs text-muted">Filmiki mają jeden krój we wszystkich motywach, bo na nim opiera się kontrola, czy tekst mieści się w kadrze.</p>
+            <p className="looks-note">Filmiki mają zawsze ten sam krój, żeby tekst mieścił się w kadrze.</p>
           </fieldset>
 
-          <fieldset className="space-y-1.5">
-            <legend className="text-sm font-medium">Ozdoba slajdu z treścią</legend>
-            <div className="flex flex-wrap gap-2">
+          <fieldset className="profile-group">
+            <legend>Ozdoba slajdu z treścią</legend>
+            <div className="profile-checks">
               {SLIDE_DECOS.map((deco) => (
-                <label
-                  key={deco}
-                  className="flex cursor-pointer items-center gap-2 rounded-md border border-border bg-card px-2.5 py-1.5 text-sm has-checked:border-accent has-checked:font-medium has-focus-visible:ring-2 has-focus-visible:ring-accent"
-                >
-                  <input
-                    type="radio"
-                    className="sr-only"
-                    name={decoGroup}
-                    checked={draft.deco === deco}
-                    onChange={() => setDraft((d) => ({ ...d, deco }))}
-                  />
+                <label key={deco} className="profile-check">
+                  <input type="radio" name={decoGroup} checked={draft.deco === deco} onChange={() => setDraft((d) => ({ ...d, deco }))} />
                   {DECO_LABELS[deco]}
                 </label>
               ))}
@@ -242,51 +247,31 @@ export function OwnThemeEditor({ initial, isNew, takenNames, usedBy = 0, onSave,
         </div>
 
         <ThemeProvider theme={theme}>
-          <div className="space-y-3" data-testid="own-theme-preview">
-            <p className="text-sm font-medium">Podgląd</p>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-              <CoverPreview title={name || "Tytuł lekcji"} subtitle="Przedmiot · klasa" />
-              <SlidePreview draft={SAMPLE_SLIDE} />
-              <ScenePlayer scenes={SAMPLE_STEPS} label="Przykładowa scena filmiku z krokami w tym motywie" />
-              <ScenePlayer scenes={SAMPLE_QUESTION} label="Przykładowa scena filmiku z pytaniem w tym motywie" />
-            </div>
+          <div className="own-editor-preview" data-testid="own-theme-preview">
+            <p className="font-semibold">Podgląd</p>
+            <CoverPreview title={name || "Tytuł lekcji"} subtitle="Przedmiot · klasa" />
+            <SlidePreview draft={SAMPLE_SLIDE} />
+            {/* Sceny są wysokie, więc czekają zwinięte, żeby podgląd mieścił się obok pól. */}
+            <details className="profile-more" onToggle={(e) => setScenes(e.currentTarget.open)}>
+              <summary>Zobacz też sceny filmiku</summary>
+              {scenes && (
+                <div className="space-y-3">
+                  <ScenePlayer scenes={SAMPLE_STEPS} label="Przykładowa scena filmiku z krokami w tym motywie" />
+                  <ScenePlayer scenes={SAMPLE_QUESTION} label="Przykładowa scena filmiku z pytaniem w tym motywie" />
+                </div>
+              )}
+            </details>
           </div>
         </ThemeProvider>
       </div>
 
-      {problems.length > 0 && (
-        <div className="space-y-2 rounded-md border border-amber-500 p-3 text-sm" role="status" data-testid="own-theme-problems">
-          <p className="font-medium text-amber-700">Te kolory byłyby słabo czytelne, więc motywu nie da się jeszcze zapisać.</p>
-          <ul className="list-disc space-y-1 pl-5">
-            {problems.map((p) => (
-              <li key={p.key}>{p.text}</li>
-            ))}
-          </ul>
-          {fix && (
-            <div className="space-y-2 border-t border-border pt-2" data-testid="own-theme-fix">
-              <p>Propozycja: te same odcienie, tylko inna jasność.</p>
-              <ul className="space-y-1">
-                {BASE_KEYS.filter((k) => fix[k] !== draft.base[k]).map((k) => (
-                  <li key={k} className="font-mono text-xs">
-                    <span className="font-sans text-sm">{BASE_LABELS[k].label}:</span> <Chip color={draft.base[k]} /> {draft.base[k]} →{" "}
-                    <Chip color={fix[k]} /> {fix[k]}
-                  </li>
-                ))}
-              </ul>
-              <button type="button" className="btn" onClick={() => setDraft((d) => ({ ...d, base: fix }))}>
-                Użyj propozycji
-              </button>
-            </div>
-          )}
-        </div>
-      )}
       {nameError && (
-        <p className={`text-sm ${name ? "text-red-600" : "text-muted"}`} data-testid="own-theme-name-error">
+        <p className={name ? "font-semibold text-danger" : "text-muted"} data-testid="own-theme-name-error">
           {nameError}
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           className="btn-primary"
@@ -299,7 +284,7 @@ export function OwnThemeEditor({ initial, isNew, takenNames, usedBy = 0, onSave,
           Anuluj
         </button>
         {!isNew && usedBy > 0 && (
-          <span className="text-sm text-muted">
+          <span className="looks-note">
             Zmiana obejmie też {usedBy} {plural(usedBy, "materiał", "materiały", "materiałów")} w tym motywie.
           </span>
         )}

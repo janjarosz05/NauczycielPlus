@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { ProfilePart } from "@/components/profile/ProfilePart";
 import {
   COLLECTIONS,
   countDocs,
@@ -21,7 +22,6 @@ import { plural } from "@/lib/pl";
 import { usePresentations } from "@/lib/presentations/store";
 import { useLocalStore } from "@/lib/store";
 import { useVideos } from "@/lib/videos/store";
-
 
 interface Pending {
   name: string;
@@ -84,19 +84,13 @@ export function BackupPanel() {
 
   const total = counts.exams + counts.presentations + counts.videos;
   return (
-    <section
-      className="space-y-3 rounded-lg border border-border bg-card p-4"
-      aria-labelledby="backup-heading"
-      data-testid="backup-panel"
+    <ProfilePart
+      id="kopia"
+      title="Kopia i przeniesienie na inny komputer"
+      lead="Wszystko jest zapisane tylko w tej przeglądarce i wyczyszczenie jej danych to skasuje. Zapisz kopię do pliku, a na drugim komputerze ją wczytaj."
+      testId="backup-panel"
     >
-      <h2 id="backup-heading" className="font-semibold">
-        Kopia zapasowa
-      </h2>
-      <p className="text-sm text-muted">
-        Wszystko, co tu tworzysz, jest zapisane tylko w tej przeglądarce. Wyczyszczenie danych przeglądarki skasuje Twoją
-        pracę. Zapisz kopię do pliku i wczytaj ją tutaj albo na innym komputerze.
-      </p>
-      <p className="text-sm" data-testid="backup-status">
+      <p className="backup-status" data-testid="backup-status">
         {total > 0 ? `W tej przeglądarce: ${describeCounts(counts)}.` : "W tej przeglądarce nie ma jeszcze klasówek, prezentacji ani filmików."}{" "}
         {lastBackup ? `Ostatnia kopia: ${formatDate(lastBackup)}.` : "Nie zapisano jeszcze żadnej kopii."}
       </p>
@@ -117,11 +111,15 @@ export function BackupPanel() {
         />
       </div>
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="font-semibold text-danger">
           {error}
         </p>
       )}
-      {done && <p className="text-sm text-ok">{done}</p>}
+      {done && (
+        <p className="font-semibold text-ok" role="status">
+          ✓ {done}
+        </p>
+      )}
       {pending && (
         <PlanView
           pending={pending}
@@ -133,7 +131,7 @@ export function BackupPanel() {
           }}
         />
       )}
-    </section>
+    </ProfilePart>
   );
 }
 
@@ -161,13 +159,13 @@ function PlanView({
   const created = formatDate(backup.createdAt);
 
   return (
-    <div className="space-y-3 rounded-md border border-accent p-3 text-sm" data-testid="import-plan">
+    <div className="space-y-3 rounded-xl bg-background p-4" data-testid="import-plan">
       <p className="font-medium">
         Plik {name}: {withProfile(backup)}
         {created && `, kopia z ${created}`}.
       </p>
       {skipped > 0 && (
-        <p className="text-amber-700">
+        <p className="text-warn">
           Pominę {skipped} {plural(skipped, "uszkodzony dokument", "uszkodzone dokumenty", "uszkodzonych dokumentów")}.
         </p>
       )}

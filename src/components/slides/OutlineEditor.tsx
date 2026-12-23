@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { outlineOrigin } from "@/lib/presentations/ops";
 import type { OutlineDraft, OutlineItem } from "@/lib/types";
 
@@ -11,63 +12,106 @@ const ORIGIN = {
 
 interface Props {
   outline: OutlineItem[];
+  /** Punkty, których slajd nauczyciel już zaakceptował: usunięcie punktu skasuje też tę decyzję. */
+  kept: string[];
   onUpdate: (id: string, patch: Partial<OutlineDraft>) => void;
   onMove: (id: string, direction: -1 | 1) => void;
   onRemove: (id: string) => void;
   onAdd: () => void;
 }
 
-/** Konspekt do ułożenia przez nauczyciela: tytuły, cele, kolejność. */
-export function OutlineEditor({ outline, onUpdate, onMove, onRemove, onAdd }: Props) {
+/** Pole rośnie z tekstem, żeby na telefonie tytuł nie był ucięty, ale to dalej jedna linia tekstu. */
+const oneLine = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+  if (e.key === "Enter") e.preventDefault();
+};
+
+/** Punkty konspektu pisane wprost na kartce: tytuły, cele, kolejność. */
+export function OutlineEditor({ outline, kept, onUpdate, onMove, onRemove, onAdd }: Props) {
+  const list = useRef<HTMLOListElement>(null);
+  const add = useRef<HTMLButtonElement>(null);
+  /** Gdzie ma stanąć fokus po zmianie listy: wiersz i to, czego w nim szukać. */
+  const wanted = useRef<{ row: number; selector: string } | null>(null);
+  useEffect(() => {
+    if (!wanted.current) return;
+    const { row, selector } = wanted.current;
+    wanted.current = null;
+    const rows = list.current?.children;
+    const target = rows?.[Math.min(row, rows.length - 1)]?.querySelector<HTMLElement>(selector) ?? add.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "nearest" });
+  });
+  /** Po przesunięciu na sam brzeg strzałka gaśnie, więc fokus bierze druga. */
+  const move = (i: number, id: string, direction: -1 | 1) => {
+    const to = i + direction;
+    const edge = to === 0 || to === outline.length - 1;
+    wanted.current = { row: to, selector: `[data-move="${edge ? -direction : direction}"]` };
+    onMove(id, direction);
+  };
+
   return (
-    <div className="space-y-2">
-      <ol className="space-y-2">
-        {outline.map((o, i) => (
-          <li key={o.id} className="rounded-lg border border-border bg-card p-3" data-testid="outline-item">
-            <div className="mb-1 flex items-center justify-between text-xs text-muted">
-              <span>Slajd {i + 2}</span>
-              <span>{ORIGIN[outlineOrigin(o)]}</span>
-            </div>
-            <div className="flex flex-wrap items-start gap-2">
-              <div className="min-w-0 flex-1 space-y-1">
-                <input
-                  className="input font-medium"
-                  aria-label={`Tytuł slajdu ${i + 2}`}
-                  placeholder="Tytuł slajdu"
-                  value={o.title}
-                  onChange={(e) => onUpdate(o.id, { title: e.target.value })}
-                />
-                <input
-                  className="input"
-                  aria-label={`Cel slajdu ${i + 2}`}
-                  placeholder="Cel: co uczniowie mają wynieść z tego slajdu"
-                  value={o.goal}
-                  onChange={(e) => onUpdate(o.id, { goal: e.target.value })}
-                />
-              </div>
-              <div className="flex gap-1">
-                <button className="btn" aria-label="Przesuń wyżej" disabled={i === 0} onClick={() => onMove(o.id, -1)}>
-                  ↑
-                </button>
-                <button
-                  className="btn"
-                  aria-label="Przesuń niżej"
-                  disabled={i === outline.length - 1}
-                  onClick={() => onMove(o.id, 1)}
-                >
-                  ↓
-                </button>
-                <button className="btn" aria-label="Usuń punkt" onClick={() => onRemove(o.id)}>
-                  ✗
-                </button>
-              </div>
-            </div>
-          </li>
-        ))}
-      </ol>
-      <button className="btn" onClick={onAdd}>
-        + Dodaj własny punkt
-      </button>
-    </div>
+    <>
+    <ol ref={list}>
+      {outline.map((o, i) => (
+        <li key={o.id} className="outline-row" data-testid="outline-item">
+          <span className="outline-no" aria-hidden>
+            {i + 2}.
+          </span>
+          <div className="min-w-0">
+            <textarea
+              rows={1}
+              onKeyDown={oneLine}
+              className="outline-input text-[1.1rem] font-bold"
+              aria-label={`Tytuł slajdu ${i + 2}`}
+              placeholder="Tytuł slajdu"
+              value={o.title}
+              onChange={(e) => onUpdate(o.id, { title: e.target.value.replace(/\n/g, " ") })}
+            />
+            <textarea
+              rows={1}
+              onKeyDown={oneLine}
+              className="outline-input"
+              aria-label={`Cel slajdu ${i + 2}`}
+              placeholder="Cel: co uczniowie mają z niego wynieść"
+              value={o.goal}
+              onChange={(e) => onUpdate(o.id, { goal: e.target.value.replace(/\n/g, " ") })}
+            />
+            <p className="px-1.5 text-sm text-muted">
+              {ORIGIN[outlineOrigin(o)]}
+              {kept.includes(o.id) && " · ✓ slajd zaakceptowany"}
+            </p>
+          </div>
+          <div className="outline-tools">
+            <button type="button" className="btn btn-icon" aria-label="Przesuń wyżej" title="Przesuń wyżej" data-move="-1" disabled={i === 0} onClick={() => move(i, o.id, -1)}>
+              ↑
+            </button>
+            <button type="button" className="btn btn-icon" aria-label="Przesuń niżej" title="Przesuń niżej" data-move="1" disabled={i === outline.length - 1} onClick={() => move(i, o.id, 1)}>
+              ↓
+            </button>
+            <button type="button" className="btn btn-icon" aria-label="Usuń punkt"
+              title="Usuń punkt"
+              data-remove
+              onClick={() => {
+                wanted.current = { row: i, selector: "[data-remove]" };
+                onRemove(o.id);
+              }}
+            >
+              ✕
+            </button>
+          </div>
+        </li>
+      ))}
+    </ol>
+    <button
+      ref={add}
+      type="button"
+      className="btn mt-3"
+      onClick={() => {
+        wanted.current = { row: outline.length, selector: ".outline-input" };
+        onAdd();
+      }}
+    >
+      + Dodaj własny punkt
+    </button>
+    </>
   );
 }

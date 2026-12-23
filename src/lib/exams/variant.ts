@@ -21,19 +21,19 @@ export type MadeVariant = Pick<TaskVariant, "draft" | "how" | "note">;
 
 /** Dlaczego logika zostawiła w grupie B to samo zadanie. */
 export const SAME_NOTE = {
-  kind: "Logika nie umie zmienić tego zadania tak, żeby być pewną klucza, więc w grupie B jest to samo zadanie. Możesz wpisać własną wersję.",
+  kind: "Aplikacja nie umie zmienić tego zadania tak, żeby być pewną klucza, więc w grupie B jest to samo zadanie. Możesz wpisać własną wersję.",
   noMath:
-    "W treści nie ma rachunku ani równania, które logika umie policzyć, więc w grupie B jest to samo zadanie. Możesz wpisać własną wersję.",
+    "W treści nie ma rachunku ani równania, które aplikacja umie policzyć, więc w grupie B jest to samo zadanie. Możesz wpisać własną wersję.",
   otherNumbers:
-    "W treści są liczby poza samym działaniem, więc logika nie wie, które zmienić. W grupie B jest to samo zadanie. Możesz wpisać własną wersję.",
+    "W treści są liczby poza samym działaniem, więc aplikacja nie wie, które zmienić. W grupie B jest to samo zadanie. Możesz wpisać własną wersję.",
   keyMismatch:
-    "Klucz grupy A nie zgadza się z rachunkiem z treści, więc logika nie liczy na nim wersji B. Popraw klucz, a wersja B powstanie sama.",
+    "Klucz grupy A nie zgadza się z rachunkiem z treści, więc aplikacja nie liczy na nim wersji B. Popraw klucz, a wersja B powstanie sama.",
   keyUnclear:
-    "Klucz grupy A nie podaje jednej liczby, więc logika nie umie zapisać klucza dla nowych liczb. W grupie B jest to samo zadanie.",
-  noNiceNumbers: "Logika nie znalazła innych liczb, które dają równie prosty wynik, więc w grupie B jest to samo zadanie.",
+    "Klucz grupy A nie podaje jednej liczby, więc aplikacja nie umie zapisać klucza dla nowych liczb. W grupie B jest to samo zadanie.",
+  noNiceNumbers: "Aplikacja nie znalazła innych liczb, które dają równie prosty wynik, więc w grupie B jest to samo zadanie.",
   crossRefs:
-    "Odpowiedzi odwołują się do siebie nawzajem (np. „żadna z powyższych”), więc logika ich nie przestawia. W grupie B jest to samo zadanie.",
-  noKey: "Klucz nie wskazuje żadnej z odpowiedzi, więc logika ich nie przestawia. W grupie B jest to samo zadanie.",
+    "Odpowiedzi odwołują się do siebie nawzajem (np. „żadna z powyższych”), więc aplikacja ich nie przestawia. W grupie B jest to samo zadanie.",
+  noKey: "Klucz nie wskazuje żadnej z odpowiedzi, więc aplikacja ich nie przestawia. W grupie B jest to samo zadanie.",
 } as const;
 
 const same = (a: TaskDraft, note: string): MadeVariant => ({ draft: a, how: "same", note });
@@ -243,7 +243,7 @@ function computationVariant(original: TaskDraft, next: Next): MadeVariant {
     return {
       draft: groupedLike(original, draft),
       how: "numbers",
-      note: `Logika zmieniła liczby i sama policzyła klucz: ${made.spot.expected.calc}.`,
+      note: `Aplikacja zmieniła liczby i sama policzyła klucz: ${made.spot.expected.calc}.`,
     };
   }
   return same(original, SAME_NOTE.noNiceNumbers);
@@ -314,7 +314,7 @@ function closedNumbersVariant(original: TaskDraft, correct: number, next: Next):
     return {
       draft: groupedLike(original, draft),
       how: "numbers",
-      note: `Logika zmieniła liczby i sama policzyła klucz: ${made.spot.expected.calc}. Błędne odpowiedzi przesunęła o tyle samo i przestawiła kolejność.`,
+      note: `Aplikacja zmieniła liczby i sama policzyła klucz: ${made.spot.expected.calc}. Błędne odpowiedzi przesunęła o tyle samo i przestawiła kolejność.`,
     };
   }
   return null;

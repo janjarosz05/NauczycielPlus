@@ -11,9 +11,9 @@ export default function FilmikiPage() {
   return (
     <MaterialsPage
       kind="video"
-      lead="Krótkie animacje do lekcji. Najpierw scenariusz, potem kod każdej sceny: oglądasz ją i decydujesz."
+      lead="AI proponuje sceny, Ty decydujesz."
       createLabel="+ Nowy filmik"
-      emptyText="Nie masz jeszcze żadnego filmiku. Zacznij od przycisku „Nowy filmik”."
+      emptyText="Nie masz jeszcze żadnego filmiku. Tu położy się pierwszy."
       onCreate={() => router.push(`/filmiki/${createVideo(profile).id}`)}
       onCopy={(m) => copyVideo(m.id)}
       onDelete={(m) => deleteVideo(m.id)}

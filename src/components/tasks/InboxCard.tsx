@@ -1,115 +1,88 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type Ref } from "react";
+import { Move } from "@/components/bench/Move";
+import { shortType } from "@/components/exam/TopicStep";
 import { TruthBox } from "@/components/TruthBox";
 import { countChecks } from "@/lib/animation/truth";
 import { checkTask } from "@/lib/exams/guard";
 import { groundTask, type MaterialIndex } from "@/lib/exams/material";
 import type { Item } from "@/lib/exams/ops";
 import { plPoints } from "@/lib/pl";
-import { TASK_TYPE_LABELS, type TaskDraft } from "@/lib/types";
+import type { TaskDraft } from "@/lib/types";
 import { SourceLine } from "./SourceLine";
 import { TaskForm } from "./TaskForm";
 import { TaskView } from "./TaskView";
 
 interface Props {
   item: Item;
+  /** Otwarta jest jedna propozycja naraz. Pozostałe czekają jako wiersze. */
+  open: boolean;
+  progress: string;
+  /** Zadanie przyszło na miejsce odrzuconego. */
+  replacement?: boolean;
+  headRef?: Ref<HTMLElement>;
+  onOpen: () => void;
   onAccept: () => void;
   onSaveEdit: (draft: TaskDraft) => void;
   /** `another`: nauczyciel chce od razu inną propozycję na to miejsce. */
   onReject: (reason: string, another: boolean) => void;
-  /** Tekst lekcji klasówki: logika pokazuje, skąd jest zadanie, i sprawdza je na jego tle. */
+  /** Tekst lekcji klasówki: aplikacja pokazuje, skąd jest zadanie, i sprawdza je na jego tle. */
   material?: MaterialIndex | null;
 }
 
 /** Propozycja AI, która czeka na decyzję nauczyciela. */
-export function InboxCard({ item, onAccept, onSaveEdit, onReject, material }: Props) {
-  const [mode, setMode] = useState<"view" | "edit" | "reject">("view");
-  const [reason, setReason] = useState("");
+export function InboxCard({ item, open, progress, replacement, headRef, onOpen, onAccept, onSaveEdit, onReject, material }: Props) {
+  const [editing, setEditing] = useState(false);
   const { draft } = item;
+
+  if (!open) {
+    return (
+      <button type="button" className="row" data-testid="inbox-card" onClick={onOpen}>
+        <span className="row-text">
+          {replacement && <span className="font-bold text-ok">Za odrzucone: </span>}
+          <strong className="font-bold">{shortType(draft.type)}.</strong> <span className="text-muted">{draft.content}</span>
+        </span>
+        <span className="flex-none text-sm text-muted">{plPoints(draft.points)} pkt</span>
+      </button>
+    );
+  }
+
   const grounding = material ? groundTask(draft, material) : null;
   const checks = [...checkTask(draft), ...(grounding?.checks ?? [])];
-  const problems = countChecks(checks).problem;
-
   return (
-    <div className="proposal space-y-3 rounded-lg border border-border bg-card p-4" data-testid="inbox-card">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-        <span className="flex flex-wrap items-center gap-2 text-muted">
-          <span className="badge-ai" data-testid="proposal-badge">
-            {draft.sample ? "Szablon z trybu próbnego" : "Propozycja AI"}
-          </span>
-          {TASK_TYPE_LABELS[draft.type]} · {plPoints(draft.points)} pkt
-        </span>
-        <span className="badge-wait">Czeka na Twoją decyzję</span>
-      </div>
-
-      {mode === "edit" ? (
-        <TaskForm
-          initial={draft}
-          saveLabel="Zapisz moją wersję"
-          onSave={(d) => {
-            onSaveEdit(d);
-            setMode("view");
-          }}
-          onCancel={() => setMode("view")}
-        />
+    <Move
+      testId="inbox-card"
+      progress={progress}
+      headRef={headRef}
+      editing={editing}
+      problems={countChecks(checks).problem > 0}
+      another="inne"
+      onAccept={onAccept}
+      onEdit={() => setEditing(true)}
+      onReject={(reason) => onReject(reason, true)}
+      onRejectOnly={(reason) => onReject(reason, false)}
+    >
+      {editing ? (
+        <TaskForm initial={draft} saveLabel="Zapisz moją wersję" onSave={onSaveEdit} onCancel={() => setEditing(false)} />
       ) : (
         <>
-          <TaskView draft={draft} />
+          <p className="text-sm text-muted">
+            <span data-testid="proposal-badge">{draft.sample ? "Szablon z trybu próbnego" : "Propozycja AI"}</span>
+            {replacement && " · za odrzucone"} · {shortType(draft.type)} ·{" "}
+            {plPoints(draft.points)} pkt
+          </p>
+          <TaskView draft={draft} big />
           <SourceLine grounding={grounding} draft={draft} />
           <TruthBox checks={checks} />
           {draft.rationale && (
-            <details className="text-sm text-muted">
-              <summary className="cursor-pointer">Dlaczego AI to proponuje?</summary>
+            <details>
+              <summary className="cursor-pointer font-semibold text-muted">Dlaczego AI to proponuje?</summary>
               <p className="mt-1">{draft.rationale}</p>
             </details>
           )}
         </>
       )}
-
-      {mode === "reject" && (
-        <form
-          className="space-y-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            onReject(reason.trim(), true);
-          }}
-        >
-          <input
-            className="input"
-            aria-label="Powód odrzucenia"
-            autoFocus
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="Dlaczego odrzucasz? (opcjonalnie, AI weźmie to pod uwagę)"
-          />
-          <div className="flex flex-wrap gap-2">
-            <button type="submit" className="btn-primary">
-              Odrzuć i poproś o inne
-            </button>
-            <button type="button" className="btn" onClick={() => onReject(reason.trim(), false)}>
-              Tylko odrzuć
-            </button>
-            <button type="button" className="btn" onClick={() => setMode("view")}>
-              Anuluj
-            </button>
-          </div>
-        </form>
-      )}
-
-      {mode === "view" && (
-        <div className="decide">
-          <button className="btn btn-accept" onClick={onAccept}>
-            {problems > 0 ? "✓ Akceptuj mimo uwag" : "✓ Akceptuj"}
-          </button>
-          <button className="btn btn-edit" onClick={() => setMode("edit")}>
-            ✎ Edytuj
-          </button>
-          <button className="btn btn-reject" onClick={() => setMode("reject")}>
-            ✗ Odrzuć
-          </button>
-        </div>
-      )}
-    </div>
+    </Move>
   );
 }

@@ -233,6 +233,14 @@ function layoutMessage(kind: SceneKind, p: LayoutProblem): string {
     : `${what}: tekst wychodzi poza kadr, bo w scenie jest za dużo tekstu. Skróć teksty albo usuń część treści.`;
 }
 
+/** Polecenie z linii tekstu sceny, czytane tak jak przez parser. Komentarz i pozycja listy go nie mają. */
+export function commandOf(line: string): Key | undefined {
+  const s = line.trim();
+  if (s.startsWith("#") || /^[-–—•*]/.test(s)) return undefined;
+  const kv = /^([^:]{1,30}):/.exec(s);
+  return kv ? KEY_NAMES[plain(kv[1])] : undefined;
+}
+
 const cache = new Map<string, ParseResult>();
 
 /**
@@ -250,7 +258,7 @@ export function parseScene(code: string): ParseResult {
 
 function parseUncached(code: string): ParseResult {
   if (code.length > MAX.code) {
-    return { ok: false, errors: [{ line: 0, message: `Kod sceny jest za długi (najwyżej ${MAX.code} znaków).` }] };
+    return { ok: false, errors: [{ line: 0, message: `Tekst sceny jest za długi (najwyżej ${MAX.code} znaków).` }] };
   }
   const errors: CodeError[] = [];
   const err = (line: number, message: string) => {

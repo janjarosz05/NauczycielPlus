@@ -7,7 +7,7 @@ import type { Exam } from "@/lib/types";
 import type { Up } from "./useGenerator";
 
 /**
- * Grupy A i B. Grupę B tworzy logika na kliknięcie nauczyciela: zmienia liczby tam, gdzie sama
+ * Grupy A i B. Grupę B tworzy aplikacja na kliknięcie nauczyciela: zmienia liczby tam, gdzie sama
  * umie policzyć klucz, przestawia odpowiedzi zadań zamkniętych, a resztę zostawia i mówi dlaczego.
  */
 export function GroupPanel({ exam, up }: { exam: Exam; up: Up }) {
@@ -16,13 +16,12 @@ export function GroupPanel({ exam, up }: { exam: Exam; up: Up }) {
 
   if (!exam.groupB) {
     return (
-      <div className="space-y-2 text-sm" data-testid="group-panel">
-        <h3 className="font-medium">Grupy A i B</h3>
-        <p className="text-muted">
-          Grupa B dostaje inne liczby tam, gdzie logika sama policzy klucz, i inną kolejność odpowiedzi w zadaniach
+      <div className="space-y-3" data-testid="group-panel">
+        <p>
+          Grupa B dostaje inne liczby tam, gdzie aplikacja sama policzy klucz, i inną kolejność odpowiedzi w zadaniach
           zamkniętych.
         </p>
-        <button className="btn-primary" disabled={kept === 0} onClick={() => up(ops.createGroupB)}>
+        <button type="button" className="btn-primary" disabled={kept === 0} onClick={() => up(ops.createGroupB)}>
           Utwórz grupę B
         </button>
       </div>
@@ -37,19 +36,18 @@ export function GroupPanel({ exam, up }: { exam: Exam; up: Up }) {
     b.same > 0 && `bez zmian: ${b.same}`,
   ].filter(Boolean);
   return (
-    <div className="space-y-2 text-sm" data-testid="group-panel">
-      <h3 className="font-medium">Grupy A i B</h3>
+    <div className="space-y-3" data-testid="group-panel">
       <p data-testid="group-b-summary">
         {parts.length ? `Grupa B: ${parts.join(" · ")}.` : "Grupa B jest pusta: dodaj zadania do klasówki."}
       </p>
       {b.same > 0 && (
-        <p className="text-amber-700">
+        <p className="text-warn">
           {b.same} {plural(b.same, "zadanie jest takie samo", "zadania są takie same", "zadań jest takich samych")} w obu
           grupach. Przy każdym jest napisane dlaczego i możesz wpisać własną wersję.
         </p>
       )}
       <p className="text-muted">
-        Wersję B każdego zadania widzisz pod zadaniem. Punkty są takie same w obu grupach, a nowe zadania od razu
+        Wersję B zobaczysz na kartce (przełącznik A/B) i przy każdym zadaniu. Punkty są takie same w obu grupach, a nowe zadania od razu
         dostają wersję B.
       </p>
       {confirmRemove ? (
@@ -58,6 +56,7 @@ export function GroupPanel({ exam, up }: { exam: Exam; up: Up }) {
             Usunąć grupę B{b.own > 0 ? ` razem z Twoimi wersjami zadań (${b.own})` : ""}?
           </span>
           <button
+            type="button"
             className="btn-primary"
             onClick={() => {
               up(ops.removeGroupB);
@@ -66,12 +65,12 @@ export function GroupPanel({ exam, up }: { exam: Exam; up: Up }) {
           >
             Tak, usuń grupę B
           </button>
-          <button className="btn" onClick={() => setConfirmRemove(false)}>
+          <button type="button" className="btn" onClick={() => setConfirmRemove(false)}>
             Anuluj
           </button>
         </div>
       ) : (
-        <button className="btn" onClick={() => setConfirmRemove(true)}>
+        <button type="button" className="btn" onClick={() => setConfirmRemove(true)}>
           Usuń grupę B
         </button>
       )}

@@ -60,7 +60,7 @@ export async function handleAiRequest(req: Request, deps: HandlerDeps): Promise<
   try {
     body = JSON.parse(raw);
   } catch {
-    return fail(new AIError("unknown", "Prośba do AI ma zły kształt. To błąd aplikacji, nie Twój."));
+    return fail(new AIError("unknown", "Aplikacja źle wysłała prośbę do AI. To nie Twój błąd. Spróbuj jeszcze raz."));
   }
 
   const missing = missingConfig(config);
@@ -71,7 +71,7 @@ export async function handleAiRequest(req: Request, deps: HandlerDeps): Promise<
     return json({ ok: true, result: status });
   }
 
-  if (!isAiOp(body.op)) return fail(new AIError("unknown", "Nieznana prośba do AI. To błąd aplikacji, nie Twój."));
+  if (!isAiOp(body.op)) return fail(new AIError("unknown", "Aplikacja źle wysłała prośbę do AI. To nie Twój błąd. Spróbuj jeszcze raz."));
   const op: AiOp = body.op;
   if (missing.length) return fail(new AIError("config"));
   if (!codeOk) return fail(new AIError("access"));
@@ -81,7 +81,7 @@ export async function handleAiRequest(req: Request, deps: HandlerDeps): Promise<
   try {
     input = readInput(op, body.input);
   } catch (e) {
-    if (e instanceof BadInput) return fail(new AIError("unknown", "Prośba do AI ma zły kształt. To błąd aplikacji, nie Twój."));
+    if (e instanceof BadInput) return fail(new AIError("unknown", "Aplikacja źle wysłała prośbę do AI. To nie Twój błąd. Spróbuj jeszcze raz."));
     throw e;
   }
 

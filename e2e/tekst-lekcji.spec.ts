@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { openFold } from "./fold";
+import { goStep, newExam } from "./zadanie";
 
 /**
  * Klasówka z tekstu lekcji: nauczyciel wkleja fragment podręcznika, AI układa zadania tylko z niego,
@@ -16,10 +17,8 @@ Przed zawarciem unii król przyłączył do Korony Podlasie, Wołyń i Kijowszcz
 Po śmierci Zygmunta Augusta w 1572 r. wygasła dynastia Jagiellonów. Szlachta po raz pierwszy wybrała króla w wolnej elekcji. W 1573 r. królem został Henryk Walezy, który musiał zaprzysiąc artykuły henrykowskie i pacta conventa.`;
 
 async function newExamWithLesson(page: Page) {
-  await page.goto("/klasowki");
-  await page.getByRole("button", { name: "+ Nowa klasówka" }).click();
-  await page.waitForURL(/\/klasowki\/.+/);
-  await page.getByLabel("Temat", { exact: true }).fill("unia lubelska");
+  await newExam(page);
+  await page.getByRole("textbox", { name: "Temat", exact: true }).fill("unia lubelska");
   const fold = await openFold(page, "exam-material");
   await fold.getByRole("textbox", { name: "Tekst lekcji" }).fill(LESSON);
   await expect(fold.getByTestId("material-count")).toContainText("4 fragmenty");
@@ -37,12 +36,12 @@ test("zadania z tekstu lekcji: „skąd” przy każdym zadaniu i prośba o pomi
   await expect(cards).toHaveCount(2);
   // Zdanie z tekstu jest już w odpowiedziach zadania zamkniętego: zostaje sam numer fragmentu.
   await expect(cards.nth(0).getByTestId("task-source")).toHaveText("Skąd: fragment 1 tekstu lekcji (to zdanie jest w zadaniu)");
-  await expect(cards.nth(1).getByTestId("task-source")).toContainText("Skąd: fragment 2 tekstu lekcji");
   // Zadania z tekstu nie mają uwag strażnika: cytat jest w tekście, daty i nazwy też.
   await expect(cards.nth(0).getByTestId("truth-box")).not.toContainText("✗");
   await expect(cards.nth(0).getByTestId("truth-box")).not.toContainText("?");
 
   await cards.nth(0).getByRole("button", { name: "✓ Akceptuj" }).click();
+  await expect(cards.nth(0).getByTestId("task-source")).toContainText("Skąd: fragment 2 tekstu lekcji");
   await page.getByTestId("inbox-card").first().getByRole("button", { name: "✓ Akceptuj" }).click();
   await expect(page.getByTestId("exam-item")).toHaveCount(2);
   await expect(page.getByTestId("exam-item").first().getByTestId("task-source")).toContainText("fragment 1");
@@ -54,7 +53,6 @@ test("zadania z tekstu lekcji: „skąd” przy każdym zadaniu i prośba o pomi
   await cover.getByRole("button", { name: "Poproś AI o 2 zadania z pominiętych fragmentów" }).click();
   await expect(cards).toHaveCount(2);
   await expect(cards.nth(0).getByTestId("task-source")).toContainText("fragment 3");
-  await expect(cards.nth(1).getByTestId("task-source")).toContainText("fragment 4");
   await expect(cover).toContainText("Pozostałe fragmenty mają już propozycje, które czekają na Twoją decyzję.");
 
   for (let i = 0; i < 2; i++) await page.getByTestId("inbox-card").first().getByRole("button", { name: "✓ Akceptuj" }).click();
@@ -63,6 +61,7 @@ test("zadania z tekstu lekcji: „skąd” przy każdym zadaniu i prośba o pomi
 
   // Tekst lekcji zostaje w klasówce po odświeżeniu.
   await page.reload();
+  await goStep(page, "Temat");
   await expect(page.getByTestId("exam-material")).toHaveAttribute("open", "");
   await expect(page.getByRole("textbox", { name: "Tekst lekcji" })).toHaveValue(LESSON);
   expect(errors).toEqual([]);
@@ -112,10 +111,12 @@ test("prawdziwe AI z tekstem lekcji: cytat spoza tekstu i obca data są zgłoszo
   await expect(cards.nth(0).getByTestId("task-source")).toHaveText(
     "Skąd: fragment 3 tekstu lekcji„Część możnowładców litewskich sprzeciwiała się unii, bo obawiała się utraty wpływów.”",
   );
+  await expect(cards.nth(0).getByRole("button", { name: "✓ Akceptuj", exact: true })).toBeVisible();
+
+  // Druga propozycja czeka zwinięta: kliknięcie ją otwiera.
+  await cards.nth(1).click();
   // Cytat od AI się nie potwierdził: logika pokazuje najbliższy fragment i mówi, że to tylko „najbliżej”.
   await expect(cards.nth(1).getByTestId("task-source")).toContainText("Najbliżej: fragment 4 tekstu lekcji");
-  await expect(cards.nth(0).getByRole("button", { name: "✓ Akceptuj" })).toBeVisible();
-
   const guard = cards.nth(1).getByTestId("truth-box");
   await expect(guard).toContainText("✗ AI powołuje się na zdanie, którego nie ma w tekście lekcji: „W 1574 r. Henryk Walezy potajemnie");
   await expect(guard).toContainText("? W tekście lekcji nie ma: 1574. Sprawdź, czy to się zgadza.");

@@ -15,8 +15,11 @@ async function openPresentation(page: Page) {
   await page.getByLabel("Temat lekcji").fill("unia lubelska");
   await page.getByLabel("Ile slajdów z treścią?").fill("2");
   await page.getByRole("button", { name: "Poproś AI o konspekt" }).click();
+  // Na telefonie kartka z konspektem jest pod przyciskiem na dole ekranu.
+  const paper = page.getByRole("button", { name: /^Zobacz konspekt/ });
+  if (await paper.isVisible()) await paper.click();
   await page.getByRole("button", { name: "Zatwierdzam konspekt" }).click();
-  await expect(page.getByRole("button", { name: /^✓ Akceptuj/ })).toHaveCount(2);
+  await expect(page.getByTestId("slides-summary")).toContainText("czeka na decyzję: 2");
 }
 
 async function drag(page: Page, from: Locator, dx: number, dy: number) {
@@ -38,7 +41,7 @@ test("pisanie na slajdzie, opcje elementu, własna ramka i strzałka trafiają d
   const text = (name: string) => slide.getByRole("textbox", { name, exact: true });
 
   // Kliknięcie punktu w podglądzie: edytor otwarty, kursor w tym punkcie, nad slajdem jego opcje.
-  await page.getByTestId("slide-card").first().locator('[data-part="item:0"]').click();
+  await page.getByTestId("slide-stage").locator('[data-part="item:0"]').click();
   await expect(text("Punkt 1")).toBeFocused();
   await expect(studio.getByTestId("studio-part")).toHaveText("Punkt 1");
   const points = await slide.locator('[data-edit^="item:"]').count();
@@ -55,6 +58,13 @@ test("pisanie na slajdzie, opcje elementu, własna ramka i strzałka trafiają d
   await toolbar.getByRole("button", { name: "Zakreślacz" }).click();
   await page.keyboard.press("Control+b");
   await expect(toolbar.getByRole("button", { name: "Pogrubienie" })).toHaveAttribute("aria-pressed", "true");
+  await expect(text("Punkt 2")).toBeFocused();
+
+  // Z klawiatury: Alt+F10 idzie do opcji zaznaczonego elementu, a Esc wraca do pisania.
+  await page.keyboard.press("Alt+F10");
+  await expect(toolbar.getByRole("button", { name: "Mniejsze litery" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Escape");
   await expect(text("Punkt 2")).toBeFocused();
 
   // Ramka: pisanie, przeciąganie myszą i dosuwanie strzałkami.
@@ -88,12 +98,17 @@ test("pisanie na slajdzie, opcje elementu, własna ramka i strzałka trafiają d
   // „Wstecz” zamyka edytor, a nie prezentację. Zmiany są, ale decyzja dalej należy do nauczyciela.
   await page.goBack();
   await expect(studio).toHaveCount(0);
-  const card = page.getByTestId("slide-card").first();
+  const card = page.getByTestId("slide-card");
   await expect(card).toContainText("Czeka na Twoją decyzję (z Twoimi zmianami)");
-  await expect(card.getByTestId("slide-preview").first()).toContainText("Na sprawdzian!");
+  await expect(page.getByTestId("slide-stage")).toContainText("Na sprawdzian!");
   await card.getByRole("button", { name: /^✓ Akceptuj/ }).click();
+  // Po decyzji od razu otwiera się następny slajd, który czeka; poprzedni jest na taśmie jako zaakceptowany.
+  await expect(card).toContainText("Slajd 3.");
+  await expect(card.getByText("Twój ruch")).toBeVisible();
+  await page.getByRole("button", { name: /^Slajd 2:.*zaakceptowany/ }).click();
   await expect(card).toContainText("W prezentacji (poprawiony przez Ciebie)");
 
+  await page.getByRole("button", { name: /krok 3/ }).click();
   const downloading = page.waitForEvent("download");
   await page.getByRole("button", { name: "Pobierz PowerPoint (PPTX)" }).click();
   const zip = await JSZip.loadAsync(await readFile(await (await downloading).path()));
@@ -104,10 +119,56 @@ test("pisanie na slajdzie, opcje elementu, własna ramka i strzałka trafiają d
   expect(errors).toEqual([]);
 });
 
+test("zaglądanie do tematu niczego nie zmienia, a „Zmień konspekt” nie rusza gotowych slajdów", async ({ page }) => {
+  await openPresentation(page);
+  const card = page.getByTestId("slide-card");
+  await card.getByRole("button", { name: /^✓ Akceptuj/ }).click();
+  const stored = () => page.evaluate(() => localStorage.getItem("np.presentations"));
+  const steps = page.getByRole("navigation", { name: "Etapy" });
+  const before = await stored();
+
+  await steps.getByRole("button", { name: "Temat" }).click();
+  await expect(page.getByTestId("outline-read")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Zatwierdzam konspekt" })).toHaveCount(0);
+  expect(await stored()).toBe(before);
+
+  await page.getByRole("button", { name: "✎ Zmień konspekt" }).click();
+  await expect(page.getByRole("textbox", { name: "Tytuł slajdu 2" })).toBeFocused();
+  await steps.getByRole("button", { name: "Slajdy" }).click();
+  await expect(page.getByText("Slajdy i Twoje decyzje czekają.")).toBeVisible();
+  await page.getByRole("button", { name: "Przejdź do konspektu" }).click();
+  await page.getByRole("button", { name: "Zatwierdzam konspekt" }).click();
+  await expect(page.getByTestId("slides-summary")).toContainText("W prezentacji: 1 z 2 · czeka na decyzję: 1");
+
+  // Przycisk u góry tylko prowadzi do kroku z plikiem.
+  let downloads = 0;
+  page.on("download", () => downloads++);
+  await page.getByRole("button", { name: "↓ Pobierz" }).click();
+  await expect(page.getByRole("button", { name: "Pobierz PowerPoint (PPTX)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "↓ Pobierz" })).toHaveCount(0);
+  expect(downloads).toBe(0);
+
+  // Akceptacja w edytorze wraca do decyzji, a taśma w edytorze dalej przenosi między slajdami.
+  await steps.getByRole("button", { name: "Slajdy" }).click();
+  await card.getByRole("button", { name: "✎ Popraw" }).click();
+  const studio = page.getByTestId("slide-studio");
+  await studio.getByRole("button", { name: /^Slajd 2:/ }).click();
+  await expect(studio.getByRole("heading", { name: /Slajd 2/ })).toBeVisible();
+  await studio.getByRole("button", { name: /^Slajd 3:/ }).click();
+  await studio.getByRole("button", { name: /^✓ Akceptuj/ }).click();
+  await expect(studio).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Dalej: pobranie" })).toBeVisible();
+  await expect(card).toBeFocused();
+});
+
 test("niedokończony układ nie znika po cichu, a na telefonie edytor mieści się na ekranie", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openPresentation(page);
-  await page.getByTestId("slide-card").nth(1).getByRole("button", { name: "✎ Edytuj" }).click();
+  // Przy decyzji na telefonie widać sam slajd, a nie tylko przyciski.
+  await expect(page.getByTestId("slide-card").getByTestId("slide-preview")).toBeVisible();
+  await page.getByTestId("slide-card").getByRole("button", { name: /^✓ Akceptuj/ }).click();
+  await expect(page.getByTestId("slide-card")).toContainText("Slajd 3.");
+  await page.getByTestId("slide-card").getByRole("button", { name: "✎ Popraw" }).click();
   const studio = page.getByTestId("slide-studio");
   // Na telefonie pola z treścią są od razu otwarte, bo litery na slajdzie są małe.
   await expect(studio.getByLabel("Tytuł slajdu", { exact: true }).last()).toBeVisible();
@@ -123,5 +184,5 @@ test("niedokończony układ nie znika po cichu, a na telefonie edytor mieści si
   await expect(studio.getByTestId("studio-status")).toHaveText("Zapisane");
   await studio.getByRole("button", { name: "← Wróć do prezentacji" }).click();
   await expect(studio).toHaveCount(0);
-  await expect(page.getByTestId("slide-card").nth(1).getByTestId("slide-preview").first()).toHaveAttribute("data-layout", "porownanie");
+  await expect(page.getByTestId("slide-card").getByTestId("slide-preview")).toHaveAttribute("data-layout", "porownanie");
 });

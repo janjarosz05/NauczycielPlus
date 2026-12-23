@@ -11,9 +11,9 @@ export default function PrezentacjePage() {
   return (
     <MaterialsPage
       kind="presentation"
-      lead="Najpierw układasz konspekt, potem decydujesz o każdym slajdzie."
+      lead="AI proponuje slajdy, Ty decydujesz."
       createLabel="+ Nowa prezentacja"
-      emptyText="Nie masz jeszcze żadnej prezentacji. Zacznij od przycisku „Nowa prezentacja”."
+      emptyText="Nie masz jeszcze żadnej prezentacji. Tu położy się pierwsza."
       onCreate={() => router.push(`/prezentacje/${createPresentation(profile).id}`)}
       onCopy={(m) => copyPresentation(m.id)}
       onDelete={(m) => deletePresentation(m.id)}

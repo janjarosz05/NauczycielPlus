@@ -1,0 +1,117 @@
+/* Warsztat filmiku: karta sceny w panelu, scenariusz na kartce i taśma scen. */
+
+.film-card {
+  @apply space-y-3 rounded-[1.15rem] p-4;
+  border: 2px solid var(--line);
+}
+.film-code {
+  @apply max-h-64 overflow-auto rounded-xl p-3 font-mono text-[13px] leading-6 whitespace-pre;
+  background: var(--panel-sunk);
+}
+.film-hint {
+  @apply rounded-xl p-3 font-semibold;
+  background: var(--act-soft);
+}
+.film-blank {
+  @apply grid aspect-video place-items-center text-center;
+}
+.film-thumb {
+  @apply grid h-full w-full place-items-center text-xl font-extrabold;
+  color: var(--desk-soft);
+}
+
+/* Scenariusz: ponumerowane sceny jedna pod drugą, w które klika się wprost. */
+.film-line {
+  @apply grid gap-x-3 pt-2.5 pb-1;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  border-bottom: 1px solid var(--line);
+}
+.film-no {
+  @apply pt-1.5 text-xl font-extrabold tabular-nums;
+  color: var(--act);
+}
+.film-field {
+  @apply block w-full rounded-lg border-2 border-transparent bg-transparent px-2 outline-none;
+  min-height: 2.75rem;
+  /* Kreska pod polem mówi, że da się w nim pisać, więc musi być widoczna (3:1). */
+  border-bottom-color: var(--line-firm);
+  border-radius: 0.5rem 0.5rem 0 0;
+}
+.film-line .film-field:hover {
+  border-bottom-color: var(--ink-soft);
+}
+.film-field:focus {
+  border-color: var(--act);
+  border-radius: 0.5rem;
+  background: var(--act-soft);
+}
+.film-field::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+.film-kind {
+  @apply rounded-lg border-2 px-2 text-sm font-semibold;
+  min-height: 2.75rem;
+  border-color: var(--line-firm);
+  background: var(--panel);
+}
+.film-kind:hover {
+  border-color: var(--ink-soft);
+}
+
+/* Cały tekst sceny: numery linii obok pola, a ramka wokół obu. */
+.film-text {
+  @apply flex overflow-hidden rounded-xl;
+  border: 2px solid var(--line-firm);
+  background: var(--panel);
+}
+.film-text:focus-within {
+  border-color: var(--act);
+}
+/* Rozwijany dopisek: cały wiersz to cel dotyku (44 px). */
+.film-summary {
+  @apply cursor-pointer;
+  padding-block: 0.625rem;
+  min-height: 2.75rem;
+}
+/* Przycisk w trakcie pracy zostaje osiągalny z klawiatury, więc nie ma `disabled`. */
+.film-busy[aria-disabled="true"] {
+  cursor: progress;
+  opacity: 0.6;
+}
+.film-tool {
+  @apply grid place-items-center rounded-lg text-lg;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.film-tool:hover:not(:disabled) {
+  background: var(--panel-sunk);
+}
+.film-tool:disabled {
+  opacity: 0.35;
+}
+
+/* Zatwierdzenie zostaje pod ręką także przy długim scenariuszu. */
+.film-approve {
+  @apply sticky z-10 -mx-5 -mb-6 mt-4 flex flex-wrap items-center gap-3 rounded-b-[3px] px-5 py-3 sm:-mx-10 sm:-mb-9 sm:px-10;
+  bottom: calc(4.25rem + env(safe-area-inset-bottom));
+  background: var(--panel);
+  border-top: 2px solid var(--line);
+}
+
+/* Telefon i tablet: na blacie z taśmą nie ma dużej sceny, więc wszystkie sceny leżą w siatce. */
+@media (max-width: 1023px) {
+  .film-stage .strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  }
+  .film-stage .strip > li {
+    width: auto;
+  }
+}
+
+@media (min-width: 1024px) {
+  .film-approve {
+    bottom: -2.5rem;
+  }
+}

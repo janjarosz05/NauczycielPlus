@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 
 /**
  * Najważniejsza ścieżka modułu filmików, klikana jak przez nauczyciela:
- * temat → scenariusz od AI → zatwierdzenie → sceny od AI → decyzja o każdej → zapis MP4.
+ * temat → scenariusz od AI → zatwierdzenie → sceny od AI → decyzja o każdej → pobranie MP4.
  * Na końcu sprawdza bajty pliku: to ma być prawdziwy kontener MP4 z obrazem H.264.
  */
 test("filmik od tematu do MP4", async ({ page }) => {
@@ -29,17 +29,27 @@ test("filmik od tematu do MP4", async ({ page }) => {
   await page.getByRole("button", { name: "Zatwierdzam scenariusz" }).click();
 
   // Każda scena dostaje od AI kod i podgląd; żadna nie trafia do filmu bez decyzji.
-  const cards = page.getByTestId("scene-card");
-  await expect(cards).toHaveCount(3);
+  const card = page.getByTestId("scene-card");
+  const scenes = page.getByRole("list", { name: "Sceny" }).getByRole("button");
+  const steps = page.getByRole("navigation", { name: "Etapy" });
+  await expect(scenes).toHaveCount(3);
   for (let i = 0; i < 3; i++) {
-    await expect(cards.nth(i).locator("canvas")).toBeVisible();
+    await scenes.nth(i).click();
+    await expect(card).toContainText(`scena ${i + 1} z 3`);
+    await expect(page.getByTestId("scene-player").locator("canvas")).toBeVisible();
   }
-  const save = page.getByRole("button", { name: "Zapisz filmik (MP4)" });
+  const save = page.getByRole("button", { name: "Pobierz filmik (MP4)" });
+  await steps.getByRole("button", { name: "Pobranie" }).click();
   await expect(save).toBeDisabled();
 
+  await steps.getByRole("button", { name: "Sceny" }).click();
+  await scenes.nth(0).click();
   for (let i = 0; i < 3; i++) {
-    await cards.nth(i).getByRole("button", { name: /Akceptuj/ }).click();
+    // Po decyzji sama przychodzi następna czekająca scena.
+    await expect(card).toContainText(`scena ${i + 1} z 3`);
+    await card.getByRole("button", { name: /Akceptuj/ }).click();
   }
+  await steps.getByRole("button", { name: "Pobranie" }).click();
   await expect(page.getByTestId("export-panel")).toContainText("Do filmiku trafiają 3 sceny");
 
   const downloading = page.waitForEvent("download");

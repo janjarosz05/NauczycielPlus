@@ -27,9 +27,9 @@ export function CoveragePanel({ exam, material, gen }: { exam: Exam; material: M
   const asked = Math.min(missing.length, MAX_FOCUS);
 
   return (
-    <div className="space-y-2 rounded-lg border border-border bg-card p-3 text-sm" data-testid="coverage">
+    <div className="space-y-3 border-t-2 border-border pt-4" data-testid="coverage">
       <p>
-        <strong className="font-semibold">Tekst lekcji:</strong> zadania w klasówce sprawdzają {kept.covered} z {total}{" "}
+        <strong className="font-bold">Tekst lekcji:</strong> zadania w klasówce sprawdzają {kept.covered} z {total}{" "}
         {plural(total, "fragmentu", "fragmentów", "fragmentów")}.
       </p>
       <div className="coverage-strip" aria-hidden>
@@ -39,7 +39,7 @@ export function CoveragePanel({ exam, material, gen }: { exam: Exam; material: M
       </div>
       {kept.uncovered.length > 0 && (
         <details>
-          <summary className="cursor-pointer text-muted">Fragmenty bez zadań w klasówce ({kept.uncovered.length})</summary>
+          <summary className="cursor-pointer font-semibold text-muted">Fragmenty bez zadań w klasówce ({kept.uncovered.length})</summary>
           <ul className="mt-2 space-y-1.5">
             {kept.uncovered.map((p) => (
               <li key={p.index} className="text-muted">
@@ -51,7 +51,7 @@ export function CoveragePanel({ exam, material, gen }: { exam: Exam; material: M
         </details>
       )}
       {missing.length > 0 ? (
-        <button className="btn" disabled={gen.busy} onClick={() => void gen.generate(missing.map((p) => p.text))}>
+        <button type="button" className="btn w-full" disabled={gen.busy} onClick={() => void gen.generate(missing.map((p) => p.text))}>
           Poproś AI o {asked} {plural(asked, "zadanie", "zadania", "zadań")} z pominiętych fragmentów
         </button>
       ) : (

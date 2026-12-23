@@ -1,6 +1,6 @@
 "use client";
 
-import { createCollection, newId } from "../collection";
+import { createCollection, newId, type MaterialStart } from "../collection";
 import type { Presentation, TeacherProfile } from "../types";
 
 const presentations = createCollection<Presentation>("np.presentations", (raw) => ({
@@ -23,14 +23,15 @@ export const updatePresentation = presentations.update;
 export const deletePresentation = presentations.remove;
 export const copyPresentation = presentations.copy;
 
-export function createPresentation(profile: TeacherProfile): Presentation {
+/** `start`: to, co nauczyciel wpisał już na stronie startowej. Puste pola biorą wartości z profilu. */
+export function createPresentation(profile: TeacherProfile, start: MaterialStart = {}): Presentation {
   const now = Date.now();
   return presentations.add({
     id: newId(),
     title: "Nowa prezentacja",
     subject: profile.subject,
-    level: profile.level,
-    topic: "",
+    level: start.level?.trim() || profile.level,
+    topic: start.topic?.trim() ?? "",
     context: "",
     stage: "outline",
     outline: [],

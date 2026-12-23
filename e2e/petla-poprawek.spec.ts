@@ -19,38 +19,55 @@ test("niedbała scena wraca do AI, a nauczyciel widzi poprawioną i ślad popraw
 
   // Trzy pierwsze sceny wyjdą niedbale: dwie z błędem formy (czas), wykres z punktem obok krzywej.
   await page.evaluate(() => localStorage.setItem("np.debug.aiSloppy", "3"));
+  // W trakcie widać, że to poprawka, a nie zwykłe pisanie. Udawane AI poprawia scenę w 0,4 s, więc strona szuka
+  // tego napisu w każdej klatce, i to jeszcze przed kliknięciem.
+  const fixing = page.waitForFunction(() =>
+    document.body.innerText.includes("Automatyczna kontrola ma uwagi do pierwszej wersji. AI poprawia scenę…"),
+  );
   await page.getByRole("button", { name: "Zatwierdzam scenariusz" }).click();
+  await fixing;
 
-  // W trakcie widać, że to poprawka, a nie zwykłe pisanie.
-  await page.getByText("Automatyczna kontrola ma uwagi do pierwszej wersji. AI poprawia scenę…").first().waitFor();
-
-  const cards = page.getByTestId("scene-card");
-  await expect(cards.locator("canvas")).toHaveCount(4);
-  await expect(page.getByTestId("auto-fix")).toHaveCount(3);
+  // Na ekranie leży jedna scena naraz: przechodzimy po taśmie.
+  const card = page.getByTestId("scene-card");
+  const scenes = page.getByRole("list", { name: "Sceny" }).getByRole("button");
+  const fixes = page.getByTestId("auto-fix");
+  async function everyScene() {
+    await expect(scenes).toHaveCount(4);
+    for (let i = 0; i < 4; i++) {
+      await scenes.nth(i).click();
+      await expect(page.getByTestId("scene-player").locator("canvas")).toBeVisible();
+      // Trzy pierwsze sceny mają ślad poprawki, czwarta przeszła kontrolę od razu.
+      await expect(fixes).toHaveCount(i < 3 ? 1 : 0);
+    }
+  }
+  await everyScene();
   expect(await page.evaluate(() => localStorage.getItem("np.debug.aiSloppy"))).toBeNull();
 
   // Błąd formy: parser nie przepuścił pierwszej wersji, poprawioną da się pokazać.
-  const title = cards.nth(0);
-  await expect(title.getByTestId("auto-fix")).toContainText("AI poprawiło scenę po uwagach automatycznej kontroli.");
-  await expect(title.getByTestId("auto-fix")).toContainText("Kontrola miała 1 uwagę do pierwszej wersji");
-  await title.getByText("Co kontrola odesłała do AI (1)").click();
-  await expect(title.getByTestId("auto-fix")).toContainText("Linia 2: Czas sceny to od 2 do 30 sekund.");
+  await scenes.nth(0).click();
+  await expect(card.getByTestId("auto-fix")).toContainText("AI poprawiło scenę po uwagach automatycznej kontroli.");
+  await expect(card.getByTestId("auto-fix")).toContainText("Kontrola miała 1 uwagę do pierwszej wersji");
+  await card.getByText("Co kontrola odesłała do AI (1)").click();
+  await expect(card.getByTestId("auto-fix")).toContainText("Linia 2: Czas sceny to od 2 do 30 sekund.");
 
   // Błąd treści: strażnik prawdy złapał punkt obok wykresu, po poprawce nie ma problemów.
   // (Którą funkcję wybierze udawane AI, zależy od wariantu, więc wzoru tu nie sprawdzamy.)
-  const graph = cards.nth(2);
-  await graph.getByText("Co kontrola odesłała do AI (1)").click();
-  await expect(graph.getByTestId("auto-fix")).toContainText(/Punkt \(.+\) nie leży na wykresie y = /);
-  await expect(graph.getByTestId("truth-box")).not.toContainText("problem");
-  await expect(graph.getByRole("button", { name: "✓ Akceptuj", exact: true })).toBeVisible();
+  await scenes.nth(2).click();
+  await card.getByText("Co kontrola odesłała do AI (1)").click();
+  await expect(card.getByTestId("auto-fix")).toContainText(/Punkt \(.+\) nie leży na wykresie y = /);
+  await expect(card.getByTestId("truth-box")).not.toContainText("problem");
+  await expect(card.getByRole("button", { name: "✓ Akceptuj", exact: true })).toBeVisible();
 
   // Czwarta scena przeszła kontrolę od razu, więc nie ma przy niej śladu poprawki.
-  await expect(cards.nth(3).getByTestId("auto-fix")).toHaveCount(0);
+  await scenes.nth(3).click();
+  await expect(card.getByTestId("auto-fix")).toHaveCount(0);
 
   // Ślad jest zapisany razem ze sceną i zostaje po decyzji nauczyciela.
-  await graph.getByRole("button", { name: "✓ Akceptuj", exact: true }).click();
+  await scenes.nth(2).click();
+  await card.getByRole("button", { name: "✓ Akceptuj", exact: true }).click();
   await page.reload();
-  await expect(page.getByTestId("auto-fix")).toHaveCount(3);
-  await expect(cards.nth(2)).toContainText("W filmiku (z AI, zaakceptowana)");
-  await expect(cards.nth(2).getByTestId("auto-fix")).toContainText("AI poprawiło scenę po uwagach automatycznej kontroli.");
+  await everyScene();
+  await scenes.nth(2).click();
+  await expect(card).toContainText("W filmiku (z AI, zaakceptowana)");
+  await expect(card.getByTestId("auto-fix")).toContainText("AI poprawiło scenę po uwagach automatycznej kontroli.");
 });

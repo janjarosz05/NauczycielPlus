@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { newExam } from "./zadanie";
 
 /**
  * Błąd AI nigdy nie gaśnie po cichu: w każdym module jest komunikat i „Spróbuj jeszcze raz”.
@@ -16,11 +17,9 @@ async function retry(page: Page) {
   await expect(alert).toHaveCount(0);
 }
 
-test("klasówka: propozycje i zamiennik po odrzuceniu", async ({ page }) => {
-  await page.goto("/klasowki");
-  await page.getByRole("button", { name: "+ Nowa klasówka" }).click();
-  await page.waitForURL(/\/klasowki\/.+/);
-  await page.getByLabel("Temat", { exact: true }).fill("ułamki zwykłe");
+test("klasówka: propozycje i inne zadanie za odrzucone", async ({ page }) => {
+  await newExam(page);
+  await page.getByRole("textbox", { name: "Temat", exact: true }).fill("ułamki zwykłe");
   await page.getByLabel("Ile propozycji?").fill("2");
 
   await failNextAiCalls(page);
@@ -28,14 +27,16 @@ test("klasówka: propozycje i zamiennik po odrzuceniu", async ({ page }) => {
   await retry(page);
   await expect(page.getByTestId("inbox-summary")).toHaveText("Czeka na Twoją decyzję: 2");
 
-  // Odrzucenie prosi AI o zamiennik; gdy AI zawiedzie, nauczyciel widzi to i ponawia.
+  // Odrzucenie prosi AI o inne zadanie; gdy AI zawiedzie, nauczyciel widzi to i ponawia.
   await failNextAiCalls(page);
   await page.getByRole("button", { name: "✗ Odrzuć" }).first().click();
   await page.getByRole("button", { name: "Odrzuć i poproś o inne" }).click();
   await expect(page.getByTestId("inbox-summary")).toHaveText("Czeka na Twoją decyzję: 1");
-  await expect(page.getByTestId("ai-error")).toContainText("Zamiennik odrzuconego zadania nie powstał.");
+  await expect(page.getByTestId("ai-error")).toContainText("Nie udało się ułożyć innego zadania za odrzucone.");
   await retry(page);
   await expect(page.getByTestId("inbox-summary")).toHaveText("Czeka na Twoją decyzję: 2");
+  // Nowe zadanie stoi na miejscu odrzuconego i mówi, skąd się wzięło.
+  await expect(page.getByTestId("inbox-card").first()).toContainText("Za odrzucone:");
 });
 
 test("prezentacja: konspekt i slajd", async ({ page }) => {
@@ -71,5 +72,6 @@ test("filmik: scenariusz i scena", async ({ page }) => {
   await failNextAiCalls(page);
   await page.getByRole("button", { name: "Zatwierdzam scenariusz" }).click();
   await retry(page);
-  await expect(page.getByTestId("scene-card").locator("canvas")).toHaveCount(2);
+  await expect(page.getByRole("list", { name: "Sceny" }).getByRole("listitem")).toHaveCount(2);
+  await expect(page.getByTestId("scene-player").locator("canvas")).toBeVisible();
 });
