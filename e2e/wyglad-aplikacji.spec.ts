@@ -46,3 +46,32 @@ test("wygląd aplikacji: noc zostaje po przeładowaniu, jasne biurko wraca", asy
   await page.getByRole("button", { name: /^Jasne biurko/ }).click();
   await expect(html).toHaveAttribute("data-ui-theme", "light");
 });
+
+test("znak: lampka zapala się raz, mieści się obok całego menu i jest też ikoną karty", async ({ page, request }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("np.ui.welcomed", "true");
+    localStorage.setItem("np.ui.videos", "true");
+  });
+  // Tablet w pionie to najciaśniejszy pasek: znak, pięć pozycji menu i wygląd aplikacji w jednym rzędzie.
+  await page.setViewportSize({ width: 768, height: 900 });
+  await page.goto("/");
+  const logo = page.locator(".logo");
+  await expect(page.getByRole("navigation", { name: "Główne menu" }).getByRole("link", { name: "Filmiki" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  await expect(logo).not.toHaveClass(/logo-wakes/);
+
+  // Po powrocie z materiału, w którym paska nie ma, znak już świeci i nie zapala się drugi raz.
+  await page.getByRole("button", { name: "Zacznij od pustej kartki" }).click();
+  await page.waitForURL(/\/klasowki\/[^?]+$/);
+  await expect(logo).toBeHidden();
+  await page.goBack();
+  await expect(logo).toBeVisible();
+  await expect(logo).not.toHaveClass(/logo-wakes/);
+  await page.getByRole("link", { name: "Klasówki" }).click();
+  await page.waitForURL(/\/klasowki$/);
+  await page.getByRole("link", { name: "PoGodzinach, strona startowa" }).click();
+  await expect(page.getByRole("combobox", { name: "Rodzaj materiału" })).toBeVisible();
+
+  const icon = await page.locator('link[rel="icon"][type="image/svg+xml"]').getAttribute("href");
+  expect(await (await request.get(icon!)).text()).toContain("lampki");
+});

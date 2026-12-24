@@ -1,0 +1,129 @@
+/* Znak aplikacji (components/shell/Logo.tsx): lampka z zegarem i nazwa w jej świetle. */
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.logo > svg {
+  height: 2.6rem;
+  width: auto;
+  overflow: visible;
+}
+.logo-face {
+  fill: var(--lamp);
+  stroke: var(--desk);
+  stroke-width: 2;
+}
+.logo-hands {
+  stroke: var(--on-lamp);
+  stroke-width: 2.8;
+}
+.logo-minute,
+.logo-hour {
+  transform-origin: 33.8px 22.1px;
+}
+.logo-head {
+  transform-origin: 6px 24px; /* łokieć ramienia */
+  transition: transform 0.35s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+.logo-minute {
+  transition: transform 0.6s ease-out;
+}
+
+/* Światło gaśnie z odległością od lampki: najbliżej żółte, dalej kolor blatu. */
+.logo-name {
+  font-size: 1.5rem;
+  font-weight: 860;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  padding-block: 0.15em;
+  color: transparent;
+  background: radial-gradient(
+      circle at -0.5em 35%,
+      var(--lamp) 0.5em,
+      color-mix(in oklab, var(--lamp) 45%, var(--desk-ink)) 2em,
+      var(--desk-ink) 4em
+    )
+    no-repeat var(--desk-ink);
+  background-clip: text;
+}
+/* W dzień światła lampki nie widać na literach, a żółte na jasnym blacie byłyby nieczytelne. */
+:root[data-ui-theme="light"] .logo-name {
+  background: var(--desk-ink);
+  background-clip: text;
+}
+@media (forced-colors: active) {
+  .logo-name {
+    color: CanvasText;
+    background: none;
+  }
+}
+
+/* Najechany znak: lampka kiwa głową, a minie jedna godzina. */
+@media (hover: hover) {
+  a:hover > .logo .logo-head {
+    transform: rotate(5deg);
+  }
+  a:hover > .logo .logo-minute {
+    transform: rotate(360deg);
+  }
+}
+
+/* Raz po wejściu: jest 8:00, lampka zgaszona. Wskazówki dochodzą do 16:00 i zapala się światło. */
+.logo-wakes .logo-hour {
+  animation: logo-hour 0.7s cubic-bezier(0.4, 0, 0.2, 1) backwards;
+}
+.logo-wakes .logo-minute {
+  animation: logo-minute 0.7s cubic-bezier(0.4, 0, 0.2, 1) backwards;
+}
+.logo-wakes .logo-face {
+  animation: logo-light 0.35s 0.6s linear backwards;
+}
+.logo-wakes .logo-name {
+  animation: logo-shine 0.5s 0.7s ease-out backwards;
+}
+@keyframes logo-hour {
+  from {
+    transform: rotate(-240deg);
+  }
+}
+@keyframes logo-minute {
+  from {
+    transform: rotate(-1080deg);
+  }
+}
+/* Jedno krótkie mrugnięcie, jak przy włączaniu starej lampki. */
+@keyframes logo-light {
+  0%,
+  45% {
+    fill: var(--desk-soft);
+  }
+  30%,
+  60% {
+    fill: var(--lamp);
+  }
+}
+@keyframes logo-shine {
+  from {
+    background-position: -5em 0;
+  }
+}
+
+/* Tablet: całe menu stoi w jednym rzędzie ze znakiem, więc znak jest mniejszy. */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .logo > svg {
+    height: 2.35rem;
+  }
+  .logo-name {
+    font-size: 1.3rem;
+  }
+}
+@media (min-width: 1024px) {
+  .logo > svg {
+    height: 2.9rem;
+  }
+  .logo-name {
+    font-size: 1.65rem;
+  }
+}

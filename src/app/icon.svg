@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Głowa lampki ze znaku (components/shell/Logo.tsx): w karcie przeglądarki ma 16 px, więc bez ramienia. -->
+  <rect width="32" height="32" rx="7.5" fill="#2f323c"/>
+  <g transform="rotate(-24 16 16)" fill="#fff" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 16.5C4 8.5 9.2 5.4 16 5.4S28 8.5 28 16.5Z" stroke-width="1.6"/>
+    <path d="M14 3.6h4" stroke-width="3.4"/>
+  </g>
+  <circle cx="18" cy="20" r="9.7" fill="#ffcf4d" stroke="#2f323c" stroke-width="1.6"/>
+  <path d="M18 14.6V20l4.1 2.4" fill="none" stroke="#1b1a2e" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -9,7 +9,7 @@ Nauczyciel ma się jej nauczyć raz, na jednym materiale, i umieć obsłużyć w
 2. **Jedna decyzja naraz.** Propozycja AI, o której trzeba zdecydować, jest otwarta i ma żółty pasek „Twój ruch”. Reszta czeka zwinięta.
 3. **Trzy kroki, zawsze te same.** Temat, potem decyzje (Zadania, Slajdy, Sceny), potem plik (Wydruk albo Pobranie).
    Zaglądanie do innego kroku nigdy niczego nie zmienia.
-4. **Żółty znaczy „teraz Ty”.** Najwyżej jeden żółty przycisk na ekranie. Żółtym nie ozdabiamy.
+4. **Żółty znaczy „teraz Ty”.** Najwyżej jeden żółty przycisk na ekranie. Żółtym nie ozdabiamy (jedyny wyjątek to znak, niżej).
 5. **Mało słów.** Jeden nagłówek, najwyżej jedno zdanie wyjaśnienia. Wyjaśnienia długie albo rzadko potrzebne siedzą w zwijanej sekcji.
 
 AI proponuje, nauczyciel decyduje: Akceptuj, Popraw i Odrzuć są zawsze tej samej wielkości i koloru.
@@ -62,6 +62,13 @@ komputerze i telefonie. Style: `src/app/styles/controls.css`, komponenty: `src/c
 - Listy i panele kładziemy przez `useFloating`: leżą nad wszystkim i mieszczą się w oknie (`src/lib/place.ts`).
 - Nieaktywny `.btn-go` jest zgaszony. Zapala się na żółto dopiero wtedy, gdy można kliknąć.
 - ESLint nie przepuści systemowej listy, wyboru koloru, pola liczbowego, `title` ani `required`.
+
+## Znak
+
+Lampka na biurku, która zamiast żarówki ma zegar na 16:00, i nazwa w jej świetle (`components/shell/Logo.tsx`,
+`styles/logo.css`). To jedyny żółty, który nie znaczy „Twój ruch”: lampka jest źródłem tego koloru. Lampka zapala się raz po
+wejściu na stronę, a po najechaniu kiwa głową. Na jasnym biurku litery są ciemne, bo w dzień światła lampki nie widać.
+Ikona karty (`app/icon.svg`, `favicon.ico`) to sama głowa lampki, a ikona na telefon (`apple-icon.png`) cały znak.
 
 ## Pismo
 
